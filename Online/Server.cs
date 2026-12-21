@@ -168,7 +168,7 @@ sealed partial class Host:IDisposable {
     if(--budget<0||m.op=="bye")break;
     lock(gate){if(!stop&&!a.closed)Handle(a,m);}
    }
-  }catch(Exception ex) when(ex is not OutOfMemoryException){if(a!=null&&ex is not (EndOfStreamException or IOException))Log("connection closed "+a.p.id+" "+ex.GetType().Name);}
+  }catch(Exception ex) when(ex is not OutOfMemoryException){if(a==null)Log("handshake "+ex.GetType().Name+" "+ex.InnerException?.GetType().Name);else if(ex is not (EndOfStreamException or IOException))Log("connection closed "+a.p.id+" "+ex.GetType().Name);}
   finally{if(a!=null)lock(gate)if(!a.closed)Leave(a);}
  }
  string Admit(Link link,RRPacket m,string name,out Peer a){

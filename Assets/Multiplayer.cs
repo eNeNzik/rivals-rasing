@@ -1,0 +1,280 @@
+using UnityEngine;
+using System;
+using System.IO;
+using System.Text;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using Proc=System.Diagnostics.Process;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using static UnityEngine.Mathf;
+
+public partial class Rivals {
+ bool online,localGarage,netAdmin,netFriends,netMap,netWaiting,noBoost,netPark,netHold,netClosing;
+ float sendAt,pingAt,inviteHold,inviteEnd,resetAgain,netFade,netWait,netFadeIn,netLast;
+ int userId,epoch,serialNet,sequence,onlineCount,netCapacity,ping,netField,netPage;
+ string hostAddress="127.0.0.1:7777",netPassword="",recovery="",netStatus="",netTitle="",netPin="",typing="",inputText="";
+ RRPacket pendingJump,invitation;
+ RRCar[] netCars=Array.Empty<RRCar>();
+ readonly Dictionary<int,Vehicle> remote=new Dictionary<int,Vehicle>();
+ readonly Dictionary<int,RRPoint> netProps=new Dictionary<int,RRPoint>();
+ readonly List<string> messages=new List<string>(),consoleMessages=new List<string>();
+ readonly HashSet<int> muted=new HashSet<int>();
+ readonly HashSet<int> visibleIds=new HashSet<int>();
+ readonly List<int> expiredIds=new List<int>();
+ string NetPath=>Path.Combine(Application.persistentDataPath,testing?"TestNetwork":"Network");
+ class Pipe {
+  public Proc process;
+  public ConcurrentQueue<string> queue=new ConcurrentQueue<string>();
+  public volatile bool done;
+ }
+ Pipe pipe;
+ [Serializable] class LocalSave{
+  public RRGarage garage;
+  public int home,mask,difficulty,weather,quality,range,civil,free,camera,music;
+  public bool english,hints,radar,all;
+  public string nick,history;
+  public int[] keys,mix;
+ }
+ LocalSave offline;
+ LocalSave CaptureSave()=>new LocalSave{garage=new RRGarage{owned=owned,car=lastOwned,bank=RoundToInt(bank),
+   tune=(int[])tuning.Clone(),parts=(int[])extras.Clone(),paint=(int[])livery.Clone()},
+   home=home,mask=completed,difficulty=difficulty,weather=weather,quality=quality,range=range,civil=civilLimit,free=freeLimit,
+   camera=cameraFollow,music=music,english=english,hints=hints,radar=radarOn,all=mapAll,nick=driverName,history=JsonUtility.ToJson(history),
+   keys=Array.ConvertAll(assigned,x=>(int)x),mix=(int[])levels.Clone()};
+ bool SetGarage(RRGarage g){
+  if(g==null||g.tune?.Length!=12||g.paint?.Length!=12||g.parts?.Length!=12)return false;
+  for(int i=0;i<12;i++)for(int j=0;j<5;j++)
+   if(((g.tune[i]>>(j*3))&7)>5||((g.paint[i]>>(j*4))&15)>=shades[j].Length)return false;
+  owned=3|(g.owned&4095);bank=Clamp(g.bank,0,1000000000);tuning=g.tune;livery=g.paint;extras=g.parts;
+  SelectCar(g.car>=0&&g.car<12&&Owned(g.car)?g.car:0);return true;
+ }
+ void RestoreSave(LocalSave s,bool full){
+  if(s==null)return;
+  home=Clamp(s.home,0,3);completed=s.mask&63;difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,3);
+  if(full){
+   if(s.keys?.Length==defaults.Length)assigned=Array.ConvertAll(s.keys,x=>(KeyCode)x);
+   if(s.mix?.Length==4)levels=Array.ConvertAll(s.mix,x=>Clamp(x,0,100));
+   english=s.english;mapAll=s.all;hints=s.hints;radarOn=s.radar;
+   quality=Clamp(s.quality,0,2);range=Clamp(s.range,0,3);cameraFollow=Clamp(s.camera,0,100);
+   civilLimit=Clamp(s.civil,0,200);freeLimit=Clamp(s.free,0,100);music=Clamp(s.music,0,10);
+   typedName=CleanTag(s.nick??"");if(typedName.Length>=3)AcceptName();ApplyGraphics();
+   if(!string.IsNullOrEmpty(s.history)){history=JsonUtility.FromJson<ServerList>(s.history);WriteHistory();}
+  }
+  SetGarage(s.garage);Save();
+ }
+ void LaunchLink(string mode){
+  if(pipe!=null)return;
+  try{
+   string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../Network"));
+   string exe=Path.Combine(dir,Application.platform==RuntimePlatform.WindowsPlayer?"RivalsServer.exe":"RivalsServer");
+   var channel=new Pipe();var proc=channel.process=new Proc();
+   var info=proc.StartInfo;
+   info.FileName=exe;info.WorkingDirectory=dir;info.Arguments="--link \""+NetPath+"\"";
+   info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardInput=info.RedirectStandardOutput=true;
+   info.StandardOutputEncoding=new UTF8Encoding(false);
+   proc.Start();
+   pipe=channel;
+   var reader=new System.Threading.Thread(()=>{
+    try{
+     for(string line;(line=proc.StandardOutput.ReadLine())!=null;){
+      if(channel.queue.Count>160||line.Length>2100000)break;
+      channel.queue.Enqueue(line);
+     }
+    }catch(IOException){}finally{channel.done=true;}
+   }){IsBackground=true};reader.Start();
+   SendNet(new RRPacket{op=mode,name=driverName,text=mode=="export"?JsonUtility.ToJson(CaptureSave()):hostAddress,pass=netPassword,code=recovery});
+   netStatus=T("Очікування…","Waiting…");netPassword=recovery="";
+  }catch(Exception ex){netStatus=ex.GetType().Name;CloseLink();}
+ }
+ void SendNet(RRPacket m){
+  if(pipe==null||pipe.done)return;
+  m.epoch=epoch;
+  try{
+   byte[] bytes=Encoding.UTF8.GetBytes(JsonUtility.ToJson(m)+"\n");
+   var stream=pipe.process.StandardInput.BaseStream;stream.Write(bytes,0,bytes.Length);stream.Flush();
+  }catch{pipe.done=true;}
+ }
+ void CloseLink(){
+  var link=pipe;if(link==null)return;
+  try{if(online)SendNet(new RRPacket{op="bye"});link.process.StandardInput.Close();}catch{}
+  pipe=null;
+  System.Threading.Tasks.Task.Run(()=>{try{if(!link.process.WaitForExit(1800))link.process.Kill();link.process.Dispose();}catch{}});
+ }
+ void Disconnect(string reason=""){
+  CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
+  netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=netClosing=false;
+  if(!online)return;
+  remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();muted.Clear();messages.Clear();consoleMessages.Clear();
+  unbanked=0;ToGarage();RestoreSave(offline,false);offline=null;online=false;LightSetup();Save();Record("offline");
+  if(reason!="")netPage=1;
+ }
+ void NetTick(){
+  if(pipe==null)return;
+  try{
+   for(int i=0;i<80&&pipe!=null&&pipe.queue.TryDequeue(out var msg);i++)ReceiveNet(JsonUtility.FromJson<RRPacket>(msg));
+  }catch(Exception e){Disconnect("NETWORK / "+e.GetType().Name);return;}
+  if(pipe!=null&&pipe.done&&pipe.queue.IsEmpty){Disconnect(netStatus.Length>0?netStatus:"DISCONNECTED");return;}
+  if(!online)return;
+  float now=Time.realtimeSinceStartup;
+  if(now>=pingAt){pingAt=now+2;SendNet(new RRPacket{op="ping",seq=RoundToInt(now*1000),n=ping});}
+  if(pendingJump!=null&&now>=netFade){
+   var m=pendingJump;pendingJump=null;ApplyJump(m);netFadeIn=now+.5f;
+  }
+  if(driving&&!wrecked)ShowNetwork(Time.unscaledDeltaTime);
+  if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
+   sendAt=now+.031f;
+   SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
+    hp=1-damage,nos=nitro,flag=Clearance(loc)<=.45f});
+  }
+  if(invitation!=null&&inviteEnd<now){invitation=null;inviteHold=0;}
+ }
+ void ReceiveNet(RRPacket p){
+  float now=Time.realtimeSinceStartup;
+  if(p.op=="trust"){netPage=3;netPin=p.pin;netTitle=p.name;netStatus=$"{p.n} / "+(p.k==0?"∞":p.k.ToString());return;}
+  if(p.op=="error"){bool was=online;var page=netPage;Disconnect((p.text??"ERROR").Replace("\n"," "));netPage=was?1:page==4?4:2;return;}
+  if(p.op=="exported"||p.op=="imported"){
+   CloseLink();netStatus=p.op=="exported"?"Backup.rrprofile":T("Профіль відновлено","Profile restored");
+   if(p.op=="imported"&&!online)RestoreSave(JsonUtility.FromJson<LocalSave>(p.text),true);return;
+  }
+  if(p.op=="welcome"&&!online){
+   offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=p.name;userId=p.id;netCapacity=p.k;
+   netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
+   completed=p.mask&63;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,3);difficulty=Clamp(p.level,0,2);
+   if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}
+   RememberServer();pickingGarage=localGarage&&!p.flag;departure=home;pingAt=0;Record("online");return;
+  }
+  if(!online)return;
+  switch(p.op){
+   case "pong":ping=Clamp(RoundToInt(now*1000)-p.seq,0,9999);break;
+   case "text":
+    if(p.k==1){messages.Clear();break;}
+    if(!muted.Contains(p.n))AddMessage(p.flag,p.text);break;
+   case "frame":
+    netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
+    if(weather!=p.weather){weather=Clamp(p.weather,0,3);LightSetup();}
+    if(driving&&!wrecked){unbanked=Clamp(p.amount,0,10000000);resetCool=Clamp(p.cool,0,5);}
+    break;
+   case "prop":
+    if(p.props!=null)foreach(var item in p.props){
+     if(!loose.ContainsKey(item.id))continue;
+     netProps[item.id]=item;if(driving)ApplyProp(item);
+    }break;
+   case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
+   case "garage":
+    home=Clamp(p.home,0,3);netPark=false;unbanked=0;
+    if(localGarage){
+     offline.garage=CaptureSave().garage;offline.garage.bank+=Clamp(p.n,0,FloorToInt(validCash));
+     bank=offline.garage.bank;offline.home=home;
+    }else SetGarage(p.garage);
+    remote.Clear();ToGarage();garageReveal=.23f;validCash=0;
+    if(p.flag)Disconnect();else PersistHybrid();
+    break;
+   case "jump":
+    if(p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
+    epoch=p.epoch;netHold=false;resetHold=0;
+    if(p.text=="grid"){pendingJump=p;netFade=now+.4f;invitation=null;inviteHold=0;netWaiting=true;paused=mapOpen=settings=false;}
+    else ApplyJump(p);
+    break;
+   case "hit":
+    if(!driving||wrecked)break;
+    damage=Max(damage,Clamp01(1-p.hp));
+    if(p.flag){V normal=XZ(p.x,p.z).normalized;vel-=normal*Min(0,V.Dot(vel,normal))*1.12f;vel*=.9f;shake=.07f;Cue(0,.45f);}
+    CheckWreck();break;
+   case "repaired":if(driving&&!wrecked){Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
+   case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
+   case "invite":if(p.n>=1&&p.n<=6&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
+   case "grid":if(p.n<1||p.n>6)return;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
+   case "race":
+    if(p.n!=active+1)break;
+    netWait=Max(0,p.amount);netWaiting=p.sec<0;noBoost=!p.flag;
+    countdown=netWait>0?0:Max(0,-p.sec);elapsed=Max(0,p.sec);rank=p.rank;onlineCount=p.k;
+    if(p.gate>checkpoint&&p.gate<=Current.gates){PulseGate();checkpoint=p.gate;NextGate();}
+    break;
+   case "cancel":ExitOnlineRace();break;
+   case "finish":
+    if(!racing||p.n!=active+1)break;
+    completed=p.mask&63;ExitOnlineRace();rank=Max(1,p.rank);finishTime=p.sec;
+    award=Clamp(RoundToInt(p.amount),0,localGarage?Prize(active,rank,true):1000000);
+    validCash+=award;finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
+  }
+ }
+ float validCash;
+ void PersistHybrid(){
+  if(!online||!localGarage||testing)return;
+  offline.garage=CaptureSave().garage;
+  int mask=completed,depot=home,mode=difficulty,sky=weather;
+  completed=offline.mask;home=offline.home;difficulty=offline.difficulty;weather=offline.weather;
+  online=false;try{Save();}finally{online=true;completed=mask;home=depot;difficulty=mode;weather=sky;}
+ }
+ void ApplyProp(RRPoint item){
+  V f=Q.Euler(0,item.yaw,0)*V.forward;
+  KnockDown(item.id,-f,f*Clamp(item.w,1,100),null);
+ }
+ void ApplyJump(RRPacket p){
+  netPark=false;resetCool=Clamp(p.cool,0,5);
+  if(!driving){
+   home=Clamp(p.home,0,3);
+   if(p.n>=0&&p.n<12&&Owned(p.n)&&selected!=p.n)SelectCar(p.n);
+   pickingGarage=false;Drive();validCash=0;
+   foreach(var item in netProps.Values)ApplyProp(item);
+   if(p.text=="drive")return;
+   CloseDoor();
+  }
+  if(p.text=="grid"){racing=true;NextGate();Grid(false);netWaiting=true;}
+  if(p.text=="resume"){validCash=localGarage?0:p.amount;unbanked=p.amount;}
+  PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
+  damage=Clamp01(1-p.hp);nitro=Clamp01(p.nos);
+  if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
+ }
+ void ExitOnlineRace(){
+  racing=paused=mapOpen=netWaiting=noBoost=false;countdown=netWait=0;pendingJump=null;
+  ClearStart();NextGate();FindSites();
+ }
+ void SendShop(string action,int k=0,int v=0)=>SendNet(new RRPacket{op="shop",text=action,n=selected,k=k,v=v});
+ void RequestGarage(bool bankIt){
+  resetHold=0;netPark=true;netLast=Time.realtimeSinceStartup;
+  SendNet(new RRPacket{op="depot",flag=bankIt});
+ }
+ void OnlineReset(float dt,bool held){
+  if(resetCool>0||netWaiting||!held){
+   if(netHold)SendNet(new RRPacket{op="abort",seq=sequence});
+   resetHold=0;netHold=false;return;
+  }
+  if(!netHold){netHold=true;SendNet(new RRPacket{op="begin",seq=++sequence});resetAgain=0;}
+  resetHold=Min(3,resetHold+dt);
+  if(resetHold>=3&&Time.realtimeSinceStartup>=resetAgain){
+   SendNet(new RRPacket{op="end",seq=sequence});resetAgain=Time.realtimeSinceStartup+.3f;
+  }
+ }
+ void ShowNetwork(float dt){
+  visibleIds.Clear();int built=0;
+  foreach(var c in netCars){
+   if(c.id==userId||c.parked||c.model<0||c.model>=12||!float.IsFinite(c.x+c.z+c.yaw)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
+   visibleIds.Add(c.id);
+   if(!remote.TryGetValue(c.id,out var b)){
+    if(built++>=3)continue;
+    bool civilian=c.kind==1;
+    int type=civilian?civilTypes[c.model%10]:c.model;
+    b=Make(type,Math.Abs(c.id%6),civilian?civilianNames[c.model%10]:null);
+    if(!civilian){
+     if(b.plates){b.plates.gameObject.SetActive(false);Destroy(b.plates.gameObject);}
+     b.nick=c.name??"Driver";Plates(b);
+    }
+    (civilian?commuters:rivals).Add(b);remote.Add(c.id,b);
+   }
+   var pt=Ground(XZ(c.x,c.z),.035f);
+   var f=Q.Euler(0,c.yaw,0)*V.forward;var q=Incline(pt,f);
+   if((b.position-pt).sqrMagnitude<225){
+    float blend=1-Exp(-dt*19);pt=V.Lerp(b.position,pt,blend);q=Q.Slerp(b.body.rotation*Q.Inverse(b.correction),q,blend);
+   }
+   if(b.hp>0&&c.hp<=0)b.burn=20;
+   b.hp=c.hp;b.trackDir=b.heading=f;b.roadSpeed=c.speed;b.inEvent=c.race>0;
+   b.Show(pt,q,c.speed,0,dt);if(b.burn>0)Burn(b,dt);
+  }
+  expiredIds.Clear();foreach(var pair in remote)if(!visibleIds.Contains(pair.Key))expiredIds.Add(pair.Key);
+  foreach(int id in expiredIds){
+   var b=remote[id];remote.Remove(id);rivals.Remove(b);commuters.Remove(b);if(b.bent)Destroy(b.bent);Destroy(b.body.gameObject);
+  }
+ }
+}

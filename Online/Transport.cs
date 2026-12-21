@@ -43,7 +43,7 @@ static class Wire {
    using var fs=new FileStream(file,PrivateFile(FileMode.CreateNew));
    fs.Write(cert.Export(X509ContentType.Pfx));
   }
-  return X509CertificateLoader.LoadPkcs12FromFile(file,null,X509KeyStorageFlags.EphemeralKeySet);
+  return X509CertificateLoader.LoadPkcs12FromFile(file,null,OperatingSystem.IsWindows()?X509KeyStorageFlags.UserKeySet:X509KeyStorageFlags.EphemeralKeySet);
  }
  public static byte[] Challenge(string pin,string nonce)=>Encoding.UTF8.GetBytes("Rivals Racing login v1\n"+pin+"\n"+nonce);
  public static string Clean(string s,int max)=>new string((s??"").Where(c=>!char.IsControl(c)&&c!='<'&&c!='>'&&!char.IsSurrogate(c)).Take(max).ToArray()).Trim();
