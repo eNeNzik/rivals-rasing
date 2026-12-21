@@ -104,6 +104,40 @@ sealed partial class Host {
     car=new(){id=--serial,kind=kind,x=-904,z=0,yaw=0,hp=1}});
   }
  }
+ // Let the whole queue make its own decisions on a bend. A test with
+ // only one active follower cannot catch simultaneous lane changes.
+ public bool MixedQueue(bool rolling){
+  var track=new RRPath{width=5.2f,x=new float[240],z=new float[240]};
+  for(int i=0;i<track.x.Length;i++){
+   track.x[i]=15000+12*MathF.Sin(i*.065f);track.z[i]=15000+4*i;
+  }
+  float home=track.width*.49f;
+  for(int i=0;i<=6;i++){
+   int index=40-i*(rolling?5:2);
+   var f=Unit(Point(track,index+1)-Point(track,index));
+   var at=Point(track,index)+Right(f)*home;
+   ai.Add(new Bot{index=index+1,road=track,lane=home,offset=home,speed=16,
+    car=new RRCar{id=--serial,kind=i%2+1,hp=i==0?0:1,x=at.X,z=at.Y,
+     speed=rolling&&i>0?13:0,yaw=Yaw(f)+(i==0?90:0)}});
+  }
+  var cars=Cars().ToArray();
+  int bumps=0,passed=0;
+  for(int i=0;i<1800;i++){
+   foreach(var b in ai)DriveBot(b,cars,1f/60,i/60.0);
+   for(int j=1;j<cars.Length;j++)for(int k=0;k<j;k++){
+    if(Vector2.DistanceSquared(Pos(cars[j]),Pos(cars[k]))>26)continue;
+    if(Crash(cars[j],cars[k],i/60.0)){
+     if(bumps==0)Console.WriteLine($"First contact step={i} a={j} b={k}");
+     bumps++;
+    }
+   }
+   passed=ai.Count(b=>b.index>48);
+   if(passed==6)break;
+  }
+  Console.WriteLine($"MIXED_QUEUE rolling={rolling} cleared={passed}/6 contacts={bumps}");
+  if(passed<6||bumps>0)PrintField();
+  ai.Clear();return passed==6&&bumps==0;
+ }
  public bool CheckQueue(int kind,bool opposing,bool race=false){
   RRPath r=new(){x=Enumerable.Repeat(15000f,101).ToArray(),
     z=Enumerable.Range(0,101).Select(i=>15000f+i*4).ToArray(),width=opposing?5:8};
@@ -305,6 +339,10 @@ static class NetChecks {
    u.Dispose();host.Stop();await running;
   }
   opt.racers=opt.civilians=0;
+  using(var queues=new Host(opt)){
+   Check(queues.MixedQueue(false),"mixed standing queue on a bend");
+   Check(queues.MixedQueue(true),"mixed approaching traffic on a bend");
+  }
   foreach(bool started in new[]{false,true}){
    using var host=new Host(opt);var running=host.Run();
    var (driver,login)=await Join(host,new(),7);var (watcher,watch)=await Join(host,new(),8);
