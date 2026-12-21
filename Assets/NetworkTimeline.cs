@@ -75,7 +75,7 @@ internal sealed class TrailBuffer {
   }
   // A late brake or gear change can replace a small prediction that
   // was already displayed. Reconcile from that exact visible pose.
-  bool reconcile=count>1&&cursor>Back(1).time&&cursor<stamp;
+  bool reconcile=count>1&&cursor>Back(1).time;
   var shown=reconcile?Sample(cursor):default;
   if(count==0)correctionEnd=0;
   warp=car.warp;head=(head+1)%Size;poses[head]=next;count=Math.Min(count+1,Size);
@@ -84,7 +84,7 @@ internal sealed class TrailBuffer {
    residualX=shown.x-fresh.x;residualZ=shown.z-fresh.z;
    residualYaw=Angle(shown.yaw-fresh.yaw);
    correctedAt=cursor;
-   correctionEnd=next.speed<.01f?Math.Min(stamp,cursor+.09):cursor+.105;
+   correctionEnd=next.speed<.01f&&stamp-cursor>.055?Math.Min(stamp,cursor+.09):cursor+.115;
   }
  }
  // Monotone cubic interpolation rounds normal bends. Velocity at a sign
