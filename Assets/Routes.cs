@@ -136,7 +136,9 @@ public partial class Rivals {
   Street(5,road[751],XZ(1050,-840),XZ(1360,-490),XZ(1360,490),XZ(1290,850));
   Route eastSide=routes[routes.Count-1];
   Street(5,XZ(1360,245),XZ(1750,260),XZ(2010,430));
-  Street(5.5f,XZ(1860,-820),XZ(1470,-880),XZ(1190,-1090),XZ(840,-1240));
+  // Turn toward the south road before entering the junction. A shallow
+  // merge here put outbound turns head-on with the waiting through lane.
+  Street(5.5f,XZ(1860,-820),XZ(1470,-880),XZ(1190,-1090),XZ(893,-1130),XZ(840,-1240));
   Street(5.2f,XZ(310,-1340),XZ(450,-1020),road[810]);
   Street(5,XZ(-645,1230),XZ(-470,900),road[234]);
   Street(5,XZ(510,1360),XZ(340,973),road[368]);
