@@ -25,7 +25,7 @@ public partial class Rivals {
  readonly HashSet<int> mutedIds=new HashSet<int>();
  readonly HashSet<int> visibleIds=new HashSet<int>();
  readonly List<int> expiredIds=new List<int>();
- string NetPath=>Path.Combine(Application.persistentDataPath,testing?"TestNetwork":"Network");
+ string NetPath=>testing?Path.Combine(Path.GetDirectoryName(Application.dataPath),"TestNetwork"):Path.Combine(Application.persistentDataPath,"Network");
  class Pipe {
   public Proc process;
   public ConcurrentQueue<string> queue=new ConcurrentQueue<string>();

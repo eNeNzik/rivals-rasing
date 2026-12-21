@@ -28,7 +28,7 @@ public static class Release {
  static void Generate(bool qa,bool bot=false,bool linux=false){
    BuildTarget target=linux?BuildTarget.StandaloneLinux64:BuildTarget.StandaloneWindows64;
    if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,target))throw new System.Exception("Missing module: "+target);
-   string dir=qa?"QA":linux?"Release092/Linux":"Release092/Windows";
+   string dir=qa?"QA093":linux?"Release092/Linux":"Release092/Windows";
    if(bot)dir+="/Simulator";
    string exe=qa?"ValdoriaChecks":bot?"ValdoriaBot":"Rivals Racing";
    string output=dir+"/"+exe+(linux?".x86_64":".exe");

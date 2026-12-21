@@ -41,7 +41,8 @@ public partial class Rivals{
  }
  IEnumerator Probe(){
   Application.logMessageReceived+=(msg,trace,type)=>{if(type==LogType.Exception)Application.Quit(3);};
-  string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../Tests"));
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrbench")>=0){yield return MeasureClient();yield break;}
+  string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../Tests"));
   Directory.CreateDirectory(dir);
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrnetonly")>=0){
    holding=true;naming=true;typedName="RoadTest";AcceptName();yield return OnlineProbe();
