@@ -98,7 +98,7 @@ internal sealed class TrailBuffer {
  }
  public NetworkPose Sample(double time){
   var p=Interpolate(time);
-  if(time>=correctedAt&&time<correctionEnd){
+  if(p.speed>.001f&&time>=correctedAt&&time<correctionEnd){
    float u=(float)((correctionEnd-time)/(correctionEnd-correctedAt));
    p.x+=residualX*u;p.z+=residualZ*u;p.yaw+=residualYaw*u;
   }
