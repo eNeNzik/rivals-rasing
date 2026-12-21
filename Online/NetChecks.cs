@@ -178,11 +178,18 @@ sealed partial class Host {
        .96f*(MathF.Abs(Vector2.Dot(axis,Right(f)))+MathF.Abs(Vector2.Dot(axis,Right(g))));
      margin=MathF.Max(margin,MathF.Abs(Vector2.Dot(d,axis))-reach);
     }
+    var A=Specs(car);var B=Specs(other);
+    if(BoxesMeet(d,f,A.half,A.width,g,B.half,B.width))throw new Exception($"Physical contact step={i} other={k} kind={kind}");
     minClear=MathF.Min(minClear,margin);
    }
    if(car.z>15085)break;
   }
   Console.WriteLine($"QUEUE kind={kind} race={race} oncoming={opposing} progress={car.z-15020:F1} clearance={minClear:F2} home={car.x-home-15000:F2}");
+  if(car.z<=15085){
+   Console.WriteLine($"STOP v={car.speed:F2} lane={b.offset:F2} avoid={b.avoid:F2} passing={b.passing} clear={b.clear:F1} limit={b.limit:F2} pending={b.response.checking:F2} sense={b.response.react:F2} age={b.response.stopped:F1} leader={b.response.leader}");
+   foreach(var contact in traffic)Console.WriteLine($"BLOCK {contact.car.id} d={contact.ahead:F1} x={contact.side:F2} r={contact.radius:F2}");
+   foreach(var x in new[]{-2f,-3.75f,-4f})Console.WriteLine($"PATH {x} {OpenLine(b,x,40,7,8)}");
+  }
   return minClear>0&&car.z>15085&&MathF.Abs(car.x-home-15000)<.25f&&!b.passing;
  }
  public Dictionary<int,Vector2> StartField(int n){
