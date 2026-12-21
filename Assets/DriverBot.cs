@@ -90,6 +90,9 @@ public partial class Rivals {
  }
  System.Collections.IEnumerator RunBot(){
   Ensure(journal!=null,"report unavailable");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrmap")>=0){
+   ExportGeometry();Application.Quit();yield break;
+  }
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrdebris")>=0){
    bots=false;Drive();CheckRaceDebris();CheckFallen();CheckWorldMove();CheckTyres();

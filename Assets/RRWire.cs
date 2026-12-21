@@ -1,0 +1,40 @@
+using System;
+#pragma warning disable 0649
+[Serializable] public class RRPath {
+ public float width,deadline;
+ public float[] x,z;
+ public int[] gates;
+ public string title;
+ public int need;
+}
+[Serializable] public class RRPoint {
+ public float x,z,yaw,w,h;
+ public int id;
+ public string kind;
+}
+[Serializable] public class RRWorld {
+ public RRPath[] roads,courses;
+ public RRPoint[] garages,doors,exits,pumps,objects;
+ public float[] speed;
+ public int[] price;
+}
+[Serializable] public class RRGarage {
+ public int owned=3,bank,car;
+ public int[] tune=new int[12],paint=new int[12],parts=new int[12];
+}
+[Serializable] public class RRCar {
+ public int id,model,paint,kind,race,ms,door;
+ public string name;
+ public float x,z,yaw,hp=1,speed;
+ public bool ghost,friend,parked;
+}
+[Serializable] public class RRPacket {
+ public const int Protocol=1,Map=1,Content=1;
+ public string op,text,name,key,proof,pin,pass,version,code;
+ public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;
+ public float x,z,yaw,speed,hp,nos,sec,cool,amount;
+ public bool flag,shared,savePosition,friends,admin,listed;
+ public RRCar[] cars;
+ public RRPoint[] props;
+ public RRGarage garage;
+}
