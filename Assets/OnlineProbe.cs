@@ -16,7 +16,7 @@ public partial class Rivals {
    yield return null;
   }
   Ensure(online,"connect "+netStatus);
-  bool hybrid=localGarage;
+  bool hybrid=localGarage,roadSession=RoadOnly;
   Ensure(hybrid==pickingGarage,"initial garage mode");
   Debug.Log("NET_UI_JOIN "+(hybrid?"hybrid":"dedicated"));
   pickingGarage=true;LeaveFrom(0);
@@ -47,7 +47,7 @@ public partial class Rivals {
   Ensure(earned>0,"CR from driving");
   EnterDepot(true);end=Time.realtimeSinceStartup+4;
   while(online&&netPark&&Time.realtimeSinceStartup<end){NetTick();yield return null;}
-  Ensure(!driving&&!netPark&&online!=hybrid&&netStatus=="","bank and park "+netStatus);
+  Ensure(!driving&&!netPark&&online!=roadSession&&netStatus=="","bank and park "+netStatus);
   Ensure(bank==startBank+earned,"exact deposit "+earned+" CR");
   Debug.Log("NET_UI_BANK "+earned+" CR connected="+online);
   if(online)Disconnect();
@@ -61,6 +61,42 @@ public partial class Rivals {
   pressStart=pointer=new Vector2(682,532);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;
   Ensure(netPage==2&&hostAddress==address,"select by display name");
   Debug.Log("NET_UI_HISTORY "+title);
+  if(roadSession){
+   IEnumerator Reconnect(){
+    yield return new WaitForSecondsRealtime(.4f);
+    netPage=2;LaunchLink("connect");float limit=Time.realtimeSinceStartup+15;
+    while(!online&&netPipe!=null&&Time.realtimeSinceStartup<limit){NetTick();yield return null;}
+    Ensure(RoadOnly&&pickingGarage,"rejoin to map "+netStatus);
+   }
+   void ClickPanel(float x,float y){
+    pressStart=pointer=new Vector2(x,y);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;
+   }
+   yield return Reconnect();
+   ClickPanel(1400,55);
+   Ensure(!online&&!driving,"back from departure disconnects");
+   yield return Reconnect();
+   LeaveFrom(0);float limit=Time.realtimeSinceStartup+6;
+   while(online&&!driving&&Time.realtimeSinceStartup<limit){NetTick();yield return null;}
+   Ensure(driving,"drive again");AnimateExit(4);paused=true;
+   ClickPanel(422,566);Ensure(!online&&!driving&&!netPark,"pause only disconnects");
+   Debug.Log("NET_UI_EXIT_MAP_PAUSE_PASS");
+   yield return Reconnect();
+   LeaveFrom(0);limit=Time.realtimeSinceStartup+4.15f;
+   while(online&&Time.realtimeSinceStartup<limit){
+    NetTick();if(exitTimer>0)AnimateExit(Mathf.Min(.09f,Time.unscaledDeltaTime));yield return null;
+   }
+   Ensure(driving&&online,"wreck setup");
+   damage=1;CheckWreck();
+   Ensure(wrecked&&online,"crash screen before disconnect");
+   float until=Time.realtimeSinceStartup+ReturnDelay-.4f;
+   while(Time.realtimeSinceStartup<until){
+    NetTick();WreckTimer(Mathf.Min(.05f,Time.unscaledDeltaTime));yield return null;
+   }
+   Ensure(wrecked&&online,"stay connected during crash display");
+   WreckTimer(ReturnDelay);
+   Ensure(!online&&!driving&&!wrecked&&bank==before+earned,"wreck disconnects without cash");
+   Debug.Log("NET_UI_EXIT_WRECK_PASS");
+  }
   netPage=0;netHistoryTest=false;
   Debug.Log("NET_UI_PASS");
  }
