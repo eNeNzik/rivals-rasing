@@ -124,7 +124,7 @@ public partial class Rivals {
    NetField(336,1,T("ПАРОЛЬ СЕРВЕРА   ·   НЕОБОВ’ЯЗКОВО","SERVER PASSWORD   ·   OPTIONAL"),netPassword,true);
    NetField(455,2,T("КОД ВІДНОВЛЕННЯ   ·   НЕОБОВ’ЯЗКОВО","RECOVERY CODE   ·   OPTIONAL"),recovery,true);
    Label(478,564,650,43,T("Стандартний порт 7777    /    Tab перемикає поля","Default port 7777    /    Tab switches fields"),18,Muted);
-   if(ActionButton(478,641,640,72,Go,T("Приєднатися","Join"),true,"ENTER",false,pipe==null))LaunchLink("connect");
+   if(ActionButton(478,641,640,72,Go,T("Приєднатися","Join"),true,"ENTER",false,netPipe==null))LaunchLink("connect");
   }else if(netPage==3){
    Label(478,205,640,45,T("ПЕРШЕ ПІДКЛЮЧЕННЯ","FIRST CONNECTION"),20,Gold,true);
    RaceText(478,250,642,71,netTitle,33,White);
@@ -140,7 +140,7 @@ public partial class Rivals {
    }
    NetField(374,1,T("ПАРОЛЬ КОПІЇ   ·   ВІД 10 СИМВОЛІВ","BACKUP PASSWORD   ·   10+ CHARACTERS"),netPassword,true);
    Label(478,484,640,42,"Backup.rrprofile   /   "+T("Ключі, гараж, прогрес, налаштування","Keys, garage, progress, settings"),18,White,true);
-   bool ok=pipe==null&&netPassword.Length>=10;
+   bool ok=netPipe==null&&netPassword.Length>=10;
    if(ActionButton(478,568,311,68,Next,T("Експорт","Export"),true,null,false,ok))LaunchLink("export");
    if(ActionButton(804,568,311,68,Retry,T("Імпорт","Import"),false,null,true,ok))LaunchLink("import");
    Label(478,648,645,48,T("Імпорт замінить поточний локальний прогрес.","Import replaces local progress."),17,Muted);
@@ -172,7 +172,7 @@ public partial class Rivals {
    Label(1096,y,95,49,c.ms+" ms",17,Muted,true);
    if(c.id==userId)continue;
    if(netFriends&&ActionButton(1213,y+4,57,41,c.friend?Tick:Plus,"",c.friend))SendNet(new RRPacket{op="friend",n=c.id});
-   if(ActionButton(1288,y+4,70,41,AudioIcon,"",false,null,muted.Contains(c.id)))if(!muted.Add(c.id))muted.Remove(c.id);
+   if(ActionButton(1288,y+4,70,41,AudioIcon,"",false,null,mutedIds.Contains(c.id)))if(!mutedIds.Add(c.id))mutedIds.Remove(c.id);
   }
   Label(786,725,583,37,T("Плюс — дружба     /     Динамік — чат","Plus for friends     /     Speaker for chat"),17,Muted);
  }

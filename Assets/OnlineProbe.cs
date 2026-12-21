@@ -9,7 +9,7 @@ public partial class Rivals {
   float before=bank;int solo=completed;
   hostAddress="127.0.0.1:"+int.Parse(args[ix+1]);netPage=2;LaunchLink("connect");
   float end=Time.realtimeSinceStartup+15;
-  while(!online&&pipe!=null&&Time.realtimeSinceStartup<end){
+  while(!online&&netPipe!=null&&Time.realtimeSinceStartup<end){
    NetTick();
    if(netPage==3){SendNet(new RRPacket{op="accept",pin=netPin});netPage=2;}
    yield return null;

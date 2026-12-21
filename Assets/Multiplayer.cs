@@ -19,7 +19,7 @@ public partial class Rivals {
  readonly Dictionary<int,Vehicle> remote=new Dictionary<int,Vehicle>();
  readonly Dictionary<int,RRPoint> netProps=new Dictionary<int,RRPoint>();
  readonly List<string> messages=new List<string>(),consoleMessages=new List<string>();
- readonly HashSet<int> muted=new HashSet<int>();
+ readonly HashSet<int> mutedIds=new HashSet<int>();
  readonly HashSet<int> visibleIds=new HashSet<int>();
  readonly List<int> expiredIds=new List<int>();
  string NetPath=>Path.Combine(Application.persistentDataPath,testing?"TestNetwork":"Network");
@@ -28,7 +28,7 @@ public partial class Rivals {
   public ConcurrentQueue<string> queue=new ConcurrentQueue<string>();
   public volatile bool done;
  }
- Pipe pipe;
+ Pipe netPipe;
  [Serializable] class LocalSave{
   public RRGarage garage;
   public int home,mask,difficulty,weather,quality,range,civil,free,camera,music;
@@ -64,7 +64,7 @@ public partial class Rivals {
   SetGarage(s.garage);Save();
  }
  void LaunchLink(string mode){
-  if(pipe!=null)return;
+  if(netPipe!=null)return;
   try{
    string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../Network"));
    string exe=Path.Combine(dir,Application.platform==RuntimePlatform.WindowsPlayer?"RivalsServer.exe":"RivalsServer");
@@ -74,7 +74,7 @@ public partial class Rivals {
    info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardInput=info.RedirectStandardOutput=true;
    info.StandardOutputEncoding=new UTF8Encoding(false);
    proc.Start();
-   pipe=channel;
+   netPipe=channel;
    var reader=new System.Threading.Thread(()=>{
     try{
      for(string line;(line=proc.StandardOutput.ReadLine())!=null;){
@@ -88,33 +88,33 @@ public partial class Rivals {
   }catch(Exception ex){netStatus=ex.GetType().Name;CloseLink();}
  }
  void SendNet(RRPacket m){
-  if(pipe==null||pipe.done)return;
+  if(netPipe==null||netPipe.done)return;
   m.epoch=epoch;
   try{
    byte[] bytes=Encoding.UTF8.GetBytes(JsonUtility.ToJson(m)+"\n");
-   var stream=pipe.process.StandardInput.BaseStream;stream.Write(bytes,0,bytes.Length);stream.Flush();
-  }catch{pipe.done=true;}
+   var stream=netPipe.process.StandardInput.BaseStream;stream.Write(bytes,0,bytes.Length);stream.Flush();
+  }catch{netPipe.done=true;}
  }
  void CloseLink(){
-  var link=pipe;if(link==null)return;
+  var link=netPipe;if(link==null)return;
   try{if(online)SendNet(new RRPacket{op="bye"});link.process.StandardInput.Close();}catch{}
-  pipe=null;
+  netPipe=null;
   System.Threading.Tasks.Task.Run(()=>{try{if(!link.process.WaitForExit(1800))link.process.Kill();link.process.Dispose();}catch{}});
  }
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=netClosing=false;
   if(!online)return;
-  remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();muted.Clear();messages.Clear();consoleMessages.Clear();
+  remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
   unbanked=0;ToGarage();RestoreSave(offline,false);offline=null;online=false;LightSetup();Save();Record("offline");
   if(reason!="")netPage=1;
  }
  void NetTick(){
-  if(pipe==null)return;
+  if(netPipe==null)return;
   try{
-   for(int i=0;i<80&&pipe!=null&&pipe.queue.TryDequeue(out var msg);i++)ReceiveNet(JsonUtility.FromJson<RRPacket>(msg));
+   for(int i=0;i<80&&netPipe!=null&&netPipe.queue.TryDequeue(out var msg);i++)ReceiveNet(JsonUtility.FromJson<RRPacket>(msg));
   }catch(Exception e){Disconnect("NETWORK / "+e.GetType().Name);return;}
-  if(pipe!=null&&pipe.done&&pipe.queue.IsEmpty){Disconnect(netStatus.Length>0?netStatus:"DISCONNECTED");return;}
+  if(netPipe!=null&&netPipe.done&&netPipe.queue.IsEmpty){Disconnect(netStatus.Length>0?netStatus:"DISCONNECTED");return;}
   if(!online)return;
   float now=Time.realtimeSinceStartup;
   if(driving&&now>=cashWrite){cashWrite=now+3;SaveClaim();}
@@ -151,7 +151,7 @@ public partial class Rivals {
    case "pong":ping=Clamp(RoundToInt(now*1000)-p.seq,0,9999);break;
    case "text":
     if(p.k==1){messages.Clear();break;}
-    if(!muted.Contains(p.n))AddMessage(p.flag,p.text);break;
+    if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
     netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
     if(weather!=p.weather){weather=Clamp(p.weather,0,3);LightSetup();}
