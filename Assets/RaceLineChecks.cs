@@ -72,7 +72,9 @@ public partial class Rivals {
    inward=(inward-f*V.Dot(inward,f)).normalized;
    Ensure(KnockDown(lamp,-inward,inward*45,car),"Costa Verde knockdown");
    Fall(1.2f);
-   Ensure(FallenAt(center,f,3,1),"Costa Verde lamp crosses road "+center+" "+pole.basePos);
+   V roadHit=pole.t.TransformPoint(V.up*5);
+   Ensure(Clearance(roadHit)<-1&&FallenAt(roadHit,f,.15f,.15f),"Costa Verde lamp over lane "+roadHit);
+   Debug.Log($"LAMP_DEBUG {center} {f} {inward} {pole.debris.bounds}");
    for(int i=0;i<4;i++)GridPosition(rivals[i],where-38-i/2*14,i%2==0?2.22f:-2.22f,30);
    float min=999;
    for(int tick=0;tick<155;tick++){
