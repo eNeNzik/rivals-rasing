@@ -192,7 +192,7 @@ sealed partial class Host {
  }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
 }
-static class NetChecks {
+static partial class NetChecks {
  static void Check(bool ok,string label){if(!ok)throw new Exception("CHECK FAILED "+label);Console.WriteLine("PASS "+label);}
  static async Task<RRPacket> Until(Link link,string kind,Func<RRPacket,bool> filter=null){
   using var end=new CancellationTokenSource(6000);

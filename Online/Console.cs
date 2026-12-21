@@ -88,6 +88,7 @@ static class Program {
   Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
   try{
    if(args.FirstOrDefault()=="--link"){await LocalBridge.Run(args[1]);return 0;}
+   if(args.FirstOrDefault()=="--bench"){await NetChecks.Benchmark(args);return 0;}
    if(args.FirstOrDefault()=="--test"){await NetChecks.Run();return 0;}
    Directory.SetCurrentDirectory(AppContext.BaseDirectory);
    if(args.FirstOrDefault()=="--init"){Host.InitFiles();return 0;}

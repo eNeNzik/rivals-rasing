@@ -39,12 +39,13 @@ sealed partial class Host {
   IndexRoadEnds();
   Spawn();
  }
+ Random random=Random.Shared;
  void Spawn(){
   ai.RemoveAll(b=>b.car.race==0);
   for(int i=0;i<cfg.civilians+cfg.racers;i++){
    bool civil=i<cfg.civilians;
-   var road=world.roads[i<12?i:Random.Shared.Next(world.roads.Length)];
-   int ix=Random.Shared.Next(1,road.x.Length-1);
+   var road=world.roads[i<12?i:random.Next(world.roads.Length)];
+   int ix=random.Next(1,road.x.Length-1);
    if(i<5){road=world.roads[0];ix=4+i*10;}
    int sign=i%2==0?1:-1;
    var f=Unit(Point(road,ix+sign)-Point(road,ix));

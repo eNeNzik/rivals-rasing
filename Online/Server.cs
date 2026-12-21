@@ -219,6 +219,7 @@ sealed partial class Host:IDisposable {
   p.name=name;store.users[p.id]=p;
   if(cfg.economy=="sandbox"){p.garage.owned=4095;p.garage.bank=10000000;}
   a=new Peer{p=p,link=link,initialTime=Now};
+  if(probe!=null)link.countBytes=probe.Sent;
   a.car.id=p.id;a.car.name=name;a.car.parked=true;
   peers.Add(p.id,a);
   bool resume=cfg.savePosition&&p.onRoad&&p.hp>0;
@@ -249,8 +250,10 @@ sealed partial class Host:IDisposable {
     foreach(var p in peers.Values.Where(p=>p.leaveBy>0&&p.leaveBy<=t).ToArray()){
      Leave(p);p.link.Dispose();
     }
+    var startTick=Stopwatch.GetTimestamp();
     Tick((float)Min(.12,t-prev),t);prev=t;
     if(t>=next){Frames(t);next=t+.048;}
+    probe?.Step(t,Stopwatch.GetElapsedTime(startTick).TotalMilliseconds);
     if(t>=save){SaveAll();save=t+Max(5,cfg.autosaveSeconds);}
     if(t>=backup){store.Backup();backup=t+Max(1,cfg.backupMinutes)*60;}
    }

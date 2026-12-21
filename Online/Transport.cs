@@ -71,7 +71,12 @@ sealed class Link:IDisposable {
  public string Pin=>Wire.Finger(tls.RemoteCertificate);
  public static byte[] Pack(RRPacket p)=>Encoding.UTF8.GetBytes(Wire.Encode(p)+"\n");
  public Task Write(RRPacket p)=>tls.WriteAsync(Pack(p)).AsTask();
- public void Send(RRPacket p){if(!outgoing.Writer.TryWrite(Pack(p)))Dispose();}
+ public Action<string,int> countBytes;
+ public void Send(RRPacket p){
+  var bytes=Pack(p);
+  if(!outgoing.Writer.TryWrite(bytes))Dispose();
+  else countBytes?.Invoke(p.op,bytes.Length);
+ }
  public async Task Pump(){
   try{await foreach(var bytes in outgoing.Reader.ReadAllAsync())await tls.WriteAsync(bytes);}
   catch{Dispose();}
