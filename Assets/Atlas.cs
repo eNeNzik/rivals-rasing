@@ -206,7 +206,7 @@ public partial class Rivals{
   }
   if(online&&netMap)foreach(var c in netCars){
    if(c.kind!=0||c.id==userId||c.parked)continue;
-   var pt=WorldMap(XZ(c.x,c.z));if(!OnChart(pt))continue;
+   var pt=WorldMap(MapPosition(c));if(!OnChart(pt))continue;
    Icon(Ball,pt.x,pt.y,20,Deep);Icon(Ball,pt.x,pt.y,14,NetTint(c));
    if((pt-pointer).sqrMagnitude<330)Label(pt.x+12,pt.y-17,172,36,c.name,16,White,true);
   }

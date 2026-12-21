@@ -109,6 +109,7 @@ public partial class Rivals {
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
   banking=false;
   if(!online)return;
+  historyByCar.Clear();playback=new PlaybackClock();
   remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
   unbanked=0;ToGarage();RestoreSave(offline,false);offline=null;online=false;LightSetup();Save();Record("offline");
   if(reason!="")netPage=1;
@@ -126,6 +127,7 @@ public partial class Rivals {
   if(pendingJump!=null&&now>=netFade){
    var m=pendingJump;pendingJump=null;ApplyJump(m);netFadeIn=now+.5f;
   }
+  playback.Step(Time.unscaledDeltaTime);
   if(driving&&!wrecked)ShowNetwork(Time.unscaledDeltaTime);
   if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
    sendAt=now+.031f;
@@ -158,7 +160,7 @@ public partial class Rivals {
     if(p.k==1){messages.Clear();break;}
     if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
-    lastNetFrame=now;netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
+    BufferTraffic(p);completed=p.mask&63;netAdmin=p.admin;
     if(weather!=p.weather){weather=Clamp(p.weather,0,3);LightSetup();}
     if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
@@ -233,7 +235,7 @@ public partial class Rivals {
     validCash+=award;SaveClaim();finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
   }
  }
- float validCash,cashWrite,lastNetFrame;
+ float validCash,cashWrite;
  bool canResume;
  string ClaimKey=>"rrTrip."+netPin+"."+userId;
  void SaveClaim(){
@@ -302,6 +304,7 @@ public partial class Rivals {
   visibleIds.Clear();int built=0;
   foreach(var c in netCars){
    if(c.id==userId||c.parked||c.model<0||c.model>=12||!float.IsFinite(c.x+c.z+c.yaw)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
+   if(!historyByCar.TryGetValue(c.id,out var buffer))continue;
    visibleIds.Add(c.id);
    if(!remote.TryGetValue(c.id,out var b)){
     if(built++>=3)continue;
@@ -314,18 +317,19 @@ public partial class Rivals {
     }
     (civilian?commuters:rivals).Add(b);remote.Add(c.id,b);
    }
-   var f=Q.Euler(0,c.yaw,0)*V.forward;
-   var center=XZ(c.x,c.z);
-   float dist=Flat(center-loc).sqrMagnitude;
-   float lead=Clamp(Time.realtimeSinceStartup-lastNetFrame+ping*.0005f+.025f,0,.1f);
-   if(c.kind>0&&c.hp>0&&dist>25)center+=f*Clamp(c.speed*lead,0,3);
-   var pt=Ground(center,.035f);var q=Incline(pt,f);
-   if((b.position-pt).sqrMagnitude<225){
-    float blend=1-Exp(-dt*(dist<225?46:19));pt=V.Lerp(b.position,pt,blend);q=Q.Slerp(b.body.rotation*Q.Inverse(b.correction),q,blend);
+   var pose=buffer.Sample(playback.cursor);
+   var f=Q.Euler(0,pose.yaw,0)*V.forward;
+   var pt=Ground(pose.point,.035f);var q=Incline(pt,f);
+   float travel=Flat(pt-b.position).magnitude;
+   float steer=0;
+   if(travel>.004f&&travel<5&&b.heading.sqrMagnitude>.5f){
+    float turn=V.SignedAngle(Flat(b.heading),f,V.up)*Deg2Rad;
+    steer=Clamp(Atan(2*Fleet[b.type].axle*turn/travel)*Rad2Deg,-33,33);
    }
+   b.wheelSteer=MoveTowards(b.wheelSteer,steer,dt*107);
    if(b.hp>0&&c.hp<=0)b.burn=20;
-   b.hp=c.hp;b.trackDir=b.heading=f;b.roadSpeed=c.speed;b.inEvent=c.race>0;
-   b.Show(pt,q,c.speed,0,dt);if(b.burn>0)Burn(b,dt);
+   b.hp=c.hp;b.trackDir=b.heading=f;b.roadSpeed=pose.speed;b.inEvent=c.race>0;
+   b.Show(pt,q,pose.speed,b.wheelSteer,dt);if(b.burn>0)Burn(b,dt);
   }
   expiredIds.Clear();foreach(var pair in remote)if(!visibleIds.Contains(pair.Key))expiredIds.Add(pair.Key);
   foreach(int id in expiredIds){

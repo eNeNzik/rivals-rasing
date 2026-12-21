@@ -2,6 +2,35 @@
 using UnityEngine;
 using System.Collections;
 public partial class Rivals {
+ void CheckPlayback(){
+  var clock=new PlaybackClock();
+  var trail=new TrailBuffer();
+  var sample=new RRCar{speed=20,yaw=359};
+  trail.Add(sample,10);sample.z=2;sample.yaw=1;trail.Add(sample,10.1);
+  var middle=trail.Sample(10.05);
+  Ensure(Mathf.Abs(middle.point.z-1)<.001f&&Mathf.Abs(Mathf.DeltaAngle(middle.yaw,0))<.01f,"short yaw and halfway position");
+  Ensure(trail.Sample(10.8).point.z<=2.81f,"bounded extrapolation");
+  sample.speed=0;sample.warp++;sample.z=6;trail.Add(sample,10.2);
+  Ensure(trail.Sample(10.12).point.z==6&&trail.Sample(10.6).point.z==6,"no drift through warp or at rest");
+  trail=new TrailBuffer();
+  float peak=0,last=0;
+  sample.speed=20;
+  int frame=0;
+  for(int i=0;i<480;i++){
+   double now=i/60.0;
+   while(frame*.05+(frame%7==2?.075:0)<=now){
+    double stamp=frame*.05;
+    Ensure(clock.Frame(stamp,now),"ordered snapshots");
+    sample.z=frame++;trail.Add(sample,stamp);
+   }
+   clock.Step(1f/60);
+   float z=trail.Sample(clock.cursor).point.z;
+   Ensure(z>=last-.001f,"no rewind on packet bursts");
+   peak=Mathf.Max(peak,z-last);last=z;
+  }
+  Ensure(!clock.Frame(clock.latest-.01,9)&&peak<.46f&&last>153&&clock.Delay>.08f,"jitter playback");
+  Debug.Log("NET_PLAYBACK_PASS peak="+peak+" delay="+clock.Delay);
+ }
  void CheckMenuCamera(){
   cameraMode=0;
   foreach(var menu in new[]{"pause","settings","map"}){
@@ -40,7 +69,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
-  CheckMenuCamera();
+  CheckPlayback();CheckMenuCamera();
   int prior=epoch;end=Time.realtimeSinceStartup+6;
   while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;

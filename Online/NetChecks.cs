@@ -4,7 +4,7 @@ using System.Numerics;
 sealed partial class Host {
  public void Stage(int id,int course){
   lock(gate){
-   var a=peers[id];a.shield=0;var q=Point(world.courses[course-1],0)+Vector2.UnitX*((id-1)*12);
+   var a=peers[id];a.shield=0;var q=Point(world.courses[course-1],0)+Vector2.UnitX*((id-1)%2*12);
    Jump(a,q.X,q.Y,0,"test");
   }
  }
