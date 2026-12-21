@@ -71,12 +71,17 @@ sealed partial class Host {
   V centre=Ahead(b,p,0,out var along);
   float lateral=V.Dot(p-centre,Right(along));
   b.offset=lateral;
+  if(ReverseStep(b,cars,dt,t))return;
   b.planIn-=dt;
   if(b.planIn<=0){
    PlanLane(b,cars,p,along);
+   EscapeHeadOn(b,along);
+   Deadlock(b,cars);
+   b.response.service=b.lane;
+   SeekService(b,ref b.response.service,ref b.limit);
    b.planIn=racing?.055f:.10f;
   }
-  float goal=b.passing?b.avoid:b.lane;
+  float goal=b.response.evade>0?b.response.evadeTarget:b.passing?b.avoid:b.response.service;
   float wanted=Min(Min(b.limit,b.speed),b.approach.speedLimit);
   var j=b.trip;
   if(j.next!=null)wanted=Min(wanted,Sqrt(j.cornerLimit*j.cornerLimit+11*Max(0,j.remaining)));
@@ -90,18 +95,9 @@ sealed partial class Host {
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
   if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
+  c.braking=wanted<c.speed-.6f;
   c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt);
 
-  // A car boxed in at walking speed needs a little room to turn out.
-  // Reverse only while the space behind it is still free.
-  if(b.backUp>0){
-   V back=p-Dir(c.yaw)*Min(b.backUp,dt*2.3f);
-   c.speed=0;
-   if(CanBack(c,cars,back)){
-    b.backUp-=V.Distance(back,p);Place(c,back);return;
-   }
-   b.backUp=0;
-  }
   float offset=lateral;
   float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,
     !b.passing&&Abs(goal-lateral)>1,racing&&b.passing);
@@ -117,10 +113,10 @@ sealed partial class Host {
   // Only an actual collision can impart sideways motion.
   c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))*180/PI,-38,38);
   V next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt)+drift;
-  if(Solid(next)){
+  if(WallContact(p,next,Dir(yaw),Specs(c),out _,out _)){
    b.stuck+=dt;c.speed=0;
    if(b.stuck>.35f){
-    if(CanBack(c,cars,p-Dir(c.yaw)*.1f))b.backUp=3.5f;
+    OrderReverse(b,cars,3.5f);
     b.planIn=0;b.stuck=0;
    }
    return;
@@ -131,14 +127,5 @@ sealed partial class Host {
   if(c.hp>0&&c.hp<(civil?.51f:1)&&(!racing||games.TryGetValue(c.race,out var match)&&match.rules.allowRepair)&&EnteredStation(p,next)){
    c.hp=civil?.51f:1;c.wear=null;
   }
- }
- bool CanBack(RRCar c,RRCar[] cars,V q){
-  if(Solid(q)||Solid(q-Dir(c.yaw)*2))return false;
-  foreach(var o in cars){
-   if(o==c||o.parked||!Collision(c,o))continue;
-   var d=Pos(o)-q;
-   if(V.Dot(d,Dir(c.yaw))<0&&d.LengthSquared()<5.1f*5.1f)return false;
-  }
-  return true;
  }
 }

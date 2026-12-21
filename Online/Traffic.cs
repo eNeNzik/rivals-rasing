@@ -176,7 +176,7 @@ sealed partial class Host {
    Try(b.road.width+3.6f);Try(-b.road.width-3.6f);
   }
   if(best==float.MaxValue)return;
-  if(gap<7.35f&&c.speed<.5f&&r.reverseLock<=0&&CanBack(c,cars,p-Dir(c.yaw)*.1f))b.backUp=8.15f-gap;
+  if(gap<7.35f)OrderReverse(b,cars,8.15f-gap);
   if(gap<6.45f&&b.backUp<=0)return;
   Corridor(b,choice,length,seconds,gap,true);
   b.passing=true;b.avoid=choice;b.clear=last+6.3f;
