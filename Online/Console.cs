@@ -88,6 +88,7 @@ static class Program {
   Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
   try{
    if(args.FirstOrDefault()=="--link"){await LocalBridge.Run(args[1]);return 0;}
+   if(args.FirstOrDefault() is "--soak" or "--lab"){await NetChecks.Lab(args);return 0;}
    if(args.FirstOrDefault()=="--conflicts"){NetChecks.ConflictChecks();return 0;}
    if(args.FirstOrDefault()=="--courses"){NetChecks.Courses(args);return 0;}
    if(args.FirstOrDefault()=="--traffic"){NetChecks.Streets(args);return 0;}

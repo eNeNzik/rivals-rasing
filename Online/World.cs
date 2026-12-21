@@ -111,6 +111,7 @@ sealed partial class Host {
  readonly FrameBatch frameBatch=new();
  readonly HashSet<string> names=new(StringComparer.OrdinalIgnoreCase),duplicates=new(StringComparer.OrdinalIgnoreCase);
  void Frames(double t){
+  ledger?.Capture(this,t);
   frameBatch.Begin();names.Clear();duplicates.Clear();
   if(cfg.duplicateNames=="suffix")foreach(var p in peers.Values)if(!names.Add(p.p.name))duplicates.Add(p.p.name);
   foreach(var b in ai)frameBatch.Add(b.car);
