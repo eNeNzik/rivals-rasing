@@ -71,6 +71,39 @@ sealed partial class Host {
    ai.Remove(obstacle);return stopped&&solid&&off;
   }
  }
+ // Exercise full steering on actual geometry, including the point where
+ // each driver starts with the waypoint already behind its front axle.
+ public bool CheckRoadMotion(){
+  int loops=0,drives=0;
+  foreach(var road in world.roads)foreach(int direction in new[]{1,-1}){
+   int mid=road.x.Length/2;
+   var tangent=Unit(Point(road,mid)-Point(road,mid-direction));
+   var pt=Point(road,mid)+tangent*6+Right(tangent)*(road.width*.55f);
+   var bot=new Bot{index=mid,road=road,sign=direction,speed=direction==1?18:36,lane=road.width*.49f,offset=road.width*.49f,
+    car=new(){id=--serial,x=pt.X,z=pt.Y,yaw=Yaw(tangent),speed=direction==1?18:36,kind=direction==1?1:2}};
+   float[] history=new float[360];float turning=0;
+   for(int j=0;j<1200;j++){
+    float previous=bot.car.yaw;
+    DriveBot(bot,[],1f/60,j/60.0);
+    float diff=Turn(bot.car.yaw,previous);
+    if(!float.IsFinite(diff)||MathF.Abs(diff)>1.75f)return false;
+    turning+=diff-history[j%360];history[j%360]=diff;
+    if(MathF.Abs(turning)>355){loops++;break;}
+   }
+   drives++;
+  }
+  Console.WriteLine($"ROAD_MOTION drives={drives} seconds=20 loops={loops}");
+  return loops==0;
+ }
+ public void StageCrossing(int id,int kind){
+  lock(gate){
+   ai.Clear();
+   var a=peers[id];a.shield=0;a.p.hp=1;
+   Jump(a,-910,0,90,"test");
+   ai.Add(new Bot{road=world.roads[1],index=1,speed=14,start=Now+10,
+    car=new(){id=--serial,kind=kind,x=-904,z=0,yaw=0,hp=1}});
+  }
+ }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
 }
 static class NetChecks {
@@ -195,13 +228,23 @@ static class NetChecks {
   opt.savePosition=false;
   using(var host=new Host(opt)){
    var running=host.Run();var (u,w)=await Join(host,vault);
-   await Drive(u);host.StageTrip(w.id,45);
+   await Drive(u);
+   for(int kind=1;kind<=2;kind++){
+    host.StageCrossing(w.id,kind);var spawn=await Until(u,"jump");
+    await Task.Delay(260);
+    await u.Write(new(){op="move",epoch=spawn.epoch,seq=kind,x=-898,z=0,hp=1,yaw=90,speed=43});
+    var impact=await Until(u,"hit",m=>m.flag);
+    Check(impact.contactX< -907&&impact.epoch>spawn.epoch&&impact.impulse>25&&impact.hp<1,
+      "network correction and impulse from bot class "+kind);
+   }
+   host.StageTrip(w.id,45);
    var atDoor=await Until(u,"jump");
    await u.Write(new(){op="depot",epoch=atDoor.epoch,flag=false});
    var receipt=await Until(u,"garage");
    Check(receipt.flag&&receipt.n==0,"non-deposit return exits hybrid without saving position");
    u.Dispose();host.Stop();await running;
   }
+  using(var test=new Host(opt))Check(test.CheckRoadMotion(),"20s per direction on every road without circling");
   string log=File.ReadAllText("logs/server.log");
   Check(log.Contains("contact #")&&log.Contains("wreck #")&&log.Contains("depot #")&&log.Contains("race finish"),"server session and impact log");
   Console.WriteLine("NET_TEST_PASS");
