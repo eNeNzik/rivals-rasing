@@ -46,7 +46,7 @@ sealed partial class Host {
       m.jam=true;
       bool queued=ai.Any(o=>o!=b&&V.DistanceSquared(Pos(o.car),p)<15*15);
       if(queued)waits++;else stalls++;
-      if(traces++<100)Console.WriteLine($"{(queued?"QUEUE":"STALL")} id={car.id} at={i*dt:F1} p={p} yaw={m.yaw:F2} road={Array.IndexOf(world.roads,b.road)} index={b.index} sign={b.sign} v={car.speed:F2} limit={b.limit:F2} lane={b.lane:F2} offset={b.offset:F2} goal={b.avoid:F2} passing={b.passing} back={b.backUp:F1} solid={SolidCar(p,Dir(car.yaw),Specs(car))} debris={FallenAt(p,Dir(car.yaw),3,1.1f)}");
+      if(traces++<100)Console.WriteLine($"{(queued?"QUEUE":"STALL")} id={car.id} at={i*dt:F1} p={p} yaw={m.yaw:F2} road={Array.IndexOf(world.roads,b.road)} index={b.index} sign={b.sign} v={car.speed:F2} limit={b.limit:F2} lane={b.lane:F2} offset={b.offset:F2} goal={b.avoid:F2} passing={b.passing} back={b.backUp:F1} node={b.approach.node} free={b.approach.open} stopLine={b.approach.line:F1} to={b.approach.toGate:F1} allowed={b.approach.admitted} solid={SolidCar(p,Dir(car.yaw),Specs(car))} debris={FallenAt(p,Dir(car.yaw),3,1.1f)}");
      }
      if(b.road!=m.road)changes++;
      if(!m.passing&&b.passing)pass++;

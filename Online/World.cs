@@ -4,6 +4,7 @@ using static System.MathF;
 sealed partial class Host {
  sealed class Bot {
   public readonly Journey trip=new();
+  public readonly Approach approach=new();
   public RRCar car=new();
   public RRPath road;
   public int index,sign=1,course;
@@ -49,7 +50,7 @@ sealed partial class Host {
     list.Add(o);
    }
   }
-  PrepareStreets();IndexRoadEnds();
+  PrepareStreets();IndexSignals();IndexRoadEnds();
   Spawn();
  }
  Random random=Random.Shared;
@@ -94,6 +95,7 @@ sealed partial class Host {
   ai.RemoveAll(b=>b.car.hp>0&&b.retireAfter>0&&t>=b.retireAfter&&
    !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
   var cars=Collect();
+  SignalPass(cars,dt);
   // Even at a low server tick rate, no bot can skip the width of a car.
   int steps=TireMotion.Substeps(dt);
   for(int step=0;step<steps;step++){

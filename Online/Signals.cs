@@ -1,0 +1,126 @@
+using static System.MathF;
+using V=System.Numerics.Vector2;
+
+sealed partial class Host {
+ sealed class Approach {
+  public int node=-1;
+  public float toGate,line,wait,scan,held,retry;
+  public bool turning,open,admitted,inside;
+  public float speedLimit=float.MaxValue;
+  public void Reset(int id){
+   node=id;wait=scan=held=retry=0;open=admitted=turning=inside=false;
+  }
+ }
+ sealed class Crossing {
+  public Bot first;
+  public float score;
+  public void Clear(){first=null;score=float.MaxValue;}
+ }
+ Crossing[] junctions;
+ readonly Dictionary<(RRTurn,int),float> stopLines=new();
+ void IndexSignals(){
+  int count=world.roads.SelectMany(r=>r.options).Max(t=>t.node)+1;
+  junctions=Enumerable.Range(0,count).Select(_=>new Crossing()).ToArray();
+  foreach(var r in world.roads)foreach(var item in r.options)foreach(int sign in (ReadOnlySpan<int>)[-1,1]){
+   // Shallow forks need a stop line farther from the centre. Otherwise
+   // the front bumper of a waiting vehicle blocks the exit being reserved.
+   Street incoming=streets[r];float stop=14;
+   var center=incoming.At(item.enter,sign,out var f,out _);
+   foreach(var t in r.options){
+    if(t.node!=item.node)continue;
+    Street next=streets[world.roads[t.target]];
+    foreach(int side in (ReadOnlySpan<int>)[-1,1]){
+     var span=Room(next,t.exit,side);
+     next.At(t.exit,side,out var exit,out _);
+     if(V.Dot(f,exit)>-.52f||span<10)continue;
+     for(float x=stop-5;x<=38;x+=2){
+      V lane=incoming.At(item.enter-sign*x,sign,out var u,out _)+Right(u)*r.width*.49f;
+      float s=Math.Clamp(V.Dot(lane-center,exit),0,span);
+      V across=next.At(t.exit+side*s,side,out var g,out _)+Right(g)*next.path.width*.49f;
+      if(V.DistanceSquared(lane,across)<20.25f)stop=Max(stop,x+6);
+     }
+    }
+   }
+   stopLines[(item,sign)]=stop;
+  }
+ }
+ bool ClearExit(Bot b,RRCar[] cars,float distance,float end){
+  var spec=Specs(b.car);
+  // Only cars at or near rest are fixed blockers. Moving traffic competes
+  // for the same node in the priority pass and is tracked by the lane scan.
+  var nearby=Neighbours(cars,Pos(b.car),end+9);
+  for(float s=Max(1,distance);s<=end;s+=1.6f){
+   var p=Ahead(b,s,out var f,out _)+Right(f)*b.lane;
+   if(SolidCar(p,f,spec)||FallenAt(p,f,spec.half,spec.width))return false;
+   foreach(var c in nearby){
+    if(c==b.car||c.parked||c.speed>2&&c.hp>0||V.DistanceSquared(Pos(c),p)>49||!Collision(c,b.car))continue;
+    var other=Specs(c);
+    if(BoxesMeet(p-Pos(c),f,spec.half+.38f,spec.width+.18f,Dir(c.yaw),other.half,other.width))return false;
+   }
+  }
+  return true;
+ }
+ static RRTurn Nearest(Journey j,int sign,out float gap){
+  gap=999;if(j.road.id<0)return null;
+  var options=j.road.path.options;int lo=0,hi=options.Length;
+  while(lo<hi){
+   int mid=(lo+hi)/2;
+   if(sign>0?options[mid].enter<j.metres-4:options[mid].enter<=j.metres+4)lo=mid+1;else hi=mid;
+  }
+  int i=sign>0?lo:lo-1;
+  if(i<0||i>=options.Length)return null;
+  gap=(options[i].enter-j.metres)*sign;
+  return gap<87?options[i]:null;
+ }
+ // A two-phase selection considers every car from the same tick. Age wins
+ // ties; a blocked exit must not monopolise the intersection indefinitely.
+ void SignalPass(RRCar[] cars,float dt){
+  foreach(var gate in junctions)gate.Clear();
+  foreach(var b in ai){
+   var a=b.approach;a.speedLimit=float.MaxValue;
+   if(b.car.hp<=0||b.car.race!=0||b.road==null){a.Reset(-1);continue;}
+   Navigate(b,Pos(b.car));var j=b.trip;
+   if(!j.bending){
+    var t=Nearest(j,b.sign,out a.toGate);
+    if(t==null){a.Reset(-1);continue;}
+    if(a.node!=t.node){a.Reset(t.node);a.line=stopLines[(t,b.sign)];}
+    a.turning=j.node==a.node&&j.next!=null;
+   }else{
+    if(a.node!=j.node){a.Reset(j.node);a.line=14;}
+    a.turning=true;
+   }
+   if(a.node<0)continue;
+   a.inside=j.bending||a.toGate<a.line-2;
+   if(j.bending?j.metres>j.arc.length*(a.line>14?.91f:.57f):a.toGate< -1)continue;
+   if(!a.inside){
+    a.retry=Max(0,a.retry-dt);a.scan-=dt;
+    if(a.toGate>a.line+45)continue;
+    if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
+    if(a.scan<=0){
+     float from=a.turning?j.remaining:a.toGate-10;
+     float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12;
+     a.open=ClearExit(b,cars,from,end);
+     a.scan=a.open?.16f:.29f;
+    }
+    if(!a.open||a.retry>0)continue;
+   }
+   var gate=junctions[a.node];
+   float score=a.inside?-500:a.admitted?-400:a.toGate-a.line-Min(340,a.wait*3);
+   if(score>gate.score||score==gate.score&&gate.first!=null&&b.car.id<gate.first.car.id)continue;
+   gate.score=score;gate.first=b;
+  }
+  foreach(var b in ai){
+   var a=b.approach;
+   if(a.node<0||a.inside||a.toGate>a.line+45)continue;
+   var first=junctions[a.node].first;
+   bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road;
+   bool ready=a.open&&a.retry<=0&&(first==b||compatible);
+   a.held=ready&&b.car.speed<.25f?a.held+dt:0;
+   if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
+   a.admitted=ready;
+   if(ready)continue;
+   float space=Max(0,a.toGate-a.line);
+   a.speedLimit=space<.09f?0:Min(space*2,Sqrt(14*space));
+  }
+ }
+}

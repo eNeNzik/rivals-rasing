@@ -107,6 +107,7 @@ sealed partial class Host {
   float braking=c.kind==1?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
+  if(b.trip.bending||b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4)return;
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
   if(b.passing&&gap>12&&b.clear+6<gap)return;
   // Find a merge slot beyond the entire stationary group. Extend the

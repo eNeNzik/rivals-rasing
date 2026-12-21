@@ -50,6 +50,7 @@ sealed partial class Host {
     b.sign=-b.sign;b.index+=b.sign;
    }
    b.lane=b.road.width*.49f;b.passing=false;b.planIn=0;
+   if(road==b.road&&b.trip.road!=null){b.trip.metres=b.trip.road.Project(b.index,b.sign,p);SelectBranch(b);}
    return;
   }
  }
@@ -75,7 +76,7 @@ sealed partial class Host {
    b.planIn=racing?.055f:.10f;
   }
   float goal=b.passing?b.avoid:b.lane;
-  float wanted=Min(b.limit,b.speed);
+  float wanted=Min(Min(b.limit,b.speed),b.approach.speedLimit);
   var j=b.trip;
   if(j.next!=null)wanted=Min(wanted,Sqrt(j.cornerLimit*j.cornerLimit+11*Max(0,j.remaining)));
   // Look around the bend before entering it. Average several metres of
@@ -113,7 +114,7 @@ sealed partial class Host {
   }
   // Integrate in the direction of the body, including on sharp bends.
   // Only an actual collision can impart sideways motion.
-  c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))/.69f,-1,1);
+  c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))*180/PI,-38,38);
   V next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt)+drift;
   if(Solid(next)){
    b.stuck+=dt;c.speed=0;
