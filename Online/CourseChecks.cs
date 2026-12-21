@@ -1,0 +1,64 @@
+using static System.MathF;
+using V=System.Numerics.Vector2;
+
+sealed partial class Host {
+ // An unscripted driver must actually pass every ring. Count the gate
+ // intersection from its wheel path independently of the host's ranking.
+ internal void Courses(int seed,int tick){
+  int count=0,offRoad=0,boost=0,drift=0,gates=0,failed=0;
+  int badBoost=0;
+  float worstAngle=0,worstLane=0;
+  foreach(int level in new[]{0,1,2})for(int i=0;i<world.courses.Length;i++){
+   int n=i+1;
+   var road=world.courses[i];
+   double duration=road.deadline>0?road.deadline:Max(320,streets[road].length/12);
+   var game=games[n]=new(){id=n,sealedGrid=true,rules=new(){botDifficulty=level,allowNitro=true}};
+   int slot=(seed+i)%4;
+   var (p,yaw)=Grid(road,slot);
+   var b=new Bot{road=road,course=n,index=1,lane=slot%2==0?2.2f:-2.2f,
+    speed=TrafficPhysics.RacePace(level,slot,48),
+    car=new(){race=n,id=--serial,kind=2,model=(i+slot)%world.racers.Length,x=p.X,z=p.Y,yaw=yaw}};
+   ai.Add(b);
+   var c=b.car;int next=1;
+   double finish=0;
+   float worst=0;int bursts=0;bool boosting=false;
+   for(int j=1;j<=duration*tick;j++){
+    double t=j/(double)tick;
+    V start=Pos(c);float before=c.yaw;
+    Tick(1f/tick,t);
+    if(!float.IsFinite(c.x+c.z+c.yaw+c.speed+c.hp))throw new Exception("Invalid race position");
+    worstAngle=Max(worstAngle,Abs(Turn(c.yaw,before))*tick);
+    worstLane=Max(worstLane,Abs(b.offset));
+    if(c.boost&&!boosting){bursts++;boost++;if(level!=2)badBoost++;}
+    boosting=c.boost;
+    if(Abs(c.drift)>4){drift++;if(level!=2)badBoost++;}
+    if(b.skill.dirt)offRoad++;
+    if(next<road.gates.Length){
+     V gate=Point(road,road.gates[next]),d=Pos(c)-start;
+     float dist=V.Distance(gate,start+d*Math.Clamp(V.Dot(gate-start,d)/Max(.0001f,d.LengthSquared()),0,1));
+     if(dist<=road.width+1.35f){next++;gates++;}
+    }
+    worst=Max(worst,Abs(b.offset));
+    if(c.hp<=0||c.race==0){
+     if(c.hp>0&&game.finished==1)finish=t;
+     break;
+    }
+   }
+   bool ok=next==road.gates.Length&&finish>0;
+   Console.WriteLine($"COURSE n={n} level={level} finish={finish:F1} gates={next-1}/{road.gates.Length-1} maxLane={worst:F2} nitro={bursts} hp={c.hp:F2} index={b.index} position={Pos(c)} speed={c.speed:F2} outcome={(ok?"passed":"failed")}");
+   if(!ok)failed++;
+   count++;ai.Clear();games.Clear();impacts.Clear();
+  }
+  NetChecks.Metric("courses",new{seed,tick,count,gates,worstAngle,worstLane,offRoad,boost,badBoost,drift,failed});
+  if(failed>0||worstAngle>90.1f||boost==0||badBoost!=0||drift==0)throw new Exception("Check course results");
+ }
+}
+static partial class NetChecks {
+ public static void Courses(string[] args){
+  Sandbox("RaceField");
+  int seed=Argument(args,"--seed",93021,0,int.MaxValue-4096),tick=Argument(args,"--tick",30,10,90);
+  using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=0,racers=0,tickRate=tick,emptyServer="always"});
+  host.Courses(seed,tick);
+  Console.WriteLine("COURSES_PASS");
+ }
+}
