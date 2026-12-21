@@ -37,7 +37,9 @@ public partial class Rivals {
  void PromoteServer(ServerEntry item){
   var items=history.entries;
   items.Remove(item);
-  items.Insert(item.fav?0:items.FindAll(x=>x.fav).Count,item);
+  int slot=0;
+  if(!item.fav)while(slot<items.Count&&items[slot].fav)slot++;
+  items.Insert(slot,item);
   historyOffset=0;WriteHistory();
  }
  void RememberServer(){
@@ -140,9 +142,10 @@ public partial class Rivals {
    if(history.entries.Count==0)Label(476,510,650,53,T("Після першого входу тут з’явиться сервер.","Connect once to save a server here."),20,Muted);
    for(int k=0;k<4&&k+historyOffset<history.entries.Count;k++){
     var item=history.entries[historyOffset+k];float y=502+61*k;
-    if(ActionButton(478,y,547,55,Globe,"")){ChooseServer(item);return;}
-    Label(536,y+2,455,28,ServerTitle(item.title),20,White,true);
-    Label(536,y+28,455,22,item.host,15,Muted);
+    if(ActionButton(478,y,547,55,-1,"")){ChooseServer(item);return;}
+    Icon(Globe,508,y+27,23,item.fav?Gold:Ice);
+    Label(536,y+2,430,28,ServerTitle(item.title),20,White,true);
+    Label(536,y+28,430,22,item.host,15,Muted);
     Icon(Next,993,y+27,19,Ice);
     if(ActionButton(1044,y,73,55,item.fav?Tick:Plus,"",item.fav)){item.fav=!item.fav;PromoteServer(item);return;}
    }

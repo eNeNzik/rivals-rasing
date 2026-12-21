@@ -55,7 +55,10 @@ public partial class Rivals {
   string address=hostAddress,title=netTitle;
   history=new ServerList();hostAddress="";ReadHistory();
   Ensure(history.entries.Count==1&&history.entries[0].title==title,"server name saved");
-  netPage=1;pressStart=pointer=new Vector2(682,532);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;
+  netPage=1;pressStart=pointer=new Vector2(1073,532);clicking=true;DrawUI();clicking=false;
+  history=new ServerList();ReadHistory();
+  Ensure(history.entries.Count==1&&history.entries[0].fav,"favourite stored");
+  pressStart=pointer=new Vector2(682,532);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;
   Ensure(netPage==2&&hostAddress==address,"select by display name");
   Debug.Log("NET_UI_HISTORY "+title);
   netPage=0;netHistoryTest=false;

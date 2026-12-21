@@ -44,7 +44,9 @@ public partial class Rivals{
   string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../Tests"));
   Directory.CreateDirectory(dir);
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrnetonly")>=0){
-   holding=true;naming=true;typedName="RoadTest";AcceptName();yield return OnlineProbe();Application.Quit();yield break;
+   holding=true;naming=true;typedName="RoadTest";AcceptName();yield return OnlineProbe();
+   if(history.entries.Count>0){netPage=1;yield return Shot("recent");}
+   Application.Quit();yield break;
   }
   IEnumerator Shot(string name,int width=1280,Vehicle burningVehicle=null){
    if(burningVehicle==null)yield return new WaitForSecondsRealtime(.32f);
