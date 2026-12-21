@@ -294,6 +294,7 @@ public partial class Rivals{
   }
   ToGarage();netPage=1;yield return Shot("join");netPage=2;yield return Shot("address");netPage=0;
   yield return OnlineProbe();
+  if(history.entries.Count>0){netPage=1;yield return Shot("recent");netPage=0;}
   Debug.Log("RR_TEST_PASS");Application.Quit();
  }
 }

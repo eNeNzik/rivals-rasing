@@ -134,7 +134,7 @@ public partial class Rivals {
  }
  void ReceiveNet(RRPacket p){
   float now=Time.realtimeSinceStartup;
-  if(p.op=="trust"){netPage=3;netPin=p.pin;netTitle=p.name;netStatus=$"{p.n} / "+(p.k==0?"∞":p.k.ToString());return;}
+  if(p.op=="trust"){netPage=3;netPin=p.pin;netTitle=ServerTitle(p.name);netStatus=$"{p.n} / "+(p.k==0?"∞":p.k.ToString());return;}
   if(p.op=="error"){bool was=online;var page=netPage;Disconnect((p.text??"ERROR").Replace("\n"," "));netPage=was?1:page==4?4:2;return;}
   if(p.op=="exported"||p.op=="imported"){
    CloseLink();netStatus=p.op=="exported"?"Backup.rrprofile":T("Профіль відновлено","Profile restored");
@@ -143,7 +143,7 @@ public partial class Rivals {
   if(p.op=="welcome"&&!online){
    if(string.IsNullOrEmpty(p.pin)||p.pin.Length!=64){Disconnect("SERVER ID");return;}
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
-   offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=p.name;userId=p.id;netCapacity=p.k;
+   offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=ServerTitle(p.name);userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
    completed=p.mask&63;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,3);difficulty=Clamp(p.level,0,2);
    if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}

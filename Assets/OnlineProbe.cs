@@ -7,6 +7,7 @@ public partial class Rivals {
   int ix=System.Array.IndexOf(args,"-rrnet");if(ix<0)yield break;
   holding=true;
   float before=bank;int solo=completed;
+  netHistoryTest=true;history=new ServerList();
   hostAddress="127.0.0.1:"+int.Parse(args[ix+1]);netPage=2;LaunchLink("connect");
   float end=Time.realtimeSinceStartup+15;
   while(!online&&netPipe!=null&&Time.realtimeSinceStartup<end){
@@ -51,6 +52,13 @@ public partial class Rivals {
   Debug.Log("NET_UI_BANK "+earned+" CR connected="+online);
   if(online)Disconnect();
   Ensure(completed==solo&&bank==before+(hybrid?earned:0),"solo save isolation");
+  string address=hostAddress,title=netTitle;
+  history=new ServerList();hostAddress="";ReadHistory();
+  Ensure(history.entries.Count==1&&history.entries[0].title==title,"server name saved");
+  netPage=1;pressStart=pointer=new Vector2(682,532);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;
+  Ensure(netPage==2&&hostAddress==address,"select by display name");
+  Debug.Log("NET_UI_HISTORY "+title);
+  netPage=0;netHistoryTest=false;
   Debug.Log("NET_UI_PASS");
  }
 }

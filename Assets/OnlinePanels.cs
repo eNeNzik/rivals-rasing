@@ -10,19 +10,43 @@ public partial class Rivals {
  ServerList history=new ServerList();
  int rosterOffset,historyOffset;
  float textUntil,quickRetry;
- string HistoryPath=>Path.Combine(NetPath,"servers.json");
- void ReadHistory(){
-  if(testing)return;
-  try{if(File.Exists(HistoryPath))history=JsonUtility.FromJson<ServerList>(File.ReadAllText(HistoryPath));}catch{history=new ServerList();}
+ string HistoryPath=>Path.Combine(NetPath,testing?"qa-servers.json":"servers.json");
+ string ServerTitle(string raw){
+  var text=(raw??"").Trim().Replace("\r"," ").Replace("\n"," ").Replace("<","").Replace(">","");
+  if(text.Length==0)return T("Сервер Valdoria","Valdoria server");
+  return text.Substring(0,Min(36,text.Length));
  }
+ void ReadHistory(){
+  if(testing&&!netHistoryTest)return;
+  try{
+   if(File.Exists(HistoryPath))history=JsonUtility.FromJson<ServerList>(File.ReadAllText(HistoryPath));
+   if(history?.entries==null)history=new ServerList();
+   history.entries.RemoveAll(x=>x==null||string.IsNullOrWhiteSpace(x.host));
+  }catch{history=new ServerList();}
+ }
+ bool netHistoryTest;
  void WriteHistory(){
-  if(testing)return;
-  try{Directory.CreateDirectory(NetPath);File.WriteAllText(HistoryPath,JsonUtility.ToJson(history));}catch{netStatus="I/O";}
+  if(testing&&!netHistoryTest)return;
+  try{
+   Directory.CreateDirectory(NetPath);
+   File.WriteAllText(HistoryPath+".tmp",JsonUtility.ToJson(history));
+   if(File.Exists(HistoryPath))File.Replace(HistoryPath+".tmp",HistoryPath,null);
+   else File.Move(HistoryPath+".tmp",HistoryPath);
+  }catch{netStatus="I/O";}
+ }
+ void PromoteServer(ServerEntry item){
+  var items=history.entries;
+  items.Remove(item);
+  items.Insert(item.fav?0:items.FindAll(x=>x.fav).Count,item);
+  historyOffset=0;WriteHistory();
  }
  void RememberServer(){
-  var item=history.entries.Find(x=>x.host==hostAddress)??new ServerEntry{host=hostAddress};
-  item.title=netTitle;history.entries.Remove(item);history.entries.Insert(0,item);
-  history.entries.Sort((a,b)=>b.fav.CompareTo(a.fav));WriteHistory();
+  hostAddress=hostAddress.Trim();
+  var item=history.entries.Find(x=>string.Equals(x.host,hostAddress,StringComparison.OrdinalIgnoreCase))??new ServerEntry{host=hostAddress};
+  item.title=netTitle;PromoteServer(item);
+ }
+ void ChooseServer(ServerEntry item){
+  hostAddress=item.host;netPage=2;netField=1;netPassword=recovery=netStatus="";
  }
  void AddMessage(bool admin,string line){
   var list=admin?consoleMessages:messages;
@@ -115,11 +139,16 @@ public partial class Rivals {
    Label(476,457,650,42,T("ОБРАНІ ТА НЕЩОДАВНІ","FAVOURITES AND RECENT"),16,Ice,true);
    if(history.entries.Count==0)Label(476,510,650,53,T("Після першого входу тут з’явиться сервер.","Connect once to save a server here."),20,Muted);
    for(int k=0;k<4&&k+historyOffset<history.entries.Count;k++){
-    var item=history.entries[historyOffset+k];float y=506+56*k;
-    if(ActionButton(478,y,547,48,Next,item.title+"   ·   "+item.host)){hostAddress=item.host;netPage=2;netField=1;}
-    if(ActionButton(1044,y,73,48,item.fav?Tick:Plus,"",item.fav)){item.fav=!item.fav;history.entries.Sort((a,b)=>b.fav.CompareTo(a.fav));WriteHistory();}
+    var item=history.entries[historyOffset+k];float y=502+61*k;
+    if(ActionButton(478,y,547,55,Globe,"")){ChooseServer(item);return;}
+    Label(536,y+2,455,28,ServerTitle(item.title),20,White,true);
+    Label(536,y+28,455,22,item.host,15,Muted);
+    Icon(Next,993,y+27,19,Ice);
+    if(ActionButton(1044,y,73,55,item.fav?Tick:Plus,"",item.fav)){item.fav=!item.fav;PromoteServer(item);return;}
    }
   }else if(netPage==2){
+   var saved=history.entries.Find(x=>x.host==hostAddress);
+   if(saved!=null)Label(476,178,651,36,ServerTitle(saved.title),21,Ice,true);
    NetField(218,0,T("АДРЕСА ТА ПОРТ","ADDRESS AND PORT"),hostAddress);
    NetField(336,1,T("ПАРОЛЬ СЕРВЕРА   ·   НЕОБОВ’ЯЗКОВО","SERVER PASSWORD   ·   OPTIONAL"),netPassword,true);
    NetField(455,2,T("КОД ВІДНОВЛЕННЯ   ·   НЕОБОВ’ЯЗКОВО","RECOVERY CODE   ·   OPTIONAL"),recovery,true);
