@@ -150,9 +150,16 @@ public partial class Rivals {
   foreach(int id in new[]{7,5,3,9,8}){
    var r=routes[id];int a=id==3?0:r.path.Length-1;
    V p=Flat(r.path[a]),dir=(p-Flat(r.path[id==3?1:a-1])).normalized;
-   V join=id==3?XZ(-1100,-885):id==7?XZ(1360,245):id==5?XZ(-230,-1210):id==9?XZ(2570,-530):XZ(3180,230);
-   float run=id==3?99:218;
-   if(id==3)dir=Flat(V.Slerp(dir,V.back,.19f)).normalized;
+   // Marina's finish used to continue across the coast road, then follow
+   // it for 300 m. The two nominal right lanes occupied the same asphalt in
+   // opposite directions. End the run-out at its first real junction.
+   if(id==3){
+    V meeting=CrossStreet(routes[8],-555,true);
+    Street(r.width,p,p+dir*26,V.Lerp(p,meeting,.68f)+V.forward*4,meeting);
+    continue;
+   }
+   V join=id==7?XZ(1360,245):id==5?XZ(-230,-1210):id==9?XZ(2570,-530):XZ(3180,230);
+   const float run=218;
    Street(r.width,p,p+dir*run*.5f,p+dir*run,p+dir*run*1.5f,join);
    // The run-out from the northern race overlaps the eastern road from
    // (2250,0) to (2570,-530). One lane pair serves both in ambient traffic.

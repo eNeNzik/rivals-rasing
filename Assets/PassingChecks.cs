@@ -88,6 +88,7 @@ public partial class Rivals {
    peak=Max(peak,count);final=count;longest=Max(longest,worst);
    Debug.Log($"COAST_TEST t={(i+1)/20} near={nearby} stopped={count} wait={worst:F1}");
   }
+  Ensure(final<8&&longest<45,"coastal traffic stalled "+final+" longest="+longest);
   Record("coast_queue",$"peak={peak} end={final} wait={longest:F1}");
   Debug.Log($"COAST_RESULT peak={peak} end={final} longest={longest:F1}");
   civilLimit=oldC;freeLimit=oldF;traffic=oldTraffic;bots=oldBots;completed=oldProgress;
