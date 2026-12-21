@@ -3,6 +3,7 @@ using V=System.Numerics.Vector2;
 using static System.MathF;
 sealed partial class Host {
  sealed class Bot {
+  public readonly Journey trip=new();
   public RRCar car=new();
   public RRPath road;
   public int index,sign=1,course;
@@ -48,7 +49,7 @@ sealed partial class Host {
     list.Add(o);
    }
   }
-  IndexRoadEnds();
+  PrepareStreets();IndexRoadEnds();
   Spawn();
  }
  Random random=Random.Shared;

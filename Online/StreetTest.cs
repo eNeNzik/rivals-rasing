@@ -31,7 +31,9 @@ sealed partial class Host {
      if(++teleports<=8)Console.WriteLine($"STEP #{car.id} t={i*dt:F1} distance={travel:F3} speed={car.speed:F2} hp={car.hp:F2}");
     }
     if(car.hp>0){
-     if(Abs(delta)>90*dt+.01||travel<.0001f&&Abs(delta)>.1f)swings++;
+     if(Abs(delta)>90*dt+.01||travel<.0001f&&Abs(delta)>.1f){
+      if(++swings<=8)Console.WriteLine($"SWING #{car.id} at={i*dt:F2} pos={p} v={car.speed:F2} angle={delta:F3} move={travel:F5}");
+     }
      m.sum+=delta-m.angles[i%m.angles.Length];m.angles[i%m.angles.Length]=delta;
      if(Abs(m.sum)>355){
       Console.WriteLine($"LOOP #{car.id} t={i*dt:F1} position={p} speed={car.speed:F2}");

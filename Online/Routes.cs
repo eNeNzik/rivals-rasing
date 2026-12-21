@@ -39,6 +39,7 @@ sealed partial class Host {
    if(segment.LengthSquared()>.001f&&V.Dot(p-edge,Unit(segment))<-.25f)return;
    int next=b.index+b.sign;
    if(next>=0&&next<road.x.Length){b.index=next;continue;}
+   if(b.trip.bending){LeaveCorner(b);return;}
    if(b.car.race!=0){
     if(games.TryGetValue(b.car.race,out var game))game.finished++;
     b.car.race=0;
@@ -52,18 +53,6 @@ sealed partial class Host {
    return;
   }
  }
- static V Ahead(Bot b,V p,float distance,out V along){
-  var road=b.road;int i=b.index;
-  V edge=Point(road,i),start=Point(road,i-b.sign);
-  along=Unit(edge-start);
-  float remaining=Max(0,V.Dot(edge-p,along));
-  while(distance>remaining){
-   distance-=remaining;i+=b.sign;
-   if(i<0||i>=road.x.Length)return edge+along*distance;
-   V prev=edge;edge=Point(road,i);along=Unit(edge-prev);remaining=V.Distance(prev,edge);
-  }
-  return edge-along*(remaining-distance);
- }
  static float Turn(float target,float actual)=>(float)System.Math.IEEERemainder(target-actual,360);
  static bool SolidAt(V q,IEnumerable<RRPoint> objects){
   foreach(var o in objects)if(string.IsNullOrEmpty(o.kind)&&Touches(q,o,1.02f))return true;
@@ -75,7 +64,7 @@ sealed partial class Host {
   if(t<b.start)return;
   if(c.hp<=0){CoastWreck(b,dt,t);return;}
   V drift=b.slide*dt;b.slide*=Max(0,1-3.8f*dt);
-  AdvancePath(b,p);
+  Navigate(b,p);
   bool racing=c.race!=0,civil=c.kind==1;
   V centre=Ahead(b,p,0,out var along);
   float lateral=V.Dot(p-centre,Right(along));
@@ -87,13 +76,15 @@ sealed partial class Host {
   }
   float goal=b.passing?b.avoid:b.lane;
   float wanted=Min(b.limit,b.speed);
+  var j=b.trip;
+  if(j.next!=null)wanted=Min(wanted,Sqrt(j.cornerLimit*j.cornerLimit+11*Max(0,j.remaining)));
   // Look around the bend before entering it. Average several metres of
   // centreline so a segment boundary cannot yank the steering wheel.
   float lead=System.Math.Clamp(5+c.speed*.61f,6,30);
   Ahead(b,p,lead,out var tangent);
   float bend=Abs(Turn(Yaw(tangent),Yaw(along)))*PI/180;
   if(bend>.025f)wanted=Min(wanted,Max(4,Sqrt(lead*(racing?15:civil?6.5f:8.4f)/bend)));
-  V axis=Unit(Ahead(b,p,2+c.speed*.18f,out _)-centre);
+  V axis=Unit(Ahead(b,p,j.bending?.8f:2+c.speed*.18f,out _)-centre);
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
   if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
@@ -115,12 +106,14 @@ sealed partial class Host {
   V travel=axis*forward+Right(axis)*(offset-lateral);
   float yaw=c.yaw;
   if(c.speed>.001f){
-   float cap=Min(TrafficPhysics.YawRate(civil),c.speed*180/(PI*3.45f))*dt;
+   float wheelbase=Specs(c).wheelbase;
+   float cap=Min(TrafficPhysics.YawRate(civil),c.speed*Tan(.69f)*180/(PI*wheelbase))*dt;
    float delta=Turn(Yaw(travel),yaw);
    yaw+=System.Math.Clamp(delta*(1-Exp(-38*dt)),-cap,cap);
   }
   // Integrate in the direction of the body, including on sharp bends.
   // Only an actual collision can impart sideways motion.
+  c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))/.69f,-1,1);
   V next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt)+drift;
   if(Solid(next)){
    b.stuck+=dt;c.speed=0;
