@@ -106,7 +106,7 @@ public partial class Rivals {
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
-  banking=false;
+  banking=false;drawResidual=V.zero;yawResidual=0;
   if(!online)return;
   historyByCar.Clear();playback=new PlaybackClock();
   remote.Clear();ClearNetProps();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
@@ -131,7 +131,8 @@ public partial class Rivals {
   if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
    sendAt=now+.031f;
    SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
-    hp=1-damage,nos=nitro,flag=Clearance(loc)<=.45f});
+    hp=1-damage,nos=nitro,flag=Clearance(loc)<=.45f,steering=steer*24,boost=boost,braking=brakeLevel>.1f,
+    reverse=V.Dot(vel,Q.Euler(0,angle,0)*V.forward)<-.1f,drift=Clamp(slide*1.7f,-32,32)});
   }
   if(invitation!=null&&inviteEnd<now){invitation=null;inviteHold=0;}
  }
@@ -209,7 +210,7 @@ public partial class Rivals {
      if(!float.IsFinite(p.contactX+p.contactZ+p.x+p.z+p.impulse+p.speed)||Abs(p.contactX)>13000||Abs(p.contactZ)>11000)break;
      epoch=p.epoch;
      V normal=XZ(p.x,p.z).normalized;
-     loc=Ground(XZ(p.contactX,p.contactZ),.04f);
+     Reconcile(Ground(XZ(p.contactX,p.contactZ),.04f),angle,false);
      vel=V.ClampMagnitude(vel+normal*Clamp(p.impulse,0,150),Max(TopSpeed+9,actual));
      actual=vel.magnitude;
      if(p.speed>2){
@@ -225,7 +226,7 @@ public partial class Rivals {
      }
     }
     damage=Max(damage,Clamp01(1-p.hp));CheckWreck();break;
-   case "repaired":if(driving&&!wrecked){Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
+   case "repaired":if(driving&&!wrecked&&p.epoch>epoch){epoch=p.epoch;Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
    case "revoke":if(invitation?.n==p.n){invitation=null;inviteHold=0;}break;
    case "invite":if(p.n>=1&&p.n<=6&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
@@ -279,7 +280,9 @@ public partial class Rivals {
   }
   if(p.text=="grid"){racing=true;NextGate();Grid(false);netWaiting=true;}
   if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=validCash;}
-  PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
+  if(p.text=="correction")Reconcile(Ground(XZ(p.x,p.z),.04f),p.yaw,true);
+  else PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
+  if(p.text=="resume"||p.text=="grid"&&p.hp>=1)RestoreDents(car,p.wear,true);
   damage=Clamp01(1-p.hp);nitro=Clamp01(p.nos);
   if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
  }
@@ -308,14 +311,18 @@ public partial class Rivals {
  void ShowNetwork(float dt){
   visibleIds.Clear();int built=0;
   foreach(var c in netCars){
-   if(c.id==userId||c.parked||c.model<0||c.model>=12||!float.IsFinite(c.x+c.z+c.yaw)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
+   if(c.id==userId||c.parked||c.model<0||c.model>=(c.kind==1?civilianNames.Length:Fleet.Length)||!float.IsFinite(c.x+c.z+c.yaw+c.speed+c.hp+c.steering+c.drift)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
    if(!historyByCar.TryGetValue(c.id,out var buffer))continue;
    visibleIds.Add(c.id);
-   if(!remote.TryGetValue(c.id,out var b)){
+   if(remote.TryGetValue(c.id,out var b)&&(b.netModel!=c.model||b.netPaint!=c.paint||b.netRole!=c.kind)){
+    DropRemote(c.id,b);b=null;
+   }
+   if(b==null){
     if(built++>=3)continue;
     bool civilian=c.kind==1;
-    int type=civilian?civilTypes[c.model%10]:c.model;
-    b=Make(type,Math.Abs(c.id%6),civilian?civilianNames[c.model%10]:null);
+    int type=civilian?civilTypes[c.model]:c.model;
+    b=Make(type,Math.Abs(c.id%6),civilian?civilianNames[c.model]:null,c.kind==0||c.kind==3?c.paint&0xFFFFF:-1);
+    b.netModel=c.model;b.netPaint=c.paint;b.netRole=c.kind;
     if(!civilian){
      if(b.plates){b.plates.gameObject.SetActive(false);Destroy(b.plates.gameObject);}
      b.nick=c.name??"Driver";Plates(b);
@@ -324,21 +331,32 @@ public partial class Rivals {
    }
    var pose=buffer.Sample(playback.cursor);
    var f=Q.Euler(0,pose.yaw,0)*V.forward;
-   var pt=Ground(pose.point,.035f);var q=Incline(pt,f);
+   var pt=new V(pose.point.x,SurfaceHeight(pose.point)+.019f,pose.point.z);
+   var q=Incline(pt,f);
    float travel=Flat(pt-b.position).magnitude;
    float steer=0;
    if(travel>.004f&&travel<5&&b.heading.sqrMagnitude>.5f){
     float turn=V.SignedAngle(Flat(b.heading),f,V.up)*Deg2Rad;
     steer=Clamp(Atan(2*Fleet[b.type].axle*turn/travel)*Rad2Deg,-33,33);
    }
-   b.wheelSteer=MoveTowards(b.wheelSteer,steer,dt*107);
-   if(b.hp>0&&c.hp<=0)b.burn=20;
-   b.hp=c.hp;b.trackDir=b.heading=f;b.roadSpeed=pose.speed;b.inEvent=c.race>0;
-   b.Show(pt,q,pose.speed,b.wheelSteer,dt);if(b.burn>0)Burn(b,dt);
+   if(Abs(c.steering)>.1f)steer=c.steering;
+   b.wheelSteer=MoveTowards(b.wheelSteer,steer,Min(dt,.1f)*107);
+   bool ruined=c.hp<=0;
+   RestoreDents(b,c.wear);
+   if((ruined||Abs(c.drift)>4||b.hp>c.hp+.02f)&&travel<3&&travel>.001f&&dt>.0001f){
+    float skid=InverseLerp(.2f,7,travel/dt);
+    CivilSkid(b,pt,q,skid,skid);
+   }
+   b.hp=Clamp01(c.hp);b.trackDir=b.heading=f;b.roadSpeed=pose.speed;b.inEvent=c.race>0;
+   b.driftYaw=c.drift;
+   b.Show(pt,q,ruined?0:c.reverse?-pose.speed:pose.speed,b.wheelSteer,dt);
+   if(ruined)DrawBurn(b,c.burnUntil,playback.cursor,dt);
+   if(c.boost&&!ruined&&exhaustGlow&&Flat(pt-loc).sqrMagnitude<160*160)
+    for(int side=-1;side<=1;side+=2)Dust(exhaustGlow,pt+q*new V(.64f*side,.27f,-Fleet[b.type].half),q*V.back*3,.32f,C(0x61D4FF,.83f));
   }
   expiredIds.Clear();foreach(var pair in remote)if(!visibleIds.Contains(pair.Key))expiredIds.Add(pair.Key);
   foreach(int id in expiredIds){
-   var b=remote[id];remote.Remove(id);rivals.Remove(b);commuters.Remove(b);if(b.bent)Destroy(b.bent);Destroy(b.body.gameObject);
+   DropRemote(id,remote[id]);
   }
  }
 }

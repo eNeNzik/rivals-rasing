@@ -8,7 +8,8 @@ public partial class Rivals : MonoBehaviour {
  float previewAngle=39;Transform studio,world; Camera cam; Light sun;
  class Vehicle {
   public float bumperPressure,moveSeconds,roofHeight=1.37f;
-  public int frontMask;
+  public int frontMask,netModel,netPaint,netRole;
+  public string netWear;
   public float laneAngle,wheelSteer;
   public TireMotion dirtMotion;
   public bool onDirt;
@@ -38,7 +39,12 @@ public partial class Rivals : MonoBehaviour {
  }
  Vehicle car; List<Vehicle> rivals=new List<Vehicle>();
  readonly string[] paints={"F54616","00AAC6","FFB423","F4F5FD","7643BE","277ACD"};
- Vehicle Make(int type,int color,string commuter=null){
+ Vehicle Make(int type,int color,string commuter=null,int networkPaint=-1){
+  string Coat(int slot,string stock){
+   if(networkPaint<0)return Finish(type,slot,stock);
+   int shade=(networkPaint>>(slot*4))&15;
+   return shade>0&&shade<shades[slot].Length?shades[slot][shade]:stock;
+  }
   var model=Instantiate(Resources.Load<GameObject>(commuter??Fleet[type].asset));
   var v=new Vehicle{body=model.transform,type=type,civil=commuter!=null,driverId=++driverSerial};
   v.queueGap=1.45f+Repeat(v.driverId*.618034f,1)*2.65f;
@@ -58,8 +64,8 @@ public partial class Rivals : MonoBehaviour {
      ms[k]=m;continue;
     }
     string style=label switch{
-     "Leather"=>"29252A","Mesh"=>"373D41/car","Carbon"=>"151821","Steel"=>"747C84/car","Metal"=>"242730/car","Body"=>(color<0?Finish(type,0,Fleet[type].color):v.civil?fleetColors[color]:paints[color])+"/paint","Lens"=>"9B101A/car","Lamp"=>(color<0?Finish(type,3,"EEFFFF"):"EEFFFF")+"/light", "Aero"=>(color<0?Finish(type,4,"212630"):"212630")+"/car","Chrome"=>"C4D0DD/car","Tail"=>"FF1835/light",
-     "Glass"=>"091727/glass","Brake"=>"FF380E","Rubber"=>"1B1D21/Tread","Tire"=>(color<0?Finish(type,2,"1B1D21"):"1B1D21")+"/Tread","Rim"=>(color<0?Finish(type,1,"8793A3"):"8793A3")+"/car","Plate"=>"FBEDDB",_=>"20252B"};
+     "Leather"=>"29252A","Mesh"=>"373D41/car","Carbon"=>"151821","Steel"=>"747C84/car","Metal"=>"242730/car","Body"=>(color<0||networkPaint>=0?Coat(0,Fleet[type].color):v.civil?fleetColors[color]:paints[color])+"/paint","Lens"=>"9B101A/car","Lamp"=>(color<0||networkPaint>=0?Coat(3,"EEFFFF"):"EEFFFF")+"/light", "Aero"=>(color<0||networkPaint>=0?Coat(4,"212630"):"212630")+"/car","Chrome"=>"C4D0DD/car","Tail"=>"FF1835/light",
+     "Glass"=>"091727/glass","Brake"=>"FF380E","Rubber"=>"1B1D21/Tread","Tire"=>(color<0||networkPaint>=0?Coat(2,"1B1D21"):"1B1D21")+"/Tread","Rim"=>(color<0||networkPaint>=0?Coat(1,"8793A3"):"8793A3")+"/car","Plate"=>"FBEDDB",_=>"20252B"};
     ms[k]=Mat(style);
    }
    mr.sharedMaterials=ms;
@@ -355,9 +361,9 @@ public partial class Rivals : MonoBehaviour {
   if(cameraMode!=0)chaseReady=false;
   Q q=rideRotation;
   if(cameraMode==2){
-   t.position=loc+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+V.up*.78f);cam.fieldOfView=47;
+   t.position=loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+drawResidual+V.up*.78f);cam.fieldOfView=47;
   }else if(cameraMode==1){
-   t.position=loc+q*new V(-.36f,selected==0?1.19f:1.09f,1.23f);t.rotation=q*Q.Euler(4,0,0);cam.fieldOfView=71;
+   t.position=loc+drawResidual+q*new V(-.36f,selected==0?1.19f:1.09f,1.23f);t.rotation=q*Q.Euler(4,0,0);cam.fieldOfView=71;
   }else{
    // Online menus leave the car rolling. The chase height and aim must
    // continue to follow it on slopes, even when controls are captured.

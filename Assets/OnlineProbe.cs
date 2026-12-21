@@ -31,6 +31,49 @@ public partial class Rivals {
   Ensure(!clock.Frame(clock.latest-.01,9)&&peak<.46f&&last>153&&clock.Delay>.08f,"jitter playback");
   Debug.Log("NET_PLAYBACK_PASS peak="+peak+" delay="+clock.Delay);
  }
+ void CheckReplicas(){
+  var other=Make(0,1);
+  try{
+   other.Show(loc+Vector3.right*5,Quaternion.identity,0,0);
+   var marks=System.Convert.ToBase64String(new byte[]{255,218,219,122,127,37,190,201});
+   RestoreDents(other,marks);
+   Ensure(other.bent&&other.bent.vertices.Length==other.original.Length,"rebuild contact geometry");
+   float Error(){
+    float max=0;
+    var moved=other.bent.vertices;
+    for(int j=0;j<moved.Length;j++)max=Mathf.Max(max,(moved[j]-other.original[j]).magnitude);
+    return max;
+   }
+   float displacement=Error();Ensure(displacement>.02f,"replicated dents");
+   RestoreDents(other,marks);Ensure(Mathf.Abs(Error()-displacement)<.0001f,"idempotent damage");
+   RestoreDents(other,null);Ensure(Error()<.0001f,"network repair restores mesh");
+   DrawBurn(other,40,35,.02f);
+   Ensure(Mathf.Abs(other.burn-5)<.001f&&!other.charred,"late fire age");
+   DrawBurn(other,40,40.1,.02f);Ensure(other.charred&&other.burn==0,"blackened after expiry");
+   var keys=new System.Collections.Generic.HashSet<string>();
+   foreach(var pair in loose){
+    int id=pair.Key;var prop=pair.Value;
+    string kind=barriers[id].kind;
+    if(!keys.Add(kind)||broken.Contains(id))continue;
+    var original=prop.t.position;
+    var item=new RRDebris{id=id,kind=kind,x=original.x+2,z=original.z+4,yaw=60,twist=8,duration=.75f,
+      revision=20,stamp=playback.cursor-.1,born=playback.cursor-3,sleeping=true};
+    if(item.born<0){item.born=0;item.stamp=playback.cursor;}
+    ReceiveProp(item);DrawProps();
+    Ensure(broken.Contains(id)&&Mathf.Abs(prop.t.position.x-item.x)<.005f,"late fallen "+kind);
+    item=new RRDebris{id=id,kind=kind,x=item.x-5,z=item.z,yaw=86,twist=34,duration=.75f,
+      revision=33,stamp=playback.cursor,born=item.born,sleeping=true};
+    ReceiveProp(item);DrawProps();
+    Ensure(Mathf.Abs(prop.t.position.x-item.x)<.005f,"moved "+kind);
+    netProps.Remove(id);broken.Remove(id);prop.t.SetPositionAndRotation(original,prop.rest);
+   }
+   Ensure(keys.Count>=7,"replicated object families");
+   Debug.Log("NET_REPLICA_PASS families="+keys.Count+" age=15s fire=5s dents="+displacement);
+  }finally{
+   if(other.bent)Destroy(other.bent);
+   Destroy(other.body.gameObject);
+  }
+ }
  void CheckMenuCamera(){
   cameraMode=0;
   foreach(var menu in new[]{"pause","settings","map"}){
@@ -69,7 +112,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
-  CheckPlayback();CheckMenuCamera();
+  CheckPlayback();CheckMenuCamera();CheckReplicas();
   int prior=epoch;end=Time.realtimeSinceStartup+6;
   while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;

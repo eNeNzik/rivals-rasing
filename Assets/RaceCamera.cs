@@ -80,7 +80,7 @@ public partial class Rivals {
  }
  void ChaseCamera(float dt){
   ChasePose(dt,out V p,out Q rotation);
-  cam.transform.SetPositionAndRotation(p,rotation);
+  cam.transform.SetPositionAndRotation(p+drawResidual,rotation);
   cam.fieldOfView=Lerp(cam.fieldOfView,54+actual*.15f+(boost?8:0),dt*6);
  }
  void MarkerMotion(){

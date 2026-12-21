@@ -42,7 +42,8 @@ public partial class Rivals {
  }
  void ShowOnWheels(float speed,float steering,float dt){
   var rotation=rideRotation*Q.Euler(0,0,Clamp(-spin*.034f,-2.5f,2.5f));
-  car.Show(loc,rotation,speed,steering,dt);
+  if(online){EasePose(dt);rotation=Q.Euler(0,yawResidual,0)*rotation;}
+  car.Show(loc+drawResidual,rotation,speed,steering,dt);
 #if !RR_BOT
   // Separate wheel travel keeps inside and outside tyres on the same
   // triangles the player sees, even while the body is rolling.

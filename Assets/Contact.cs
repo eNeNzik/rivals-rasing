@@ -166,6 +166,7 @@ public partial class Rivals{
   Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
  }
  void PutCar(V p,V f){
+  drawResidual=V.zero;yawResidual=0;
   chaseReady=false;tracking=false;trailPower=0;loc=p;index=Near(p);angle=Q.LookRotation(Flat(f)).eulerAngles.y;
   actual=slip=slide=steer=spin=spinOut=breakaway=0;vel=V.zero;boost=false;
   SettleRide(f,0,true);ShowOnWheels(0,0,0);
