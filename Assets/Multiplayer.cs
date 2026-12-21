@@ -10,7 +10,9 @@ using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 
 public partial class Rivals {
- bool online,localGarage,netAdmin,netFriends,netMap,netWaiting,noBoost,netPark,netHold,netClosing;
+ bool online,localGarage,netAdmin,netFriends,netMap,netWaiting,noBoost,netPark,netHold;
+ // The departure map is the only pre-drive screen in a road-only session.
+ bool RoadOnly=>online&&localGarage&&!canResume;
  bool banking;
  float sendAt,pingAt,inviteHold,inviteEnd,resetAgain,netFade,netWait,netFadeIn,netLast;
  int userId,epoch,serialNet,sequence,onlineCount,netCapacity,ping,netField,netPage;
@@ -104,7 +106,7 @@ public partial class Rivals {
  }
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
-  netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=netClosing=false;
+  netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
   banking=false;
   if(!online)return;
   remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
@@ -156,7 +158,7 @@ public partial class Rivals {
     if(p.k==1){messages.Clear();break;}
     if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
-    netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
+    lastNetFrame=now;netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
     if(weather!=p.weather){weather=Clamp(p.weather,0,3);LightSetup();}
     if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
@@ -165,6 +167,7 @@ public partial class Rivals {
      if(!loose.ContainsKey(item.id))continue;
      netProps[item.id]=item;if(driving)ApplyProp(item);
     }break;
+   case "depotDenied":netPark=banking=false;Notify(T("Зупиніться біля в’їзду","Stop near the entrance"));break;
    case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
    case "garage":
     if(!netPark||!driving)break;
@@ -173,24 +176,44 @@ public partial class Rivals {
      offline.garage=CaptureSave().garage;offline.garage.bank=Min(1000000000,offline.garage.bank+(banking?Clamp(p.n,0,RoundToInt(validCash)):0));
      bank=offline.garage.bank;offline.home=home;
     }else SetGarage(p.garage);
-    remote.Clear();ToGarage();garageReveal=.23f;validCash=0;SaveClaim();
-    if(localGarage){
+    remote.Clear();validCash=0;SaveClaim();
+    if(RoadOnly){
      PersistHybrid();
-     if(banking&&!canResume)Disconnect();
+     Disconnect();
+     garageReveal=.23f;
+     return;
     }
+    ToGarage();garageReveal=.23f;
     banking=false;
     break;
    case "jump":
-    if(p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
+    if(wrecked||p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
     epoch=p.epoch;netHold=false;resetHold=0;
     if(p.text=="grid"){pendingJump=p;netFade=now+.4f;invitation=null;inviteHold=0;netWaiting=true;paused=mapOpen=settings=false;}
     else ApplyJump(p);
     break;
    case "hit":
-    if(!driving||wrecked)break;
-    damage=Max(damage,Clamp01(1-p.hp));
-    if(p.flag){V normal=XZ(p.x,p.z).normalized;vel-=normal*Min(0,V.Dot(vel,normal))*1.12f;vel*=.9f;shake=.07f;Cue(0,.45f);}
-    CheckWreck();break;
+    if(!driving||wrecked||p.flag&&p.epoch<=epoch)break;
+    if(p.flag){
+     if(!float.IsFinite(p.contactX+p.contactZ+p.x+p.z+p.impulse+p.speed)||Abs(p.contactX)>13000||Abs(p.contactZ)>11000)break;
+     epoch=p.epoch;
+     V normal=XZ(p.x,p.z).normalized;
+     loc=Ground(XZ(p.contactX,p.contactZ),.04f);
+     vel=V.ClampMagnitude(vel+normal*Clamp(p.impulse,0,150),Max(TopSpeed+9,actual));
+     actual=vel.magnitude;
+     if(p.speed>2){
+      Cue(0,Clamp01(p.speed/22));shake=Clamp(p.speed*.006f,.04f,.2f);
+      Record("net_contact","closing "+RoundToInt(p.speed*3.6f)+" km/h");
+     }
+     if(p.speed>3&&p.hp<1-damage){
+      V facing=Q.Euler(0,angle,0)*V.forward;
+      float axle=-Clamp(V.Dot(facing,normal)*1.5f,-1,1)*CarSpec.axle;
+      float force=Clamp01((p.speed-2)/32);
+      Incident(axle,normal,facing,force);
+      Dent(car,ref panel,ref undamaged,normal,facing,axle,force,Clamp01(1-p.hp));
+     }
+    }
+    damage=Max(damage,Clamp01(1-p.hp));CheckWreck();break;
    case "repaired":if(driving&&!wrecked){Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
    case "invite":if(p.n>=1&&p.n<=6&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
@@ -209,7 +232,7 @@ public partial class Rivals {
     validCash+=award;SaveClaim();finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
   }
  }
- float validCash,cashWrite;
+ float validCash,cashWrite,lastNetFrame;
  bool canResume;
  string ClaimKey=>"rrTrip."+netPin+"."+userId;
  void SaveClaim(){
@@ -258,7 +281,8 @@ public partial class Rivals {
  }
  void SendShop(string action,int k=0,int v=0)=>SendNet(new RRPacket{op="shop",text=action,n=selected,k=k,v=v});
  void RequestGarage(bool bankIt){
-  if(netPark||!driving||racing)return;
+  if(netPark||!driving||racing||wrecked)return;
+  if(RoadOnly&&!bankIt){Disconnect();return;}
   banking=bankIt;resetHold=0;netPark=true;netLast=Time.realtimeSinceStartup;
   SendNet(new RRPacket{op="depot",flag=bankIt});
  }
@@ -289,10 +313,14 @@ public partial class Rivals {
     }
     (civilian?commuters:rivals).Add(b);remote.Add(c.id,b);
    }
-   var pt=Ground(XZ(c.x,c.z),.035f);
-   var f=Q.Euler(0,c.yaw,0)*V.forward;var q=Incline(pt,f);
+   var f=Q.Euler(0,c.yaw,0)*V.forward;
+   var center=XZ(c.x,c.z);
+   float dist=Flat(center-loc).sqrMagnitude;
+   float lead=Clamp(Time.realtimeSinceStartup-lastNetFrame+ping*.0005f+.025f,0,.1f);
+   if(c.kind>0&&c.hp>0&&dist>25)center+=f*Clamp(c.speed*lead,0,3);
+   var pt=Ground(center,.035f);var q=Incline(pt,f);
    if((b.position-pt).sqrMagnitude<225){
-    float blend=1-Exp(-dt*19);pt=V.Lerp(b.position,pt,blend);q=Q.Slerp(b.body.rotation*Q.Inverse(b.correction),q,blend);
+    float blend=1-Exp(-dt*(dist<225?46:19));pt=V.Lerp(b.position,pt,blend);q=Q.Slerp(b.body.rotation*Q.Inverse(b.correction),q,blend);
    }
    if(b.hp>0&&c.hp<=0)b.burn=20;
    b.hp=c.hp;b.trackDir=b.heading=f;b.roadSpeed=c.speed;b.inEvent=c.race>0;

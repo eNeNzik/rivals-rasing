@@ -87,7 +87,8 @@ public partial class Rivals {
    return true;
   }
   if(!online)return false;
-  if(netPark&&now-netLast>2)netPark=false;
+  if(netPark&&now-netLast>12){Disconnect(T("Сервер не підтвердив заїзд","Garage confirmation timed out"));return true;}
+  if(wrecked)return false;
   if(typing!=""){
    EditInput(ref inputText,148);
    if(Tap(KeyCode.Escape)){typing=inputText="";}
@@ -189,8 +190,8 @@ public partial class Rivals {
   if(ActionButton(224,466,431,59,Gear,T("Налаштування","Settings")))settings=true;
   if(racing){
    if(ActionButton(224,542,431,58,Cross,T("Скасувати гонку","Cancel race")))CancelRace();
-  }else if(ActionButton(224,542,431,58,Depot,AtStart?T("Зберегти в гаражі","Bank in garage"):T("У гараж без CR","Garage without CR")))EnterDepot(AtStart);
-  if(ActionButton(224,663,431,63,Power,T("Від’єднатися","Disconnect"),false,null,true)){Disconnect();return;}
+  }else if(!RoadOnly&&ActionButton(224,542,431,58,Depot,AtStart?T("Зберегти в гаражі","Bank in garage"):T("У гараж без CR","Garage without CR")))EnterDepot(AtStart);
+  if(ActionButton(224,RoadOnly&&!racing?542:663,431,63,Power,T("Від’єднатися","Disconnect"),false,null,true)){Disconnect();return;}
   int total=0;foreach(var c in netCars)if(c.kind==0)total++;
   rosterOffset=Clamp(rosterOffset,0,Max(0,total-9));
   RaceText(787,153,586,63,T("ГРАВЦІ   ","DRIVERS   ")+total+" / "+(netCapacity==0?"∞":netCapacity.ToString()),32,White);

@@ -11,7 +11,7 @@ using System.Threading.Channels;
 using static System.Security.Cryptography.RandomNumberGenerator;
 
 static class Wire {
- public const string Version="0.9.0";
+ public const string Version="0.9.1";
  public static readonly JsonSerializerOptions Json=new(){IncludeFields=true,DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull,MaxDepth=24};
  public static readonly JsonSerializerOptions Pretty=new(){IncludeFields=true,WriteIndented=true};
  public static string Encode<T>(T item)=>JsonSerializer.Serialize(item,Json);
@@ -177,7 +177,7 @@ static class LocalBridge {
    while(true){
     using var timeout=new CancellationTokenSource(18000);
     var p=await link.Receive(timeout.Token,2097152);
-    if(p.op is "frame" or "jump" or "garage" or "score" or "text" or "invite" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired")Output(p);
+    if(p.op is "frame" or "jump" or "garage" or "depotDenied" or "score" or "text" or "invite" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired")Output(p);
    }
   });
   await await Task.WhenAny(sending,reading);

@@ -19,6 +19,10 @@ sealed partial class Host {
   var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
   p.onRoad=a.driving;
+  if(reason!="correction"||Now-a.lastCorrectionLog>2){
+   Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
+   if(reason=="correction")a.lastCorrectionLog=Now;
+  }
   a.Send(new(){op="jump",epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
     amount=p.cash,n=p.car,text=reason,level=p.level,v=p.paint,race=a.car.race});
  }
@@ -45,6 +49,7 @@ sealed partial class Host {
  void Handle(Peer a,RRPacket m){
   var p=a.p;
   if(m.op=="ping"){a.car.ms=Math.Clamp(m.n,0,9999);a.Send(new(){op="pong",seq=m.seq});return;}
+  if(a.leaveBy>0)return;
   if(m.op=="chat"||m.op=="team"||m.op=="admin"||m.op=="friend"){Social(a,m);return;}
   if(!a.driving){
    if(m.op=="shop"&&!Local)Purchase(a,m);
@@ -60,7 +65,10 @@ sealed partial class Host {
   if(m.op=="move"){Move(a,m);return;}
   if(m.op=="cancel"){Cancel(a,true);return;}
   if(m.op=="wreck"){Hurt(a,1);return;}
-  if(a.shield>Now||Waiting(a))return;
+  if(a.shield>Now||Waiting(a)){
+   if(m.op=="depot")a.Send(new(){op="depotDenied"});
+   return;
+  }
   switch(m.op){
    case "begin":
     if(Cool(a)<=0&&m.seq>a.holdId){a.hold=Now;a.holdId=m.seq;}
@@ -72,17 +80,18 @@ sealed partial class Host {
     if(Now-a.hold<3){a.Send(new(){op="reset",sec=(float)(3-(Now-a.hold))});return;}
     a.hold=-1;ResetRoad(a);break;
    case "depot":
-    if(a.car.race!=0)return;
+    if(a.car.race!=0){a.Send(new(){op="depotDenied"});return;}
     bool bank=m.flag;
     if(bank){
      int home=Array.FindIndex(world.doors,d=>V.Distance(Pos(d),Pos(a.car))<20);
-     if(home<0||a.car.speed>5){a.Tell("SLOW DOWN AT GARAGE");return;}
+     if(home<0||a.car.speed>5){a.Send(new(){op="depotDenied"});return;}
      p.home=home;
     }
     int earned=bank?(int)Round(p.cash):0;
     if(!Local)p.garage.bank=(int)System.Math.Min(1000000000,(long)p.garage.bank+earned);
-    ClearRun(a);Persist(a);
-    a.Send(new(){op="garage",n=earned,home=p.home,mask=Mask(a),flag=bank&&Local&&!cfg.savePosition,garage=Local?null:p.garage});break;
+    ClearRun(a);Persist(a);EndTrip(a,"depot");
+    Log($"depot #{p.id} garage={p.home} deposit={earned} disconnect={RoadOnly}");
+    a.Send(new(){op="garage",n=earned,home=p.home,mask=Mask(a),flag=RoadOnly,garage=Local?null:p.garage});break;
    case "inviteStart":if(a.invited.Contains(m.n)&&a.car.race==0){a.inviteHold=Now;a.invitedAt=m.n;}break;
    case "inviteAbort":a.inviteHold=-1;break;
    case "join":if(a.invited.Contains(m.n)&&a.inviteHold>=0&&a.invitedAt==m.n&&Now-a.inviteHold>=3)Join(a,m.n);break;
@@ -131,8 +140,12 @@ sealed partial class Host {
   if(!exiting&&world.garages.Any(g=>V.DistanceSquared(next,Pos(g))<36)){Jump(a,old.X,old.Y,p.yaw,"correction");return;}
   p.hp=Math.Clamp(m.hp,0,p.hp);
   p.nos=nosAllowed?Math.Clamp(m.nos,0,Min(1,p.nos+dt*.35f)):0;
-  a.car.x=p.x=next.X;a.car.z=p.z=next.Y;a.car.yaw=p.yaw=m.yaw;
+  a.car.yaw=p.yaw=m.yaw;
   a.car.speed=Math.Clamp(m.speed,0,maximum);
+  a.heading=distance>.01f?Unit(next-old):Dir(m.yaw);
+  next=SweepDriver(a,old,next);
+  if(!a.driving)return;
+  distance=V.Distance(old,next);
   if(!exiting){
    if(distance>.01f)Props(old,next,a.car);
    if(p.hp<=0){Hurt(a,1);return;}
@@ -144,11 +157,12 @@ sealed partial class Host {
   }
   a.car.hp=p.hp;
  }
- void Hurt(Peer a,float amount){
+ void Hurt(Peer a,float amount,bool contact=false){
   if(!a.driving||a.shield>Now)return;
   a.p.hp=a.car.hp=Max(0,a.p.hp-amount);
-  a.Send(new(){op="hit",hp=a.p.hp});
+  if(!contact||a.p.hp<=0)a.Send(new(){op="hit",hp=a.p.hp});
   if(a.p.hp>0)return;
-  Cancel(a,false);ClearRun(a);Persist(a);
+  Log($"wreck #{a.p.id} x={a.p.x:F1} z={a.p.z:F1} lost={a.p.cash:F0} disconnect={RoadOnly}");
+  Cancel(a,false);ClearRun(a);Persist(a);EndTrip(a,"wreck");
  }
 }

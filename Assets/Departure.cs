@@ -9,8 +9,12 @@ public partial class Rivals {
   if(online){SendNet(new RRPacket{op="drive",n=selected,home=i,level=Level(2),v=livery[selected]});return;}
   pickingGarage=false;home=i;Save();Drive();
  }
+ void CancelDeparture(){
+  if(RoadOnly)Disconnect();
+  else pickingGarage=false;
+ }
  void DepartureInput(){
-  if(Tap(KeyCode.Escape)){pickingGarage=false;return;}
+  if(Tap(KeyCode.Escape)){CancelDeparture();return;}
   if(Tap(KeyCode.DownArrow)||Tap(KeyCode.RightArrow))departure=(departure+1)%doors.Length;
   if(Tap(KeyCode.UpArrow)||Tap(KeyCode.LeftArrow))departure=(departure+doors.Length-1)%doors.Length;
   if(Tap(KeyCode.Return))LeaveFrom(departure);
@@ -22,7 +26,7 @@ public partial class Rivals {
  void Departure(){
   Fill(-2000,-2000,6000,6000,Deep);
   Logo(48,51);RaceText(121,23,858,76,T("ЗВІДКИ ВИЇХАТИ?","CHOOSE A GARAGE"),45,White);
-  if(ActionButton(1318,32,233,53,Back,T("Назад","Back"))){pickingGarage=false;return;}
+  if(ActionButton(1318,32,233,53,RoadOnly?Power:Back,RoadOnly?T("Від’єднатися","Disconnect"):T("Назад","Back"))){CancelDeparture();return;}
   Fill(51,108,934,748,Line);Fill(53,110,930,744,White,chart);
   Slab(76,130,242,43,Ink);Icon(Depot,103,151,23,Mint);
   Label(127,130,180,43,"VALDORIA",18,White,true);

@@ -7,7 +7,7 @@ public partial class Rivals{
   if(wrecked)return true;
   if(damage<1)return false;
   if(!racing)checkpoint=0;
-  if(online){SendNet(new RRPacket{op="wreck"});netWaiting=noBoost=false;invitation=null;validCash=0;remote.Clear();}
+  if(online){typing=inputText="";netPark=banking=false;pendingJump=null;SendNet(new RRPacket{op="wreck"});netWaiting=noBoost=false;invitation=null;validCash=0;remote.Clear();}
   wrecked=true;returnRemaining=ReturnDelay;
   lost=RoundToInt(unbanked);unbanked=0;multi=1;award=0;
   Cue(drowned?2:1);Cue(4,.66f,.64f);resetHold=0;
@@ -17,9 +17,13 @@ public partial class Rivals{
   ClearStart();shake=0;checkpointArch.SetActive(false);
   return true;
  }
+ void FinishWreck(){
+  if(RoadOnly)Disconnect();
+  else ToGarage();
+ }
  void WreckTimer(float dt){
   returnRemaining=Max(0,returnRemaining-dt);
-  if(returnRemaining<=0||(!testing&&Tap(KeyCode.Return)))ToGarage();
+  if(returnRemaining<=0||(!testing&&Tap(KeyCode.Return)))FinishWreck();
  }
  void WreckScreen(){
   Fill(-1600,-1500,4800,3900,C(0x170709,.71f));
@@ -32,8 +36,8 @@ public partial class Rivals{
   Label(849,410,267,48,"−"+lost+" CR",24,Fire,true,Rt);
   Label(483,461,340,48,T("Залишилось у гаражі","Banked balance"),20,White);
   Label(849,460,267,48,RoundToInt(bank)+" CR",24,Mint,true,Rt);
-  Label(483,522,633,40,T("Повернення в гараж","Returning to garage")+"   /   "+depots[home]+"   ·   "+CeilToInt(returnRemaining)+T(" с"," s"),18,Muted,true);
+  Label(483,522,633,40,(RoadOnly?T("Від’єднання від сервера","Disconnecting"):T("Повернення в гараж","Returning to garage")+"   /   "+depots[home])+"   ·   "+CeilToInt(returnRemaining)+T(" с"," s"),18,Muted,true);
   Fill(483,570,633,5,Line);Fill(483,570,633*(1-returnRemaining/ReturnDelay),5,Fire);
-  if(ActionButton(482,603,638,67,Depot,T("У ГАРАЖ","RETURN TO GARAGE"),true,"ENTER"))ToGarage();
+  if(ActionButton(482,603,638,67,RoadOnly?Power:Depot,RoadOnly?T("ВІД’ЄДНАТИСЯ","DISCONNECT"):T("У ГАРАЖ","RETURN TO GARAGE"),true,"ENTER"))FinishWreck();
  }
 }

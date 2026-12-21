@@ -14,7 +14,7 @@ public static class Release {
  public static void Linux()=>LinuxAll();
  static void Smoke(){
   bool native=Application.platform==RuntimePlatform.LinuxEditor;
-  string dir=Path.GetFullPath("Release090/"+(native?"Linux":"Windows")+"/Simulator");
+  string dir=Path.GetFullPath("Release091/"+(native?"Linux":"Windows")+"/Simulator");
   if(!native&&!File.Exists(Path.Combine(dir,"ValdoriaBot.exe")))Generate(false,true);
   var meta=System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir,"ValdoriaBot_Data/Managed/Assembly-CSharp.dll")));
   if(meta.Contains("PlayerPrefs")||!meta.Contains("RunBot"))throw new System.Exception("Invalid bot");
@@ -28,13 +28,13 @@ public static class Release {
  static void Generate(bool qa,bool bot=false,bool linux=false){
    BuildTarget target=linux?BuildTarget.StandaloneLinux64:BuildTarget.StandaloneWindows64;
    if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,target))throw new System.Exception("Missing module: "+target);
-   string dir=qa?"QA":linux?"Release090/Linux":"Release090/Windows";
+   string dir=qa?"QA":linux?"Release091/Linux":"Release091/Windows";
    if(bot)dir+="/Simulator";
    string exe=qa?"ValdoriaChecks":bot?"ValdoriaBot":"Rivals Racing";
    string output=dir+"/"+exe+(linux?".x86_64":".exe");
    PlayerSettings.companyName="Valdoria";
    PlayerSettings.productName="Rivals Racing";
-   PlayerSettings.bundleVersion="0.9.0";
+   PlayerSettings.bundleVersion="0.9.1";
    PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
    PlayerSettings.defaultScreenWidth=1440; PlayerSettings.defaultScreenHeight=810;
    PlayerSettings.resizableWindow=true; PlayerSettings.runInBackground=true;

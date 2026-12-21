@@ -4,7 +4,7 @@ using System.Numerics;
 sealed partial class Host {
  public void Stage(int id,int course){
   lock(gate){
-   var a=peers[id];a.shield=0;var q=Point(world.courses[course-1],0);
+   var a=peers[id];a.shield=0;var q=Point(world.courses[course-1],0)+Vector2.UnitX*((id-1)*12);
    Jump(a,q.X,q.Y,0,"test");
   }
  }
@@ -21,6 +21,54 @@ sealed partial class Host {
    while(a.car.race!=0){
     var q=Point(r,r.gates[a.gate]);CheckGate(a,q-Vector2.UnitX,q+Vector2.UnitX);
    }
+  }
+ }
+ public bool CheckTurns(){
+  // A car passed its target point while 9 m to the side of it. The former
+  // radius check kept the car steering back at that point indefinitely.
+  foreach(int sign in new[]{1,-1})foreach(int kind in new[]{1,2}){
+   RRPath track=new(){x=Enumerable.Range(0,150).Select(i=>15000f+i*4).ToArray(),
+    z=Enumerable.Range(0,150).Select(i=>15000f+8*MathF.Sin(i*.08f)).ToArray(),width=7};
+   int start=sign>0?20:125;
+   var pos=Point(track,start)+new Vector2(10*sign,9*sign);
+   var test=new Bot{index=start,sign=sign,road=track,speed=kind==1?19:43,lane=3,offset=3,
+    car=new(){kind=kind,id=-99,x=pos.X,z=pos.Y,yaw=90*sign,speed=kind==1?19:43}};
+   float previous=test.car.yaw;
+   for(int step=0;step<390;step++){
+    DriveBot(test,[],1f/60,step/60.0);
+    if(MathF.Abs(Turn(test.car.yaw,previous))>2||MathF.Abs(Turn(test.car.yaw,90*sign))>90)return false;
+    previous=test.car.yaw;
+   }
+   if((test.index-start)*sign<22)return false;
+  }
+  int checkedPaths=0;
+  foreach(var path in world.roads){
+   int i=path.x.Length/2;
+   Vector2 pathDir=Unit(Point(path,i)-Point(path,i-1));
+   var b=new Bot{road=path,index=i,lane=3};
+   AdvancePath(b,Point(path,i)+pathDir*2+Right(pathDir)*8);
+   if(b.index<=i)return false;
+   checkedPaths++;
+  }
+  return checkedPaths==world.roads.Length&&outlets[(world.roads[0],1)].index==1;
+ }
+ public bool CheckContacts(int id,int kind){
+  lock(gate){
+   var a=peers[id];a.shield=0;a.car.parked=false;a.driving=true;a.p.hp=a.car.hp=1;
+   var obstacle=new Bot{car=new(){kind=kind,id=--serial,x=0,z=0,hp=1,yaw=90},speed=18};
+   ai.Add(obstacle);
+   a.car.yaw=0;a.car.speed=65;a.heading=Vector2.UnitY;
+   var result=SweepDriver(a,new(0,-6),new(0,6));
+   bool stopped=result.Y<0&&obstacle.car.z-result.Y>3.1f&&a.car.speed<30&&a.p.hp<1&&obstacle.car.hp<1&&obstacle.slide.Length()>0;
+   float hp=a.p.hp;
+   a.car.speed=4;
+   var second=SweepDriver(a,result,new(0,-2));
+   bool solid=second.Y< -3&&a.p.hp==hp;
+   bool wasCivil=cfg.civilianCollision,wasBots=cfg.botCollision;
+   cfg.civilianCollision=cfg.botCollision=false;
+   bool off=SweepDriver(a,new(0,-6),new(0,6)).Y==6;
+   cfg.civilianCollision=wasCivil;cfg.botCollision=wasBots;
+   ai.Remove(obstacle);return stopped&&solid&&off;
   }
  }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
@@ -51,6 +99,7 @@ static class NetChecks {
   var vault=new Vault();var vault2=new Vault();
   int first;
   using(var host=new Host(opt)){
+   Check(host.CheckTurns(),"missed target, both directions, both bot classes and every Valdoria road");
    var running=host.Run();
    var (a,w)=await Join(host,vault);
    using var a0=a;
@@ -91,10 +140,21 @@ static class NetChecks {
    await a.Write(new(){op="depot",flag=true,epoch=atDoor.epoch});
    var receipt=await Until(a,"garage");
    Check(receipt.flag&&receipt.n==215&&receipt.garage==null,"hybrid deposit followed by disconnect");
+   await a.Write(new(){op="drive",n=0,home=0});
+   await a.Write(new(){op="ping",seq=501});await Until(a,"pong");
+   Check((await Until(a,"frame")).cars.Single(c=>c.id==first).parked,"garage cannot relaunch a road-only session");
    await a.Write(new(){op="bye"});await Task.Delay(250);
    var (again,afterLoss)=await Join(host,vault2,1);
    var fresh=await Drive(again);
    Check(!afterLoss.flag&&(afterLoss.mask&1)!=0&&fresh.amount==0&&fresh.hp==1,"abrupt exit drops trip only and keeps race");
+   Check(host.CheckContacts(second.id,1),"civilian swept impact, damage, separation and collision switch");
+   Check(host.CheckContacts(second.id,2),"racer swept impact, damage, separation and collision switch");
+   host.StageTrip(second.id,131);var wreckZone=await Until(again,"jump");
+   await again.Write(new(){op="wreck",epoch=wreckZone.epoch});
+   await Until(again,"hit",m=>m.hp==0);
+   await again.Write(new(){op="drive",n=0,home=0});
+   await again.Write(new(){op="ping",seq=502});await Until(again,"pong");
+   Check((await Until(again,"frame")).cars.Single(c=>c.id==second.id).parked,"wreck blocks new drive until reconnect");
    again.Dispose();await Task.Delay(200);
    var many=new List<Link>();
    for(int i=0;i<32;i++){var (peer,hi)=await Join(host,new(),i);if(hi.op!="welcome")throw new Exception("load");many.Add(peer);}
@@ -132,6 +192,8 @@ static class NetChecks {
    Check(!receipt.flag&&receipt.n==304,"hybrid with position enabled stays online");
    v.Dispose();host.Stop();await running;
   }
+  string log=File.ReadAllText("logs/server.log");
+  Check(log.Contains("contact #")&&log.Contains("wreck #")&&log.Contains("depot #")&&log.Contains("race finish"),"server session and impact log");
   Console.WriteLine("NET_TEST_PASS");
  }
 }

@@ -87,7 +87,10 @@ sealed class Peer {
  public int epoch,seq,holdId,gate=1;
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
  public float credit;
+ public System.Numerics.Vector2 heading;
  public bool driving,closed;
+ public double leaveBy,lastCorrectionLog=-10;
+ public string leaveReason="disconnect";
  public HashSet<int> invited=new(),requests=new();
  public void Send(RRPacket m)=>link.Send(m);
  public void Tell(string text)=>Send(new(){op="text",text=text});
@@ -132,15 +135,30 @@ sealed partial class Host:IDisposable {
    salt=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));secret=Wire.Password(pw,salt);
   }
   InitWorld();
+  Log($"config v={Wire.Version} economy={cfg.economy} savePosition={cfg.savePosition} tickRate={cfg.tickRate} civilianCollision={cfg.civilianCollision} botCollision={cfg.botCollision} blockProtection={cfg.blockProtection}");
   server=new TcpListener(IPAddress.Parse(cfg.bind),cfg.port);server.Start();
   Log($"{cfg.serverName} TCP {Port} capacity={(cfg.maxPlayers==0?"unlimited":cfg.maxPlayers)}  PIN {Wire.Finger(cert)}");
  }
+ static readonly object logGate=new();
  static void Log(string text){
   string s=DateTime.UtcNow.ToString("O")+" "+Wire.Clean(text,250);
-  Console.WriteLine(s);File.AppendAllText("logs/server.log",s+Environment.NewLine);
+  lock(logGate){
+   Console.WriteLine(s);
+   const string path="logs/server.log";
+   try{
+    if(File.Exists(path)&&new FileInfo(path).Length>=8*1024*1024)File.Move(path,"logs/server.1.log",true);
+    File.AppendAllText(path,s+Environment.NewLine);
+   }catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.Error.WriteLine("Log write failed: "+e.Message);}
+  }
  }
  int Mask(Peer a)=>cfg.sharedMap?store.mask:a.p.mask;
  bool Local=>cfg.economy=="hybrid";
+ bool RoadOnly=>Local&&!cfg.savePosition;
+ void EndTrip(Peer a,string reason){
+  if(!RoadOnly)return;
+  // Allow the deposit confirmation or crash screen to finish, but never accept a second drive.
+  a.leaveBy=Now+8;a.leaveReason=reason;
+ }
  void Persist(Peer a)=>store.Flush([a.p]);
  void SaveAll()=>store.Flush(peers.Values.Select(a=>a.p));
  void Broadcast(RRPacket p){foreach(var a in peers.Values)a.Send(p);}
@@ -218,7 +236,7 @@ sealed partial class Host:IDisposable {
  void Leave(Peer a){
   Cancel(a,false);
   if(!cfg.savePosition||!a.driving||a.p.hp<=0||a.shield>Now)ClearRun(a);
-  a.closed=true;peers.Remove(a.p.id);Persist(a);Log("left #"+a.p.id);
+  a.closed=true;peers.Remove(a.p.id);Persist(a);Log($"left #{a.p.id} reason={a.leaveReason}");
  }
  public async Task Run(){
   _=Task.Run(async()=>{
@@ -228,6 +246,9 @@ sealed partial class Host:IDisposable {
   while(!stop){
    lock(gate){
     double t=Now;
+    foreach(var p in peers.Values.Where(p=>p.leaveBy>0&&p.leaveBy<=t).ToArray()){
+     Leave(p);p.link.Dispose();
+    }
     Tick((float)Min(.12,t-prev),t);prev=t;
     if(t>=next){Frames(t);next=t+.048;}
     if(t>=save){SaveAll();save=t+Max(5,cfg.autosaveSeconds);}

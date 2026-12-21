@@ -5,8 +5,9 @@ sealed partial class Host {
  sealed class Bot {
   public RRCar car=new();
   public RRPath road;
-  public int index,sign=1;
-  public float lane,speed;
+  public int index,sign=1,course;
+  public float lane,speed,offset,avoid,stuck;
+  public double passUntil;
   public V slide;
   public double start;
  }
@@ -33,6 +34,7 @@ sealed partial class Host {
     list.Add(o);
    }
   }
+  IndexRoadEnds();
   Spawn();
  }
  void Spawn(){
@@ -45,7 +47,7 @@ sealed partial class Host {
    int sign=i%2==0?1:-1;
    var f=Unit(Point(road,ix+sign)-Point(road,ix));
    var v=Point(road,ix)+Right(f)*road.width*.49f;
-   var bot=new Bot{index=ix+sign,road=road,sign=sign,lane=road.width*.49f,speed=civil?13+i%7:21+i%9};
+   var bot=new Bot{index=ix+sign,road=road,sign=sign,lane=road.width*.49f,offset=road.width*.49f,speed=civil?13+i%7:21+i%9};
    bot.car=new(){id=--serial,kind=civil?1:2,model=i%(civil?10:12),name=civil?"":$"Velo{-serial}",hp=civil?.51f:1,x=v.X,z=v.Y,yaw=Yaw(f)};
    ai.Add(bot);
   }
@@ -69,38 +71,6 @@ sealed partial class Host {
   if(a.kind==2||b.kind==2)return cfg.botCollision;
   return a.race==0&&b.race==0?cfg.playerCollision:a.race==b.race?cfg.sameRaceCollision:a.race*b.race==0?cfg.roamRaceCollision:cfg.crossRaceCollision;
  }
- void Crash(RRCar a,RRCar b,double t){
-  if(!Collision(a,b))return;
-  V delta=Pos(a)-Pos(b);
-  var f=Dir(a.yaw);var g=Dir(b.yaw);
-  foreach(var axis in new[]{f,g,Right(f),Right(g)}){
-   float reach=2.16f*(Abs(V.Dot(axis,f))+Abs(V.Dot(axis,g)))+.96f*(Abs(V.Dot(axis,Right(f)))+Abs(V.Dot(axis,Right(g))));
-   if(Abs(V.Dot(delta,axis))>=reach)return;
-  }
-  var key=(Math.Min(a.id,b.id),Math.Max(a.id,b.id));
-  if(impacts.GetValueOrDefault(key)>t)return;
-  impacts[key]=t+.55;
-  V normal=Unit(delta);
-  float speed=Max(0,V.Dot(g*b.speed-f*a.speed,normal));
-  bool hurt=a.kind!=0||b.kind!=0||(a.race==0&&b.race==0?cfg.damageFree:a.race==b.race?cfg.damageSame:a.race*b.race==0?cfg.damageMixed:cfg.damageCross);
-  bool headOn=V.Dot(f,g)<-.68f;
-  bool ram=a.kind!=1&&b.kind!=1&&!headOn&&a.race!=0&&a.race==b.race&&games[a.race].rules.allowRamming;
-  void Hit(RRCar c,V n,RRCar other){
-   bool exiting=other.door>0&&other.parked==false;
-   if(c.door>0)return;
-   bool attacker=ram&&V.Dot(Dir(c.yaw),n)<-.6f&&c.speed>3;
-   float loss=(hurt||exiting)&&!attacker&&speed>2?Math.Clamp(speed*.009f,.035f,.45f):0;
-   if(c.id>0){
-    var user=peers[c.id];
-    if(loss>0)Hurt(user,loss);
-    if(user.driving)user.Send(new(){op="hit",flag=true,hp=c.hp,x=n.X,z=n.Y,speed=speed});
-   }else{
-    c.hp=Max(0,c.hp-loss);c.speed*=.6f;
-    if(c.hp==0)ai.First(x=>x.car==c).slide=n*Min(12,2+speed*.45f);
-   }
-  }
-  Hit(a,normal,b);Hit(b,-normal,a);
- }
  double emptySince=-1,lastStep;
  void Tick(float dt,double t){
   if(peers.Count==0){
@@ -117,49 +87,13 @@ sealed partial class Host {
   }
   AdvanceRaces(t);
   var cars=Cars().ToArray();
-  foreach(var b in ai){
-   var c=b.car;var p=Pos(c);
-   if(c.hp<=0){
-    var moved=p+b.slide*dt;c.x=moved.X;c.z=moved.Y;b.slide*=Max(0,1-3*dt);c.speed=0;continue;
-   }
-   if(t<b.start)continue;
-   var path=b.road;
-   V target=Point(path,b.index);
-   if(V.Distance(p,target)<Max(5,Abs(b.lane)+2)){
-    b.index+=b.sign;
-    if(b.index<0||b.index>=path.x.Length){
-     if(c.race!=0){games[c.race].finished++;c.race=0;}
-     b.sign=-b.sign;b.index+=2*b.sign;
-    }
-    target=Point(path,b.index);
-   }
-   V along=Unit(target-Point(path,b.index-b.sign)),side=Right(along);
-   float lane=b.lane,wanted=b.speed;
-   foreach(var o in cars){
-    if(o==c||!Collision(c,o))continue;
-    V diff=Pos(o)-p;if(diff.LengthSquared()>1600)continue;
-    float d=V.Dot(diff,along),s=V.Dot(diff,side);
-    if(d<0||Abs(s)>2.3f||d>Max(9,c.speed*1.25f))continue;
-    bool racing=c.race!=0;
-    float other=V.Dot(Dir(o.yaw),along)*o.speed;
-    float across=-Sign(b.lane)*Min(path.width-1.2f,3f);
-    bool open=!cars.Any(v=>v!=c&&v!=o&&V.DistanceSquared(Pos(v),p+along*d+side*(across-b.lane))<50);
-    if(racing||open&&other<2)lane=open?across:Sign(b.lane)*(path.width+1.5f);
-    else wanted=Min(wanted,Max(0,(d-6)*1.4f+Max(0,other)));
-   }
-   if(Abs(lane)>path.width)wanted*=.62f;
-   c.speed+=Math.Clamp(wanted-c.speed,-17*dt,8*dt);
-   float yaw=Yaw(Unit(target+side*lane-p));
-   c.yaw+=Math.Clamp((float)Math.IEEERemainder(yaw-c.yaw,360),-76*dt,76*dt);
-   var next=p+Dir(c.yaw)*c.speed*dt;
-   if(Obstacles(next).Any(o=>string.IsNullOrEmpty(o.kind)&&Touches(next,o,.95f))){
-    c.speed=0;b.lane=-b.lane;continue;
-   }
-   Props(p,next,c);c.x=next.X;c.z=next.Y;
-   if(c.hp<1&&world.pumps.Any(o=>Inside(next,o,1.87f,4.85f)))c.hp=c.kind==1?.51f:1;
+  // Even at a low server tick rate, no bot can skip the width of a car.
+  int steps=Math.Max(1,(int)Ceiling(dt*60));
+  for(int step=0;step<steps;step++){
+   foreach(var b in ai)DriveBot(b,cars,dt/steps,t);
+   for(int i=0;i<cars.Length;i++)for(int j=0;j<i;j++)
+    if(V.DistanceSquared(Pos(cars[i]),Pos(cars[j]))<26)Crash(cars[i],cars[j],t);
   }
-  for(int i=0;i<cars.Length;i++)for(int j=0;j<i;j++)
-   if(V.DistanceSquared(Pos(cars[i]),Pos(cars[j]))<26)Crash(cars[i],cars[j],t);
   if(t>lastStep+10){lastStep=t;foreach(var k in impacts.Where(x=>x.Value<t).Select(x=>x.Key).ToList())impacts.Remove(k);}
  }
  void Frames(double t){

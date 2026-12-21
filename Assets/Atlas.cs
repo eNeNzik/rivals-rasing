@@ -359,7 +359,7 @@ public partial class Rivals{
   if(i>=0){
    Slab(566,37,468,78,Ink);Icon(Glyph(i),611,76,35,Status(i));
    Label(650,43,264,34,SiteName(i),23,White,true);
-   Label(650,75,271,29,i>=6?T("В’їзд до 15 км/год","Enter below 15 km/h"):Locked(i)?Need(i):hints?T("Зупинись і затисни","Stop and hold"):FormatMeet(i),17,Status(i),true);
+   Label(650,75,271,29,i>=6?(RoadOnly?T("Зберегти й вийти до 15 км/год","Bank & exit below 15 km/h"):T("В’їзд до 15 км/год","Enter below 15 km/h")):Locked(i)?Need(i):hints?T("Зупинись і затисни","Stop and hold"):FormatMeet(i),17,Status(i),true);
    if(Locked(i))Icon(LockIcon,976,76,25,Muted);
    else if(hints)Pill(929,54,79,43,i>=6?BindName(KeyCode.G):BindName(KeyCode.W)+" + "+BindName(KeyCode.S),Status(i),Deep);
    if(siteHold>0)Fill(580,110,432*siteHold/.85f,5,Mint);
