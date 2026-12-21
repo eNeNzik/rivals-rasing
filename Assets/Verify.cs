@@ -21,11 +21,11 @@ public partial class Rivals{
   Ensure(damage>0&&b.hp==after,"counter nose wins");
   Repair();b.cool=0;b.hp=1;vel=f*23;ContactBot(b,-f*3.61f,f,r,-f,-f*12);
   Ensure(b.hp<1&&damage>0&&vel.magnitude<23,"head on");
-  Repair();b.hp=.05f;b.cool=0;vel=f*36;b.beforeMove=b.position=b.body.position=loc+f*3.55f;
+  Repair();b.hp=.05f;b.cool=0;vel=f*36;b.beforeMove=loc+f*3.55f;b.Show(b.beforeMove,Incline(b.beforeMove,f),0,0);
   ContactBot(b,-f*3.55f,f,r,f,f*7);
   Ensure(b.hp==0&&b.body.gameObject.activeSelf&&vel.magnitude<35,"persistent wreck");
   int marks=streakCount;start=b.body.position;MoveWreck(b,.04f,f,r);Ensure(b.body.position!=start,"push wreck");
-  Ensure(streakCount==marks+4&&b.drift.magnitude<15.51f,"racer skid and drag");
+  Ensure(streakCount==marks+4&&b.drift.magnitude<15.51f,$"racer skid and drag {streakCount-marks} wheels={b.wheels.Count} speed={b.drift.magnitude}");
   PutCar(Ground(XZ(Shore(140)-9.45f,140)),V.left);vel=V.left*32;unbanked=735;
   Sim(.02f,0,0,false,false);Ensure(drowned&&wrecked&&lost==735,"sea loss");WreckTimer(5);
   bots=false;Drive();PutCar(Ground(XZ(11199.9f,140)),V.right);vel=V.right*32;unbanked=735;

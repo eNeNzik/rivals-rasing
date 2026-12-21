@@ -66,6 +66,33 @@ public partial class Rivals {
   EmptyStreet();ResetAt(80);
  }
 #if RR_BOT
+ void CheckCoastalQueue(){
+  EmptyStreet();PutCar(Ground(XZ(-1113,-795)),Quaternion.Euler(0,189,0)*V.forward);
+  int oldC=civilLimit,oldF=freeLimit,oldProgress=completed;bool oldTraffic=traffic,oldBots=bots;
+  completed=63;civilLimit=200;freeLimit=100;bots=traffic=true;
+  for(int k=0;k<500&&rivals.Count<100;k++)SpawnFree();
+  for(int k=0;k<700&&commuters.Count<200;k++)SpawnTraffic();
+  V f=Quaternion.Euler(0,angle,0)*V.forward;
+  int peak=0,final=0;float longest=0;
+  for(int i=0;i<3000;i++){
+   UpdateRivals(.05f,f,V.Cross(V.up,f),0);TrafficStep(.05f,f,V.Cross(V.up,f));SeparateTraffic(.05f);
+   if(i%200!=199)continue;
+   int count=0,nearby=0;float worst=0;
+   for(int n=1;n<seenCount;n++){
+    var b=seen[n].who;
+    if(Flat(b.position-loc).sqrMagnitude>425*425||b.hp<=0)continue;
+    nearby++;if(b.stoppedFor>4)count++;
+    if(i==2999&&b.stoppedFor>14)Debug.Log($"COAST_WAIT {b.driverId} road={b.roam} sign={b.sign} pos={b.position} offset={b.offset:F1} wait={b.stoppedFor:F1} first={b.gate?.first?.driverId} toGate={b.toGate} limit={b.speedLimit} pass={b.passId}");
+    worst=Max(worst,b.stoppedFor);
+   }
+   peak=Max(peak,count);final=count;longest=Max(longest,worst);
+   Debug.Log($"COAST_TEST t={(i+1)/20} near={nearby} stopped={count} wait={worst:F1}");
+  }
+  Record("coast_queue",$"peak={peak} end={final} wait={longest:F1}");
+  Debug.Log($"COAST_RESULT peak={peak} end={final} longest={longest:F1}");
+  civilLimit=oldC;freeLimit=oldF;traffic=oldTraffic;bots=oldBots;completed=oldProgress;
+  EmptyStreet();ResetAt(80);
+ }
  void CheckSouthRoad(bool live=false){
   EmptyStreet();PutCar(XZ(798.71f,-1238.69f),V.left);
   int oldC=civilLimit,oldF=freeLimit;bool oldTraffic=traffic,oldBots=bots;
