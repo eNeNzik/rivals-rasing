@@ -177,7 +177,7 @@ public partial class Rivals {
     if(b.roam>=0&&!b.passing&&a!=car&&a.hp>0&&a.roam==b.roam&&a.sign==b.sign&&
        (a.passing||a.rejoining||a.offset<0)&&d>0&&d<Max(35,speed*2.2f)){
      passClear=false;
-     limit=Min(limit,Max(0,forward)+Max(0,room-5)*.95f);
+     limit=Min(limit,Max(0,forward)+Max(0,room-7)*.85f);
     }
     if(a.driverId==b.passId&&d> -myHalf-o.half-3&&d<68&&atHome)held=true;
     if(d> -7&&d<20&&side>b.offset+.65f&&side<width+2.5f)safeRight=false;
@@ -305,7 +305,7 @@ public partial class Rivals {
    b.passing=true;b.passId=aheadId;b.laneGoal=alternate;b.mergeTime=.32f;
   }else if(b.passing){
    bool retreat=!passClear&&(Abs(b.offset-home)<1.05f||
-    b.roam>=0&&mergeClear&&ReturnOpen(b,home,Max(8,speed*.85f)));
+    b.roam>=0&&(mergeClear||!held&&speed<2)&&ReturnOpen(b,home,Max(8,speed*.85f)));
    if(retreat){b.passing=false;b.mergeTime=0;}
    else if(held||!mergeClear)b.mergeTime=.32f;
    else if(!passClear){b.mergeTime=0;b.passing=false;}
@@ -318,8 +318,8 @@ public partial class Rivals {
   // Once two cars have stopped nose to nose the ordinary following
   // distance would hold both at zero forever. Give only the returning
   // vehicle a slow, continuous steering arc. Collision checks remain live.
-  if(b.rejoining&&(b.offset>.6f||b.passing||!mergeClear))b.rejoining=false;
-  if(b.roam>=0&&!b.passing&&b.offset<.6f&&speed<4&&limit<3&&mergeClear&&
+  if(b.rejoining&&(b.offset>.6f||b.passing||!ReturnOpen(b,home,10)))b.rejoining=false;
+  if(b.roam>=0&&!b.passing&&b.offset<.6f&&speed<4&&limit<3&&
      (b.rejoining||facingRoom>2.62f&&approach<1)&&ReturnOpen(b,home,10)){
    b.rejoining=true;b.mergeTime=0;b.passId=0;b.laneGoal=home;
    limit=Max(limit,2.85f);

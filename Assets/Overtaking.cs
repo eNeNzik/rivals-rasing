@@ -102,7 +102,10 @@ public partial class Rivals {
    ref Seen o=ref seen[i];
    if(o.who==b||(o.p-Flat(b.position)).sqrMagnitude>42*42)continue;
    if(!LaneCoordinates(b,o,out float d,out float side,out float forward))continue;
-   if(Abs(side-home)<o.width+Fleet[b.type].width+.55f&&d> -Max(7,forward*.85f)&&d<length+4)return false;
+   // A stopped follower one car length behind cannot catch a car
+   // accelerating forward. Keep the full rear buffer for moving traffic.
+   float rear=forward<.4f&&o.v.sqrMagnitude<.2f?Fleet[b.type].half+o.half-.45f:Max(7,forward*.85f);
+   if(Abs(side-home)<o.width+Fleet[b.type].width+.55f&&d> -rear&&d<length+4)return false;
   }
   return ClearShoulder(Flat(b.position),b.trackDir,V.Cross(V.up,b.trackDir),home-b.offset,true);
  }

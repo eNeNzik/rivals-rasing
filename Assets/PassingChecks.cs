@@ -49,6 +49,7 @@ public partial class Rivals {
    EmptyStreet();PutCar(XZ(363,-testLane),V.right);
    b=TestDriver(440,civil,13);
    var other=TestDriver(449,true,0,-1);
+   TestDriver(434,true,0);
    b.offset=-testLane;b.roadSpeed=0;
    b.Show(Ground(XZ(440,testLane),.04f),Quaternion.LookRotation(V.right),0,0);
    for(int i=0;i<290;i++)TrafficFixtureStep();
