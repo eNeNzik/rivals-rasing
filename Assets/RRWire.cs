@@ -1,6 +1,12 @@
 using System;
 #pragma warning disable 0649
+[Serializable] public class RRTurn {
+ public int target,node;
+ public float enter,exit;
+}
 [Serializable] public class RRPath {
+ public RRTurn[] options;
+ public bool approach;
  public float width,deadline;
  public float[] x,y,z;
  public int[] gates;

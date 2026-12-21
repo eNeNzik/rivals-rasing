@@ -25,21 +25,26 @@ public partial class Rivals {
   var data=new RRWorld{
    version=RRPacket.Map,forest=forest.ToArray(),
    racers=Fleet.Select((_,i)=>SpecOf(i)).ToArray(),traffic=civilianNames.Select((name,i)=>SpecOf(civilTypes[i],name)).ToArray(),
-   roads=routes.Select(r=>Road(r.path,r.width)).ToArray(),
+   roads=routes.Select(r=>{
+    var road=Road(r.path,r.width);
+    road.approach=r.sharedApproach;
+    road.options=r.choices.Select(t=>new RRTurn{target=t.route,node=junctions.IndexOf(t.gate),enter=t.enter,exit=t.exit}).ToArray();
+    return road;
+   }).ToArray(),
    courses=meets.Select(m=>{
     var r=Road(m.path,routes[m.route].width);
     r.title=m.name;r.need=m.need;r.deadline=m.seconds;
     r.gates=Enumerable.Range(0,m.gates+1).Select(m.Gate).ToArray();return r;
    }).ToArray(),
    garages=garages.Select(Pt).ToArray(),doors=doors.Select(Pt).ToArray(),exits=exits.Select(Pt).ToArray(),
-   pumps=stations.Select(a=>new RRPoint{x=a.point.x,z=a.point.z,yaw=Quaternion.LookRotation(a.forward).eulerAngles.y}).ToArray(),
+   pumps=stations.Select(a=>new RRPoint{id=a.road,w=a.along,h=a.offset*a.sign,x=a.point.x,z=a.point.z,yaw=Quaternion.LookRotation(a.forward).eulerAngles.y}).ToArray(),
    objects=barriers.Select((o,i)=>new RRPoint{x=o.p.x,z=o.p.z,w=o.w,h=o.h,yaw=Quaternion.LookRotation(o.forward).eulerAngles.y,
     kind=loose.ContainsKey(i)?o.kind:null,id=i}).ToArray(),
    speed=Fleet.Select(c=>c.speed).ToArray(),price=Fleet.Select(c=>c.price).ToArray()
   };
   Ensure(data.roads.Length>100&&data.objects.Length>10000&&data.courses.Length==6,"online geometry");
   System.IO.File.WriteAllText("Valdoria.json",JsonUtility.ToJson(data));
-  Debug.Log("WORLD_EXPORT_PASS "+data.roads.Length+" roads "+data.objects.Length+" solids "+forest.Count/3+" trees "+data.traffic.Length+" civilian models");
+  Debug.Log("WORLD_EXPORT_PASS "+data.roads.Length+" roads "+data.objects.Length+" solids "+forest.Count/3+" trees "+data.traffic.Length+" civilian models "+junctions.Count+" crossings");
  }
 }
 #endif

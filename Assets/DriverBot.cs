@@ -30,20 +30,33 @@ public partial class Rivals {
   if(racing)racing=false;
   return ok;
  }
- void Stress(){
-  var rng=new System.Random(System.Environment.TickCount);
-  int seed=rng.Next();rng=new System.Random(seed);Random.InitState(seed);Record("stress_seed",seed.ToString());
+ int BotSeed(){
+  var args=System.Environment.GetCommandLineArgs();
+  int i=System.Array.IndexOf(args,"-seed");
+  if(i<0)return new System.Random(System.Environment.TickCount).Next();
+  Ensure(i+1<args.Length,"missing -seed");
+  return int.Parse(args[i+1],System.Globalization.CultureInfo.InvariantCulture);
+ }
+ void Stress(int seed){
+  var rng=new System.Random(seed);Random.InitState(seed);Record("stress_seed",seed.ToString());
   bank=300000;bots=true;freeLimit=0;civilLimit=10;
+  // Each drive still covers at least 12.2 s of driving at its test FPS.
   for(int k=0;k<36;k++){
    SelectCar(k%Fleet.Length);difficulty=(k/12+k)%3;weather=(k/12+k)%4;cameraMode=k%3;
    traffic=true;Drive();Begin(k%2==0?0:1);countdown=0;
    var leader=rivals[0];float pace=leader.pace;
    Ensure(difficulty==0?pace<=TopSpeed*.84f:difficulty==1?pace<TopSpeed:pace>TopSpeed,"AI pace");
-   for(int step=0;step<610&&!wrecked;step++){
-    if(step==130){CancelRace();Ensure(!racing&&rivals.Count==4,"cancel");}
-    if(step==220){Race();countdown=0;}
+   int hz=k%5==0?15:k%5==1?30:k%5==2?60:k%5==3?120:144;
+   bool cancelled=false,restarted=false;
+   for(int frame=0;frame<Mathf.CeilToInt(12.2f*hz)&&!wrecked;frame++){
+    int step=frame*50/hz;
+    if(step>=130&&!cancelled){cancelled=true;CancelRace();Ensure(!racing&&rivals.Count==4,"cancel");}
+    if(step>=220&&!restarted){restarted=true;Race();countdown=0;}
     float steer=step<88?0:Sin((step+k*49)*.028f)*.74f;
-    Sim(.02f,step%201<173?1:-1,steer,step%153>135,step%191<84);
+    float dt=1f/hz;
+    V position=loc;
+    AdvanceLoose(dt);DriveFrame(dt,step%201<173?1:-1,steer,step%153>135,step%191<84);
+    Ensure(wrecked||(loc-position).sqrMagnitude<(dt*100+3)*(dt*100+3),"unexpected player jump");
     if(difficulty==0)foreach(var ai in rivals)Ensure(ai.attack<=0,"easy attacks");
     Ensure(float.IsFinite(actual)&&float.IsFinite(loc.x)&&damage>=0&&damage<=1&&nitro>=0&&nitro<=1,"finite controls");
    }
@@ -90,6 +103,8 @@ public partial class Rivals {
  }
  System.Collections.IEnumerator RunBot(){
   Ensure(journal!=null,"report unavailable");
+  int seed=BotSeed();
+  Random.InitState(seed);Record("bot_seed",seed.ToString());
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrmap")>=0){
    ExportGeometry();Application.Quit();yield break;
   }
@@ -130,7 +145,7 @@ public partial class Rivals {
    System.Array.Clear(tuning,0,tuning.Length);
    System.Array.Clear(livery,0,livery.Length);
    System.Array.Clear(extras,0,extras.Length);
-   Record("traffic_round",(round+1)+"/"+rounds);Stress();yield return null;
+   Record("traffic_round",(round+1)+"/"+rounds);Stress(unchecked(seed+round));yield return null;
   }
   bool success=wins==meets.Length*Fleet.Length&&logErrors==0;
   string summary="finished="+wins+"/"+meets.Length*Fleet.Length+" errors="+logErrors;
