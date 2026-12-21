@@ -51,7 +51,7 @@ public partial class Rivals {
    var front=HighwayDriver(625,!civil,14,1);
    var mid=HighwayDriver(616,civil,15,1);
    var rear=HighwayDriver(607,!civil,14,1);
-   var opposite=HighwayDriver(660,true,0,-1);
+   var opposite=HighwayDriver(651,true,17,-1);
    foreach(var b in new[]{front,mid,rear}){
     b.roadSpeed=0;b.stoppedFor=3;b.turnDistance=320;b.queuePass=b==mid;
    }
