@@ -78,7 +78,18 @@ sealed partial class Host {
   var c=user.car;
   V result=Velocity(c)+normal*impulse;
   c.speed=Min(110,result.Length());user.heading=Unit(result);
-  user.recoverUntil=t+.8;user.contactCap=Math.Clamp(c.speed+7,10,115);
+  user.pendingImpulse+=normal*impulse;user.pendingTouch=true;
+  if(closing>2||impulse>1.5f||t>=user.softDue)FlushContact(user,t,closing);
+ }
+ void FlushContact(Peer user,double t,float closing=0){
+  V change=user.pendingImpulse;
+  user.pendingTouch=false;user.pendingImpulse=V.Zero;user.softDue=t+.14;
+  if(!user.driving)return;
+  var c=user.car;
+  float impulse=change.Length();V normal=Unit(change);
+  if(impulse>.35f||closing>2){
+   user.recoverUntil=t+.8;user.contactCap=Math.Clamp(c.speed+7,10,115);
+  }
   // Discard old predicted positions in flight. The client immediately
   // applies this physical pose; only its visual offset is eased out.
   user.epoch++;user.credit=Max(2,Min(10,c.speed*.13f+1));user.lastMove=t;
@@ -147,7 +158,10 @@ sealed partial class Host {
     var user=peers[c.id];
     if(loss>0)Hurt(user,loss,true);
     if(!user.driving)return;
-    ResolveDriver(user,n,impulse,fresh?speed:0,t);
+    // A resting pair may be constrained by the same wall for several
+    // solver passes. A zero impulse and no displacement need no epoch.
+    if(impulse>.0001f||loss>0||V.DistanceSquared(Pos(c),c==a?start:other)>.000001f)
+     ResolveDriver(user,n,impulse,fresh?speed:0,t);
    }else{
     var bot=OwnerOf(c);
     c.hp=Max(0,c.hp-loss);

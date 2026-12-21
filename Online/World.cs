@@ -88,6 +88,11 @@ sealed partial class Host {
    }
   }else emptySince=-1;
   foreach(var a in peers.Values){
+   if(t-a.lastInput>.36&&a.car.speed>0){
+    // The late TCP sample is validated on arrival. An old velocity must
+    // not repeatedly drive a stopped client through its neighbours.
+    a.car.speed=0;a.car.boost=false;a.car.braking=true;
+   }
    if(a.car.speed>1||!a.driving)a.stationary=t;
    a.car.door=a.shield>t?a.p.home+1:0;
    a.car.ghost=cfg.blockProtection&&a.car.race==0&&t-a.stationary>cfg.blockingSeconds;
@@ -106,6 +111,7 @@ sealed partial class Host {
    foreach(var b in ai)DriveBot(b,cars,dt/steps,slice);
    ResolveCars(cars,slice);
   }
+  foreach(var p in peers.Values)if(p.pendingTouch&&p.softDue<=t)FlushContact(p,t);
   if(t>lastStep+10){lastStep=t;foreach(var k in impacts.Where(x=>x.Value<t).Select(x=>x.Key).ToList())impacts.Remove(k);}
  }
  readonly FrameBatch frameBatch=new();

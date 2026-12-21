@@ -21,6 +21,7 @@ sealed partial class Host {
   p.onRoad=a.driving;a.car.wear=p.wear;
   a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
   a.recoverUntil=a.boostUntil=0;
+  a.lastInput=Now;a.pendingTouch=false;a.pendingImpulse=V.Zero;a.softDue=0;
   if(reason!="correction"){a.car.warp++;a.nextSurvey=0;}
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
@@ -152,6 +153,7 @@ sealed partial class Host {
    TraceBodyDamage(a,old,next,m);
   }
   if(!exiting)p.hp=Math.Clamp(m.hp,0,p.hp);
+  a.lastInput=Now;
   a.car.hp=p.hp;
   a.car.boost=m.boost&&nosAllowed&&p.nos>.001f;
   a.car.reverse=m.reverse;a.car.braking=m.braking;

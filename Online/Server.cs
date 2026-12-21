@@ -90,6 +90,9 @@ sealed class Peer {
  public readonly Dictionary<int,int> revisions=new();
  public double nextSurvey,recoverUntil,boostUntil,lastStatic=-20;
  public float contactCap;
+ public double lastInput,softDue;
+ public System.Numerics.Vector2 pendingImpulse;
+ public bool pendingTouch;
  public System.Numerics.Vector2 heading;
  public bool driving,closed;
  public double leaveBy,lastCorrectionLog=-10;
@@ -234,6 +237,7 @@ sealed partial class Host:IDisposable {
   Log($"join #{p.id} {name}");return null;
  }
  void ClearRun(Peer a){
+  a.pendingTouch=false;a.pendingImpulse=default;
   a.p.wear=a.car.wear=null;a.car.burnUntil=0;a.car.speed=a.car.drift=a.car.steering=0;a.car.reverse=a.car.boost=a.car.braking=false;
   a.p.onRoad=false;a.p.cash=0;a.p.hp=a.p.nos=1;a.car.parked=true;a.car.race=0;a.driving=false;a.hold=-1;a.shield=0;
  }

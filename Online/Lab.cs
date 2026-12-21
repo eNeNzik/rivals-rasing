@@ -29,6 +29,16 @@ sealed partial class Host {
    Jump(a,x,y,yaw,"test");
   }
  }
+ public void FaceOff(int a,int b){
+  lock(gate){
+   for(int i=0;i<40;i++){
+    V p=new(-920+i*34,-3.1f),q=p+V.UnitX*28;
+    if(Cars().Any(c=>c.id!=a&&c.id!=b&&V.DistanceSquared(Pos(c),p+14*V.UnitX)<25*25))continue;
+    StageLane(a,p.X,p.Y);StageLane(b,q.X,q.Y,-90);return;
+   }
+   throw new Exception("No clear lane for head-on fixture");
+  }
+ }
  public int StagePump(int id,int k){
   lock(gate){
    var o=world.pumps[k%world.pumps.Length];V p=Pos(o)-Dir(o.yaw)*7;
@@ -260,16 +270,15 @@ static partial class NetChecks {
      if(host.ActiveMatch(1)||host.ActiveMatch(2))throw new Exception("Leftover grid after withdrawal");
      withdrawals+=2;
      host.ResetTestField(a.id);host.ResetTestField(b.id);
-     float x=-810+cycle%8*22;
-     host.StageLane(a.id,x,-2.9f);host.StageLane(b.id,x+28,-2.9f,-90);
+     host.FaceOff(a.id,b.id);
      frontHits=a.hit+b.hit;
     }
-    if(sec>13.6&&sec<15.55&&a.hit+b.hit==frontHits){
+    if(phase==8&&sec>13.6&&sec<15.55&&a.hit+b.hit==frontHits){
      float speed=12+(float)(sec-13.6)*5;
      await a.Move((float)span*speed,speed);
      await b.Move((float)span*speed,speed);
     }
-    if(At(9,15.62)){
+    if(At(9,a.hit+b.hit>frontHits?13.62:15.62)){
      if(a.hit+b.hit>frontHits)collisionLeaves++;else missed++;
      await b.Close();await b.Open();
      host.ResetTestField(c.id);pump=host.StagePump(c.id,cycle);
