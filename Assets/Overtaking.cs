@@ -60,7 +60,7 @@ public partial class Rivals {
    if(span>end+37||pass==3)return false;
   }
   float clear=span+8;
-  float seconds=PassingTime(b,clear,cruise);
+  float seconds=PassingTime(b,clear,cruise)+2*InverseLerp(6,0,b.roadSpeed);
   float finish=clear+Max(11,Min(cruise,24)*1.65f);
   if(b.roam>=0){
    if(b.turnDistance<clear+6||b.gate!=null&&b.toGate>0&&b.toGate<clear+5)return false;
@@ -104,7 +104,7 @@ public partial class Rivals {
    if(!LaneCoordinates(b,o,out float d,out float side,out float forward))continue;
    // A stopped follower one car length behind cannot catch a car
    // accelerating forward. Keep the full rear buffer for moving traffic.
-   float rear=forward<.4f&&o.v.sqrMagnitude<.2f?Fleet[b.type].half+o.half-.45f:Max(7,forward*.85f);
+   float rear=forward<.4f&&o.v.sqrMagnitude<.2f?2.7f:Max(7,forward*.85f);
    if(Abs(side-home)<o.width+Fleet[b.type].width+.55f&&d> -rear&&d<length+4)return false;
   }
   return ClearShoulder(Flat(b.position),b.trackDir,V.Cross(V.up,b.trackDir),home-b.offset,true);

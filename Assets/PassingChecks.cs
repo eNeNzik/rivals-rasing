@@ -97,7 +97,7 @@ public partial class Rivals {
   for(int i=1;i<seenCount;i++){
    var b=seen[i].who;V p=seen[i].p;
    if(b.stoppedFor<12||p.x< -480||p.x>1060||p.z> -1030||p.z< -1550)continue;
-   Debug.Log($"ROAD_WAIT {b.driverId} r={b.roam} {b.sign} pos={p} offset={b.offset:F1} pass={b.passId} gate={b.gate?.first?.driverId} dist={b.toGate:F1} blocked={b.exitBlocked} turn={b.cornering} target={b.junction.route} line={b.stopLine:F1} wait={b.stoppedFor:F1} limit={b.speedLimit:F1}");
+   Debug.Log($"ROAD_WAIT {b.driverId} r={b.roam} {b.sign} pos={p} offset={b.offset:F1} pass={b.passId} angle={b.laneAngle:F2} speed={b.roadSpeed} returning={b.rejoining} gate={b.gate?.first?.driverId} dist={b.toGate:F1} blocked={b.exitBlocked} turn={b.cornering} target={b.junction.route} line={b.stopLine:F1} wait={b.stoppedFor:F1} limit={b.speedLimit:F1}");
   }
   civilLimit=oldC;freeLimit=oldF;traffic=oldTraffic;bots=oldBots;
   Debug.Log($"ROAD_RESULT live={live} peak={maxCount} longest={maxWait:F1} end={finalQueue} opposing={wrongLast}");

@@ -221,7 +221,10 @@ public partial class Rivals {
     // Once the adjacent lane is clear we can spend this space on the arc.
     bool pullingOut=b.passing&&a.driverId==b.passId;
     float standstill=2.72f+(b.queueGap-1.45f)*.2f;
-    float margin=contest?gap:facing<-.55f?4.4f:Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
+    float margin=contest?gap:Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
+    // Leave room for the returning driver's steering arc only during a
+    // head-on conflict. Cars in a normal queue still use the shorter gap.
+    if(!contest&&facing<-.55f)margin=b.offset<0||a.offset<0?8.5f:4.4f;
     float free=Max(0,room-margin),rolling=Max(0,forward);
     float slow=Sqrt(rolling*rolling+2*(contest?18:8)*free);
     if(free<=Max(6,speed*.73f))slow=Min(slow,rolling+free*1.1f);
@@ -320,7 +323,7 @@ public partial class Rivals {
   // vehicle a slow, continuous steering arc. Collision checks remain live.
   if(b.rejoining&&(b.offset>.6f||b.passing||!ReturnOpen(b,home,10)))b.rejoining=false;
   if(b.roam>=0&&!b.passing&&b.offset<.6f&&speed<4&&limit<3&&
-     (b.rejoining||facingRoom>2.62f&&approach<1)&&ReturnOpen(b,home,10)){
+     (b.rejoining||facingRoom>2.4f&&approach<1)&&ReturnOpen(b,home,10)){
    b.rejoining=true;b.mergeTime=0;b.passId=0;b.laneGoal=home;
    limit=Max(limit,2.85f);
   }
