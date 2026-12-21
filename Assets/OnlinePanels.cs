@@ -60,7 +60,7 @@ public partial class Rivals {
  void CoastOnline(){
   if(!online||!driving||netWaiting||wrecked||exitTimer>0||netPark)return;
   OnlineReset(0,false);
-  float dt=Min(.05f,Time.unscaledDeltaTime);Fall(dt);Sim(dt,0,0,false,false);
+  float dt=Min(.2f,Time.unscaledDeltaTime);AdvanceLoose(dt);DriveFrame(dt,0,0,false,false);
  }
  void EditInput(ref string value,int max){
   if(Input.GetKey(KeyCode.LeftControl)&&Input.GetKeyDown(KeyCode.V)){

@@ -2,7 +2,7 @@ using System;
 #pragma warning disable 0649
 [Serializable] public class RRPath {
  public float width,deadline;
- public float[] x,z;
+ public float[] x,y,z;
  public int[] gates;
  public string title;
  public int need;
@@ -12,7 +12,13 @@ using System;
  public int id;
  public string kind;
 }
+[Serializable] public class RRSpec {
+ public float width,half,wheelbase,accel,brake,speed,handling;
+}
 [Serializable] public class RRWorld {
+ public int version;
+ public RRSpec[] racers,traffic;
+ public float[] forest;
  public RRPath[] roads,courses;
  public RRPoint[] garages,doors,exits,pumps,objects;
  public float[] speed;

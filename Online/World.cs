@@ -94,7 +94,7 @@ sealed partial class Host {
    !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
   var cars=Cars().ToArray();
   // Even at a low server tick rate, no bot can skip the width of a car.
-  int steps=Math.Max(1,(int)Ceiling(dt*60));
+  int steps=TireMotion.Substeps(dt);
   for(int step=0;step<steps;step++){
    foreach(var b in ai)DriveBot(b,cars,dt/steps,t);
    for(int i=0;i<cars.Length;i++)for(int j=0;j<i;j++)

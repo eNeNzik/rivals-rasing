@@ -117,19 +117,8 @@ public partial class Rivals {
    for(int j=-2;j<=2;j++)Part("598538/leaf",p+q*new V(j*.43f,.91f,0),new V(.6f,.52f,.58f),j*37,broad);
    Block(p,"planter",1.23f,.63f,yaw);return;
   }
-  for(int j=-2;j<=2;j++)B("B6763D/Stone",0,.49f,j*.117f,2.13f,.063f,.102f);
-  for(int j=0;j<4;j++)B("AD6632/Stone",0,.63f+.132f*j,-.28f-.026f*j,2.13f,.106f,.06f);
-  for(int s=-1;s<=1;s+=2){
-   B("283841",s*.81f,.269f,0,.1f,.56f,.52f);
-   B("283841",s*.81f,.711f,-.362f,.065f,.84f,.074f);
-   B("283841",s*.943f,.694f,0,.072f,.05f,.51f);
-   B("283841",s*.943f,.581f,.226f,.072f,.22f,.069f);
-  }
-  Block(p,"bench",1.081f,.38f,yaw);
-  V bin=p+q*new V(1.47f,0,.1f);
-  Rod("273C45",bin,bin+V.up*.981f,.592f);
-  Rod("B7C9B5",bin+V.up*.84f,bin+V.up*.891f,.64f);
-  Block(bin,"bin",.32f);
+  PlaceProp("bench",p,forward,1.081f,.38f);
+  PlaceProp("bin",p+q*new V(1.47f,0,.1f),forward,.32f);
  }
  void Verge(Route route){
   var path=route.path;

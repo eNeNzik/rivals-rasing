@@ -26,7 +26,23 @@ public partial class Rivals {
    foreach(var i in m.triangles)tr.Add(i+start);
   }
   V U(float h)=>V.up*h;
-  if(key=="lamp"||key=="citylamp"){
+  if(key=="bench"){
+   void Slat(string color,float x,float y,float z,float w,float h,float d){
+    var p=new V(x,y,z);
+    Piece(color,p-U(h*.5f),p+U(h*.5f),w,false,d);
+   }
+   for(int j=-2;j<=2;j++)Slat("B6763D",0,.49f,j*.117f,2.13f,.063f,.102f);
+   for(int j=0;j<4;j++)Slat("AD6632",0,.63f+.132f*j,-.28f-.026f*j,2.13f,.106f,.06f);
+   for(int s=-1;s<=1;s+=2){
+    Slat("283841",s*.81f,.269f,0,.1f,.56f,.52f);
+    Slat("283841",s*.81f,.711f,-.362f,.065f,.84f,.074f);
+    Slat("283841",s*.943f,.694f,0,.072f,.05f,.51f);
+    Slat("283841",s*.943f,.581f,.226f,.072f,.22f,.069f);
+   }
+  }else if(key=="bin"){
+   Piece("273C45",V.zero,U(.981f),.592f);
+   Piece("B7C9B5",U(.84f),U(.891f),.64f);
+  }else if(key=="lamp"||key=="citylamp"){
    float h=key=="lamp"?8.7f:6.5f;
    Piece("323D45",U(-.18f),U(1.14f),.42f);Piece("939DA3",U(1),U(h),.194f);Piece("E89F31",U(.82f),U(.99f),.442f);
    V last=U(h);
@@ -51,8 +67,11 @@ public partial class Rivals {
  }
  void Roadside(string key,V at,V dir,float radius){
   if(Clearance(at)<radius+.18f||Reserved(at))return;
-  V p=Ground(at,-.1f);int id=barriers.Count;
-  Block(p,key,radius);if(id==barriers.Count)return;
+  PlaceProp(key,Ground(at,-.1f),dir,radius);
+ }
+ void PlaceProp(string key,V p,V dir,float radius,float depth=0){
+  int id=barriers.Count;
+  Block(p,key,radius,depth,Q.LookRotation(Flat(dir)).eulerAngles.y);if(id==barriers.Count)return;
   var o=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));o.layer=9;
   o.transform.SetParent(root,false);Q yaw=Q.LookRotation(Flat(dir));o.transform.SetPositionAndRotation(p,yaw);
   o.GetComponent<MeshFilter>().sharedMesh=Prefab(key);o.GetComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");

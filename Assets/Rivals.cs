@@ -264,7 +264,7 @@ public partial class Rivals : MonoBehaviour {
    return;
   }
   if(paused||settings){if(online&&paused&&!racing)FindSites();resetHold=siteHold=0;CoastOnline();motor.volume=0;return;}
-  float dt=Min(Time.deltaTime,.05f);tipTime-=dt;Fall(dt);if(!racing)FindSites();
+  float dt=Min(Time.deltaTime,.2f);tipTime-=dt;AdvanceLoose(dt);if(!racing)FindSites();
   if(finished&&(resultTime-=dt)<=0)finished=false;
   if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(0,0,dt);return;}
   if(!testing){
@@ -287,8 +287,20 @@ public partial class Rivals : MonoBehaviour {
   float throttle=((Key(KeyCode.W)||Key(KeyCode.UpArrow))?1:0)-((Key(KeyCode.S)||Key(KeyCode.DownArrow))?1:0);
   float turn=((Key(KeyCode.D)||Key(KeyCode.RightArrow))?1:0)-((Key(KeyCode.A)||Key(KeyCode.LeftArrow))?1:0);
   if(testing) {throttle=1;turn=0;}
-  Sim(dt,throttle,turn,siteHold>0||Key(KeyCode.Space),Key(KeyCode.LeftShift)||Key(KeyCode.RightShift));
+  DriveFrame(dt,throttle,turn,siteHold>0||Key(KeyCode.Space),Key(KeyCode.LeftShift)||Key(KeyCode.RightShift));
 #endif
+ }
+ // Preserve all elapsed time down to 5 FPS, but never spend an unbounded
+ // time catching up after minimising or suspending the game.
+ void DriveFrame(float dt,float gas,float turn,bool handbrake,bool nos){
+  if(dt<=0)return;
+  int n=TireMotion.Substeps(dt);
+  for(int i=0;i<n&&!wrecked&&driving;i++)Sim(dt/n,gas,turn,handbrake,nos);
+ }
+ void AdvanceLoose(float dt){
+  if(dt<=0)return;
+  int n=TireMotion.Substeps(dt);
+  for(int i=0;i<n;i++)Fall(dt/n);
  }
  void Sim(float dt,float gas,float turn,bool brake,bool nos){
   DriveSample(dt,gas,turn,brake);

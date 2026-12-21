@@ -5,8 +5,26 @@ using V=UnityEngine.Vector3;
 public partial class Rivals {
  void ExportGeometry(){
   RRPoint Pt(V p)=>new RRPoint{x=p.x,z=p.z};
-  RRPath Road(V[] v,float width)=>new RRPath{width=width,x=v.Select(p=>p.x).ToArray(),z=v.Select(p=>p.z).ToArray()};
+  RRPath Road(V[] v,float width)=>new RRPath{width=width,x=v.Select(p=>p.x).ToArray(),y=v.Select(p=>Height(p.x,p.z)).ToArray(),z=v.Select(p=>p.z).ToArray()};
+  RRSpec SpecOf(int i,string civil=null){
+   var spec=Fleet[i];
+   var box=new RRSpec{width=spec.width,half=spec.half+.06f,wheelbase=2*spec.axle,
+    accel=spec.accel,brake=BaseBrake(i),speed=spec.speed,handling=spec.handling};
+   if(civil!=null){
+    var model=Resources.Load<GameObject>(civil).transform;
+    V size=model.Find("Shell").GetComponent<MeshRenderer>().bounds.size;
+    // Mirror tips extend beyond the body but do not stop the whole car.
+    box.half=size.z*.5f;box.width=size.x*.5f-.125f;
+    box.wheelbase=Mathf.Abs(model.Find("WheelFL").localPosition.z-model.Find("WheelRL").localPosition.z);
+   }
+   Ensure(box.wheelbase>2&&box.width>.75f&&box.half>1.78f,"vehicle footprint "+civil);
+   return box;
+  }
+  var forest=new System.Collections.Generic.List<float>();
+  for(int x=-8;x<=77;x++)for(int z=-69;z<=68;z++)Patch(new Vector2Int(x,z),forest);
   var data=new RRWorld{
+   version=RRPacket.Map,forest=forest.ToArray(),
+   racers=Fleet.Select((_,i)=>SpecOf(i)).ToArray(),traffic=civilianNames.Select((name,i)=>SpecOf(civilTypes[i],name)).ToArray(),
    roads=routes.Select(r=>Road(r.path,r.width)).ToArray(),
    courses=meets.Select(m=>{
     var r=Road(m.path,routes[m.route].width);
@@ -21,7 +39,7 @@ public partial class Rivals {
   };
   Ensure(data.roads.Length>100&&data.objects.Length>10000&&data.courses.Length==6,"online geometry");
   System.IO.File.WriteAllText("Valdoria.json",JsonUtility.ToJson(data));
-  Debug.Log("WORLD_EXPORT_PASS "+data.roads.Length+" roads "+data.objects.Length+" solids");
+  Debug.Log("WORLD_EXPORT_PASS "+data.roads.Length+" roads "+data.objects.Length+" solids "+forest.Count/3+" trees "+data.traffic.Length+" civilian models");
  }
 }
 #endif

@@ -17,6 +17,21 @@ public partial class Rivals {
    angle=slip=slide=steer=spin=spinOut=breakaway=0;
    actual=speed;vel=Q.Euler(0,degrees,0)*V.forward*speed;
   }
+  V reference=V.zero;
+  foreach(int hz in new[]{60,15,30,120,144}){
+   StartRun(8,0);
+   float frameTime=1f/hz;
+   V travel=V.zero;
+   int n=TireMotion.Substeps(frameTime);
+   for(int i=0;i<6*hz;i++)for(int step=0;step<n;step++){
+    Step(frameTime/n,i>=3*hz,i<5*hz?1:-1,i<hz?0:i<2*hz?.31f:i<3*hz?-.31f:0,false);
+    travel+=vel*(frameTime/n);
+   }
+   if(hz==60)reference=travel;
+   float error=(travel-reference).magnitude;
+   Ensure(error<.8f&&n>=1&&frameTime/n<=.01667f,"frame-rate travel "+hz+" "+error);
+   Debug.Log($"STEP_PASS rate={hz} maxStepMs={frameTime/n*1000:F2} travelError={error:F4}");
+  }
   foreach(int hz in new[]{30,60,120}){
    float dt=1f/hz;
    StartRun(TopSpeed,0);

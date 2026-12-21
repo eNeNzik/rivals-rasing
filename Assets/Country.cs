@@ -48,11 +48,16 @@ public partial class Rivals{
    Patch(id);if(--remaining<=0)return;
   }
  }
- void Patch(Vector2Int id){
+ void Patch(Vector2Int id,List<float> indexForest=null){
   var state=R.state;R.InitState(unchecked(id.x*734371+id.y*121063));
-  var g=new GameObject("Wildland");patches.Add(id,g);root=g.transform;root.SetParent(world,false);
-  reuse=!planted.Add(id);
-  for(int i=0;i<270;i++){
+  bool export=indexForest!=null;
+  if(!export){
+   var g=new GameObject("Wildland");patches.Add(id,g);root=g.transform;root.SetParent(world,false);
+   reuse=!planted.Add(id);
+  }
+  // Replay exactly the same random stream for the first 31 candidates,
+  // where every solid tree in a streamed patch is decided.
+  for(int i=0;i<(export?31:270);i++){
    V p=XZ((id.x+R.value)*144,(id.y+R.value)*144);
    if(p.x< -1135||UrbanRoad(p.x,p.z)>=.99f||Reserved(p)||Flat(p-overlook).sqrMagnitude<27*27)continue;
    float gap=Clearance(p);
@@ -61,19 +66,25 @@ public partial class Rivals{
    V q=Ground(p,-.155f);
    if(i<31&&biome!=3&&gap>9&&PerlinNoise(p.x*.006f+51,p.z*.006f+32)>.32f){
     float h=R.Range(6f,16f),w=h*.034f;
+    if(export){indexForest.Add(q.x);indexForest.Add(q.z);indexForest.Add(w*.5f);continue;}
     Block(q,"tree",w*.5f);
     Part(biome==1?"F7F3D8/birch":"674932",q+V.up*h*.34f,new V(w,h*.81f,w),yaw,pipe);
     if(biome==0)for(int j=0;j<3;j++)Part(j==0?"174636/leaf":"285C3A/leaf",q+V.up*(.21f+j*.18f)*h,new V(.19f-j*.033f,.47f,.19f-j*.033f)*h,yaw+32*j,fir);
     else for(int j=-1;j<=1;j++)Part(biome==1?"97AF46/leaf":"3F733A/leaf",q+new V(j*.081f,.77f-Abs(j)*.13f,.048f*j)*h,new V(.145f,.32f,.154f)*h,yaw+j*50,broad);
    }else if(i%7==0){
     float size=R.Range(.045f,.29f);
-    Part("A69980/Stone",q,new V(size,size*.81f,size*.74f),yaw,stone);
+    if(!export)Part("A69980/Stone",q,new V(size,size*.81f,size*.74f),yaw,stone);
    }else if(i%4==1&&biome!=3){
-    Part("527236/leaf",q+V.up*.28f,new V(1.1f,.93f,.74f),yaw,broad);
+    if(!export)Part("527236/leaf",q+V.up*.28f,new V(1.1f,.93f,.74f),yaw,broad);
    }else{
+    if(export){
+     for(int j=0;j<5;j++){var unused=R.Range(.17f,.56f);}
+     continue;
+    }
     for(int j=0;j<5;j++)Part(biome==3?"BBAB54/blade":"8C9F43/blade",q+XZ(Sin(j+yaw)*.21f,Cos(j+yaw)*.22f),new V(.055f,R.Range(.17f,.56f),.044f),yaw,cone);
    }
   }
-  Flush();root=world;reuse=false;R.state=state;
+  if(!export){Flush();root=world;reuse=false;}
+  R.state=state;
  }
 }

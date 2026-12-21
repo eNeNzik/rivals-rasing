@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../Assets/RRWire.cs" Link="RRWire.cs" />
     <Compile Include="../Assets/TrafficPhysics.cs" Link="TrafficPhysics.cs" />
+    <Compile Include="../Assets/TireMotion.cs" Link="TireMotion.cs" />
   </ItemGroup>
   <ItemGroup><PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" /></ItemGroup>
 </Project>
