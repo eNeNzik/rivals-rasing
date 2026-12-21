@@ -54,9 +54,9 @@ public partial class Rivals {
     FallenFixture(p,V.forward);
     var body=fallenBodies[0];
     PutCar(Ground(p-V.right*sign*(CarSpec.half+.75f)),V.right);
-    vel=V.right*sign*(sign==1?68:11);float start=vel.magnitude;
+    vel=V.right*sign*(sign==1?68:11);float incoming=vel.magnitude;
     for(int j=0;j<4;j++){MoveVehicle(V.right,.05f);Fall(.05f);}
-    Ensure(vel.magnitude<start&&V.Dot(body.shift,V.right)*sign>1,"player debris push "+sign);
+    Ensure(vel.magnitude<incoming&&V.Dot(body.shift,V.right)*sign>1,"player debris push "+sign);
     Ensure(FallenAt(p+body.shift,V.right,.1f,.1f),"moved post index");
     for(int j=0;j<100;j++)Fall(.02f);
     V stopped=body.shift;
