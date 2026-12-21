@@ -1,0 +1,155 @@
+using static System.MathF;
+using System.Numerics;
+using V=System.Numerics.Vector2;
+sealed partial class Host {
+ static V Pos(RRPoint p)=>new(p.x,p.z);
+ static V Pos(RRCar p)=>new(p.x,p.z);
+ static V Point(RRPath r,int i)=>new(r.x[i],r.z[i]);
+ static V Dir(float yaw)=>new(Sin(yaw*PI/180),Cos(yaw*PI/180));
+ static V Right(V f)=>new(f.Y,-f.X);
+ static V Unit(V f)=>f.LengthSquared()<.00001f?V.UnitY:V.Normalize(f);
+ static float Yaw(V f)=>Atan2(f.X,f.Y)*180/PI;
+ static long Millis=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+ static float Cool(Peer a)=>Math.Clamp((a.p.cooldown-Millis)/1000f,0,5);
+ bool Allowed(Peer a,V p){
+  int zone=p.X>6800?2:p.X>3510||Abs(p.Y)>2100?1:0;
+  return zone==0||(Mask(a)&1)!=0&&(zone==1||(Mask(a)&6)==6);
+ }
+ void Jump(Peer a,float x,float z,float yaw,string reason){
+  var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
+  p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
+  p.onRoad=a.driving;
+  a.Send(new(){op="jump",epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
+    amount=p.cash,n=p.car,text=reason,level=p.level,v=p.paint,race=a.car.race});
+ }
+ void ResetRoad(Peer a){
+  V at=Pos(a.car),forward=Dir(a.car.yaw);
+  float best=float.MaxValue;V choice=default,dir=default;
+  foreach(var r in world.roads)for(int j=1;j<r.x.Length;j++){
+   var p=Point(r,j-1);var segment=Point(r,j)-p;
+   var f=Unit(segment);float len=segment.Length();
+   var t=Math.Clamp(V.Dot(at-p,f),0,len);
+   V mid=p+f*t;
+   if(V.DistanceSquared(mid,at)>=best)continue;
+   if(V.Dot(forward,f)<0)f=-f;
+   for(int k=-3;k<=3;k++){
+    V q=mid+Right(f)*(k*r.width*.22f);
+    float cost=V.DistanceSquared(at,q);
+    if(cost>=best||!Allowed(a,q)||Cars().Any(c=>c!=a.car&&V.DistanceSquared(Pos(c),q)<36)||Obstacles(q).Any(o=>!broken.ContainsKey(o.id)&&Touches(q,o,2.5f)))continue;
+    best=cost;choice=q;dir=f;
+   }
+  }
+  if(best==float.MaxValue){a.Tell("NO FREE ROAD");return;}
+  a.p.cooldown=Millis+5000;Jump(a,choice.X,choice.Y,Yaw(dir),"reset");Persist(a);
+ }
+ void Handle(Peer a,RRPacket m){
+  var p=a.p;
+  if(m.op=="ping"){a.car.ms=Math.Clamp(m.n,0,9999);a.Send(new(){op="pong",seq=m.seq});return;}
+  if(m.op=="chat"||m.op=="team"||m.op=="admin"||m.op=="friend"){Social(a,m);return;}
+  if(!a.driving){
+   if(m.op=="shop"&&!Local)Purchase(a,m);
+   if(m.op!="drive"||m.home is <0 or >3||m.n is <0 or >11||!Local&&(p.garage.owned&(1<<m.n))==0)return;
+   p.car=p.garage.car=a.car.model=m.n;p.home=m.home;
+   p.level=Local?Math.Clamp(m.level,0,5):(p.garage.tune[p.car]>>6)&7;
+   p.paint=a.car.paint=Local?m.v:p.garage.paint[p.car];
+   a.car.parked=false;a.driving=true;a.shield=Now+3.6;
+   V spawn=Pos(world.garages[p.home]),f=Unit(Pos(world.exits[p.home])-spawn);
+   Jump(a,spawn.X,spawn.Y,Yaw(f),"drive");return;
+  }
+  if(m.epoch!=a.epoch)return;
+  if(m.op=="move"){Move(a,m);return;}
+  if(m.op=="cancel"){Cancel(a,true);return;}
+  if(m.op=="wreck"){Hurt(a,1);return;}
+  if(a.shield>Now||Waiting(a))return;
+  switch(m.op){
+   case "begin":
+    if(Cool(a)<=0&&m.seq>a.holdId){a.hold=Now;a.holdId=m.seq;}
+    else a.Send(new(){op="reset",cool=Cool(a)});
+    break;
+   case "abort": if(m.seq==a.holdId)a.hold=-1;break;
+   case "end":
+    if(m.seq!=a.holdId||a.hold<0||Now-a.hold>7||Cool(a)>0){a.Send(new(){op="reset",cool=Cool(a)});return;}
+    if(Now-a.hold<3){a.Send(new(){op="reset",sec=(float)(3-(Now-a.hold))});return;}
+    a.hold=-1;ResetRoad(a);break;
+   case "depot":
+    if(a.car.race!=0)return;
+    bool bank=m.flag;
+    if(bank){
+     int home=Array.FindIndex(world.doors,d=>V.Distance(Pos(d),Pos(a.car))<20);
+     if(home<0||a.car.speed>5){a.Tell("SLOW DOWN AT GARAGE");return;}
+     p.home=home;
+    }
+    int earned=bank?(int)Round(p.cash):0;
+    if(!Local)p.garage.bank=(int)System.Math.Min(1000000000,(long)p.garage.bank+earned);
+    ClearRun(a);Persist(a);
+    a.Send(new(){op="garage",n=earned,home=p.home,mask=Mask(a),flag=bank&&Local&&!cfg.savePosition,garage=Local?null:p.garage});break;
+   case "inviteStart":if(a.invited.Contains(m.n)&&a.car.race==0){a.inviteHold=Now;a.invitedAt=m.n;}break;
+   case "inviteAbort":a.inviteHold=-1;break;
+   case "join":if(a.invited.Contains(m.n)&&a.inviteHold>=0&&a.invitedAt==m.n&&Now-a.inviteHold>=3)Join(a,m.n);break;
+   case "create":Create(a,m.n);break;
+  }
+ }
+ void Purchase(Peer a,RRPacket m){
+  var g=a.p.garage;
+  if(m.n is <0 or >11)return;
+  int id=m.n,k=m.k,cost=0;
+  if(m.text=="buy"&&(g.owned&(1<<id))==0){
+   cost=world.price[id];if(g.bank<cost)return;g.owned|=1<<id;
+  }else if((g.owned&(1<<id))!=0&&k>=0&&k<=4){
+   if(m.text=="tune"){
+    int level=(g.tune[id]>>(k*3))&7;cost=350+200*level+80*id+45*k;
+    if(level>=5||g.bank<cost)return;
+    g.tune[id]+=1<<(3*k);
+   }else if(m.text=="style"){
+    if(m.v<0||m.v>new[]{9,4,3,4,4}[k])return;
+    int part=1<<(5*k+m.v);
+    if(k!=0&&m.v!=0&&(g.parts[id]&part)==0){
+     cost=new[]{0,550,380,310,680}[k];if(g.bank<cost)return;g.parts[id]|=part;
+    }
+    g.paint[id]=(g.paint[id]&~(15<<(k*4)))|(m.v<<(k*4));
+   }else return;
+  }else return;
+  g.bank-=cost;g.car=id;Persist(a);a.Send(new(){op="shop",garage=g});
+ }
+ void Move(Peer a,RRPacket m){
+  if(m.seq<=a.seq||Waiting(a))return;
+  a.seq=m.seq;var p=a.p;
+  if(!float.IsFinite(m.x+m.z+m.yaw+m.speed+m.hp+m.nos)||Abs(m.x)>12000||Abs(m.z)>10000||Abs(m.yaw)>100000)return;
+  var old=Pos(a.car);V next=new(m.x,m.z);float distance=V.Distance(old,next);
+  float dt=(float)System.Math.Clamp(Now-a.lastMove,0,.65);a.lastMove=Now;
+  float factor=cfg.antiCheat switch{"strict"=>1.06f,"normal"=>1.22f,"relaxed"=>1.55f,_=>10};
+  bool nosAllowed=a.car.race==0||games[a.car.race].rules.allowNitro;
+  float maximum=(world.speed[p.car]*(1+.035f*p.level)+(nosAllowed&&p.nos>.001f?9:0))*factor;
+  // Credit is charged on every accepted displacement. Packet flooding earns no extra metres.
+  a.credit=Min(maximum*.65f+3,a.credit+maximum*dt);
+  bool exiting=a.shield>Now;
+  if(!Allowed(a,next)||distance>Max(1,a.credit)||m.speed>maximum+3||
+     exiting&&V.Distance(next,Pos(world.garages[p.home]))>34){
+   Jump(a,old.X,old.Y,p.yaw,"correction");return;
+  }
+  a.credit=Max(0,a.credit-distance);
+  if(!exiting&&world.garages.Any(g=>V.DistanceSquared(next,Pos(g))<36)){Jump(a,old.X,old.Y,p.yaw,"correction");return;}
+  float oldHp=p.hp;
+  p.hp=Math.Clamp(m.hp,0,p.hp);
+  p.nos=nosAllowed?Math.Clamp(m.nos,0,Min(1,p.nos+dt*.35f)):0;
+  a.car.x=p.x=next.X;a.car.z=p.z=next.Y;a.car.yaw=p.yaw=m.yaw;
+  a.car.speed=Math.Clamp(m.speed,0,maximum);
+  if(!exiting){
+   if(distance>.01f)Props(old,next,a.car);
+   if(p.hp<=0){Hurt(a,1);return;}
+   if(distance>0&&(a.car.race==0||games[a.car.race].rules.allowRepair)&&world.pumps.Any(o=>!Inside(old,o,1.87f,4.85f)&&Inside(next,o,1.87f,4.85f))){
+    p.hp=1;a.Send(new(){op="repaired"});
+   }
+   if(a.car.race!=0)CheckGate(a,old,next);
+   else if(m.speed>9&&distance>.001f&&m.flag)p.cash=Min(10000000,p.cash+Min(distance,dt*m.speed*1.3f)*.053f);
+  }
+  a.car.hp=p.hp;
+ }
+ void Hurt(Peer a,float amount){
+  if(!a.driving||a.shield>Now)return;
+  a.p.hp=a.car.hp=Max(0,a.p.hp-amount);
+  a.Send(new(){op="hit",hp=a.p.hp});
+  if(a.p.hp>0)return;
+  Cancel(a,false);ClearRun(a);Persist(a);
+ }
+}

@@ -1,0 +1,100 @@
+using System.Numerics;
+using static System.Math;
+sealed partial class Host {
+ sealed class Race {
+  public int id,finished;
+  public RaceRules rules;
+  public double close,start;
+  public bool sealedGrid;
+  public HashSet<int> players=new();
+ }
+ readonly Dictionary<int,Race> games=new();
+ readonly Dictionary<int,double> available=new();
+ bool Waiting(Peer a)=>a.car.race!=0&&games[a.car.race].start>Now;
+ void Create(Peer a,int id){
+  if(id<1||id>world.courses.Length||a.car.race!=0||!perms.Has(a.p.id,"race.create"))return;
+  var path=world.courses[id-1];var opts=rules[path.title];
+  if(!opts.enabled||games.ContainsKey(id)||available.GetValueOrDefault(id)>Now){a.Tell("EVENT BUSY");return;}
+  if(Vdist(a,Point(path,0))>27||a.car.speed>2||(Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED / STOP AT START");return;}
+  var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown,rules=opts};
+  Join(a,id,true);
+  foreach(var u in peers.Values.Where(x=>x.driving&&x.car.race==0&&!x.invited.Contains(id))){
+   u.invited.Add(id);
+   u.Send(new(){op="invite",name=a.p.name,n=id,k=Min(opts.maxParticipants,opts.maxPlayers),sec=opts.invitationTime});
+  }
+ }
+ static float Vdist(Peer a,Vector2 point)=>Vector2.Distance(Pos(a.car),point);
+ static (Vector2 pos,float yaw) Grid(RRPath path,int slot){
+  var f=Unit(Point(path,1)-Point(path,0));
+  return (Point(path,0)+Right(f)*(slot%2==0?2.2f:-2.2f)-f*(slot/2*6.4f),Yaw(f));
+ }
+ void Join(Peer a,int n,bool owner=false){
+  if(!games.TryGetValue(n,out var g)||a.car.race!=0||Now>=g.close||g.players.Count>=Min(g.rules.maxPlayers,g.rules.maxParticipants)||!owner&&!perms.Has(a.p.id,"race.join")){a.Tell("INVITATION CLOSED");return;}
+  var path=world.courses[n-1];int slot=0;
+  while(g.players.Any(id=>Vdist(peers[id],Grid(path,slot).pos)<3))slot++;
+  var (pt,yaw)=Grid(path,slot);
+  if(!Allowed(a,pt))return;
+  a.car.race=n;a.inviteHold=-1;a.invited.Clear();a.gate=1;g.players.Add(a.p.id);
+  if(g.rules.repairOnJoin)a.p.hp=1;
+  Jump(a,pt.X,pt.Y,yaw,"grid");
+  a.Send(new(){op="grid",n=n,rank=g.players.Count,sec=(float)(g.start-Now),flag=g.rules.allowNitro});
+ }
+ void Cancel(Peer a,bool notify){
+  if(a.car.race==0)return;
+  games[a.car.race].players.Remove(a.p.id);
+  a.car.race=0;a.hold=-1;
+  if(notify)a.Send(new(){op="cancel"});
+  // The race and all remaining entries live independently of the host.
+ }
+ void End(int n){
+  var g=games[n];
+  foreach(var id in g.players.ToArray())Cancel(peers[id],true);
+  foreach(var a in peers.Values)a.invited.Remove(n);
+  ai.RemoveAll(b=>b.road==world.courses[n-1]);
+  available[n]=Now+g.rules.entryCooldown;games.Remove(n);
+ }
+ void AdvanceRaces(double now){
+  foreach(var g in games.Values.ToArray()){
+   if(now<g.close)continue;
+   var route=world.courses[g.id-1];
+   if(!g.sealedGrid){
+    g.sealedGrid=true;
+    foreach(var u in peers.Values)u.invited.Remove(g.id);
+    var r=g.rules;
+    if(g.players.Count<r.minPlayers&&g.players.Count!=0){End(g.id);continue;}
+    int count=r.fillWithBots?Min(r.maxBots,r.maxParticipants-g.players.Count):0;
+    int slot=0;
+    for(int j=0;j<count;j++){
+     while(g.players.Any(id=>Vdist(peers[id],Grid(route,slot).pos)<3))slot++;
+     var (pos,yaw)=Grid(route,slot++);
+     ai.Add(new(){road=route,index=1,start=g.start,lane=slot%2==1?2.2f:-2.2f,speed=30+9*r.botDifficulty+1.5f*(j%4),
+      car=new(){race=g.id,id=--serial,kind=2,model=j%12,name="Apex"+(-serial),x=pos.X,z=pos.Y,yaw=yaw}});
+    }
+   }
+   if(now>g.start+(route.deadline>0?route.deadline:900)||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);
+  }
+ }
+ void CheckGate(Peer a,Vector2 before,Vector2 after){
+  var g=games[a.car.race];var r=world.courses[g.id-1];
+  var point=Point(r,r.gates[a.gate]);
+  Vector2 d=after-before;
+  if(d.LengthSquared()<.00001f||Vector2.Distance(point,before+d*Clamp(Vector2.Dot(d,point-before)/d.LengthSquared(),0,1))>r.width+1.35f)return;
+  if(++a.gate<r.gates.Length)return;
+  int rank=++g.finished;
+  int award=(int)Round((2400+(g.id-1)*550)*(r.deadline>0||rank==1?1:rank==2?.7:rank==3?.45:.12)*(Local?1:g.rules.rewardMultiplier));
+  a.p.cash+=award;
+  if(cfg.sharedMap)store.mask|=1<<(g.id-1);else a.p.mask|=1<<(g.id-1);
+  Cancel(a,false);Persist(a);
+  a.Send(new(){op="finish",n=g.id,rank=rank,amount=award,mask=Mask(a),sec=(float)(Now-g.start)});
+ }
+ void RaceUpdate(Peer a,Race g,double t){
+  var path=world.courses[g.id-1];
+  int k=path.gates[a.gate];int rank=1+g.finished;
+  foreach(int id in g.players){
+   var u=peers[id];if(u.gate>a.gate||u.gate==a.gate&&Vdist(u,Point(path,k))<Vdist(a,Point(path,k)))rank++;
+  }
+  int bots=0;
+  foreach(var b in ai.Where(b=>b.car.race==g.id&&b.car.hp>0)){bots++;if(b.index>k)rank++;}
+  a.Send(new(){op="race",n=g.id,gate=a.gate,rank=rank,k=g.players.Count+bots+g.finished,sec=(float)(t-g.start),amount=(float)Max(0,g.close-t),flag=g.rules.allowNitro});
+ }
+}
