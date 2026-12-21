@@ -71,7 +71,7 @@ internal sealed class TrailBuffer {
    float x=next.x-prev.x,z=next.z-prev.z;
    if(warp!=car.warp||dt>.45f||x*x+z*z>limit*limit){count=0;Cuts++;}
   }
-  warp=car.warp;head=(head+1)%Size;poses[head]=next;count=Min(count+1,Size);
+  warp=car.warp;head=(head+1)%Size;poses[head]=next;count=Math.Min(count+1,Size);
  }
  // Monotone cubic interpolation rounds normal bends. Velocity at a sign
  // reversal is zero, even for reverse gear or a bumper recoil.
