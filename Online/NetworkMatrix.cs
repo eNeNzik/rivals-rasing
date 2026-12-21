@@ -63,7 +63,7 @@ static partial class NetChecks {
    while(rx<stop){
     var item=packets[rx++];
     if(!clock.Frame(item.sent,now))throw new Exception("unordered delivery");
-    MakePose(car,item.sent);buffer.Add(car,item.sent);
+    MakePose(car,item.sent);buffer.Add(car,item.sent,clock.cursor);
     st.delivered++;
    }
    if(!clock.ready)continue;

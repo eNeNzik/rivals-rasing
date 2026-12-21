@@ -15,7 +15,7 @@ public partial class Rivals {
    if(car.id==userId||car.parked||!float.IsFinite(car.x+car.z+car.yaw+car.speed))continue;
    visibleIds.Add(car.id);
    if(!historyByCar.TryGetValue(car.id,out var buffer))historyByCar[car.id]=buffer=new TrailBuffer();
-   buffer.Add(car,frame.stamp);
+   buffer.Add(car,frame.stamp,playback.cursor);
   }
   expiredIds.Clear();
   foreach(var id in historyByCar.Keys)if(!visibleIds.Contains(id))expiredIds.Add(id);

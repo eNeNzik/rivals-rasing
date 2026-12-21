@@ -29,7 +29,7 @@ internal sealed class PlaybackClock {
  }
  public void Step(float dt){
   if(!ready||dt<=0||!float.IsFinite(dt))return;
-  double target=estimate-Delay+interval*.5;
+  double target=latest-Delay+interval*.5+Math.Min(.024,(estimate-latest)*.16);
   if(latest-cursor>.52){
    // Only a discontinuity in the transport (or a long suspension) can
    // exhaust the entire timeline. Rebase once after the batch, not for
@@ -55,11 +55,13 @@ internal sealed class TrailBuffer {
  const int Size=20;
  readonly NetworkPose[] poses=new NetworkPose[Size];
  int count,head,warp;
+ double correctedAt,correctionEnd;
+ float residualX,residualZ,residualYaw;
  public int Cuts{get;private set;}
  NetworkPose Back(int k)=>poses[(head-k+Size)%Size];
  static float Angle(float v)=>v-360*Floor((v+180)/360);
  static float Blend(float a,float b,float t)=>a+(b-a)*t;
- public void Add(RRCar car,double stamp){
+ public void Add(RRCar car,double stamp,double cursor=double.NaN){
   if(!double.IsFinite(stamp)||!float.IsFinite(car.x+car.z+car.speed+car.yaw+car.steering+car.drift))return;
   NetworkPose next=new NetworkPose{x=car.x,z=car.z,time=stamp,yaw=car.yaw,speed=car.speed,
     steering=car.steering,drift=car.drift,reverse=car.reverse,braking=car.braking};
@@ -71,7 +73,19 @@ internal sealed class TrailBuffer {
    float x=next.x-prev.x,z=next.z-prev.z;
    if(warp!=car.warp||dt>.45f||x*x+z*z>limit*limit){count=0;Cuts++;}
   }
+  // A late brake or gear change can replace a small prediction that
+  // was already displayed. Reconcile from that exact visible pose.
+  bool reconcile=count>1&&cursor>Back(1).time&&cursor<stamp;
+  var shown=reconcile?Sample(cursor):default;
+  if(count==0)correctionEnd=0;
   warp=car.warp;head=(head+1)%Size;poses[head]=next;count=Math.Min(count+1,Size);
+  if(reconcile){
+   var fresh=Interpolate(cursor);
+   residualX=shown.x-fresh.x;residualZ=shown.z-fresh.z;
+   residualYaw=Angle(shown.yaw-fresh.yaw);
+   correctedAt=cursor;
+   correctionEnd=next.speed<.01f?Math.Min(stamp,cursor+.09):cursor+.105;
+  }
  }
  // Monotone cubic interpolation rounds normal bends. Velocity at a sign
  // reversal is zero, even for reverse gear or a bumper recoil.
@@ -83,6 +97,14 @@ internal sealed class TrailBuffer {
   return start+t*(first+t*(3*d-2*first-last+t*(first+last-2*d)));
  }
  public NetworkPose Sample(double time){
+  var p=Interpolate(time);
+  if(time>=correctedAt&&time<correctionEnd){
+   float u=(float)((correctionEnd-time)/(correctionEnd-correctedAt));
+   p.x+=residualX*u;p.z+=residualZ*u;p.yaw+=residualYaw*u;
+  }
+  return p;
+ }
+ NetworkPose Interpolate(double time){
   if(count==0)return default;
   var next=Back(0);
   if(count<2)return next;
