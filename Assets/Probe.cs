@@ -277,9 +277,14 @@ public partial class Rivals{
   holding=true;bots=false;Drive();CheckRaceDebris();
   completed=63;Begin(1);elapsed=21.52f;countdown=0;
   float site=CostaLamp(out _);
+  while(checkpoint<Current.gates&&Current.distance[Current.Gate(checkpoint)]<site-16)checkpoint++;
+  NextGate();
   foreach(bool shut in new[]{false,true}){
    var racer=RaceJam(site,shut);
-   for(int j=0;j<300&&racer.travel<site-1;j++){TrafficFixtureStep();Fall(.02f);}
+   // Opponent updates race position incrementally. Reset it each step
+   // as Sim does when driving, even though the camera is stationary.
+   for(int j=0;j<300&&racer.travel<site-1;j++){rank=1;TrafficFixtureStep();Fall(.02f);}
+   Ensure(rank==2&&racer.travel>=site-1,"race photo position");
    var observer=EventPoint(site-16,0,out var view,true);
    PutCar(observer,view*Vector3.forward);
    yield return Shot(shut?"raceVerge":"raceGap");
