@@ -234,7 +234,10 @@ static class NetChecks {
     await Task.Delay(260);
     await u.Write(new(){op="move",epoch=spawn.epoch,seq=kind,x=-898,z=0,hp=1,yaw=90,speed=43});
     var impact=await Until(u,"hit",m=>m.flag);
-    Check(impact.contactX< -907&&impact.epoch>spawn.epoch&&impact.impulse>25&&impact.hp<1,
+    var state=await Until(u,"frame",m=>m.cars.Any(c=>c.id==w.id&&c.hp<1));
+    var driver=state.cars.Single(c=>c.id==w.id);
+    var bot=state.cars.Single(c=>c.kind==kind);
+    Check(bot.x-driver.x>=3.12f&&MathF.Abs(driver.x-impact.contactX)<.01f&&bot.hp<1&&impact.epoch>spawn.epoch&&impact.impulse>25&&impact.hp<1,
       "network correction and impulse from bot class "+kind);
    }
    host.StageTrip(w.id,45);
