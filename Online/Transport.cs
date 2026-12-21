@@ -7,7 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.Channels;
+
 using static System.Security.Cryptography.RandomNumberGenerator;
 
 static class Wire {
@@ -51,7 +51,7 @@ static class Wire {
 sealed class Link:IDisposable {
  readonly TcpClient client;
  public readonly SslStream tls;
- readonly Channel<byte[]> outgoing=Channel.CreateBounded<byte[]>(64);
+ readonly Outbox outgoing=new();
  byte[] data=new byte[8192];int start,end;
  public Link(TcpClient incoming=null){
   if(incoming!=null){client=incoming;client.NoDelay=true;tls=new SslStream(client.GetStream());}
@@ -61,7 +61,11 @@ sealed class Link:IDisposable {
   // The peer's SHA-256 pin is verified before sending any credential.
   tls=new SslStream(client.GetStream(),false,(_,cert,_,_)=>cert!=null);
  }
- public void Dispose(){outgoing.Writer.TryComplete();client.Dispose();tls?.Dispose();}
+ int disposed;
+ public void Dispose(){
+  if(Interlocked.Exchange(ref disposed,1)!=0)return;
+  outgoing.Dispose();client?.Dispose();tls?.Dispose();
+ }
  public static async Task<Link> Dial(string host,int port,CancellationToken stop){
   var tcp=new TcpClient();await tcp.ConnectAsync(host,port,stop);
   var link=new Link(tcp,true);
@@ -74,12 +78,21 @@ sealed class Link:IDisposable {
  public Action<string,int> countBytes;
  public void Send(RRPacket p){
   var bytes=Pack(p);
-  if(!outgoing.Writer.TryWrite(bytes))Dispose();
-  else countBytes?.Invoke(p.op,bytes.Length);
+  Enqueue(new(p.op,bytes,bytes.Length,false));
+ }
+ public void Enqueue(Outbox.Item data){
+  if(!outgoing.Offer(data))Dispose();
+  else countBytes?.Invoke(data.Op,data.Length);
  }
  public async Task Pump(){
-  try{await foreach(var bytes in outgoing.Reader.ReadAllAsync())await tls.WriteAsync(bytes);}
-  catch{Dispose();}
+  try{
+   while(true){
+    var item=await outgoing.Take();
+    if(item.Bytes==null)break;
+    try{await tls.WriteAsync(item.Bytes.AsMemory(0,item.Length)).ConfigureAwait(false);}
+    finally{item.Release();}
+   }
+  }catch(Exception ex)when(ex is IOException or ObjectDisposedException or OperationCanceledException or SocketException){Dispose();}
  }
  public async Task<RRPacket> Receive(CancellationToken token,int max=8192){
   while(true){
@@ -115,6 +128,7 @@ sealed class Vault {
  }
 }
 static class LocalBridge {
+ internal static bool Forward(string op)=>op is "frame" or "jump" or "garage" or "depotDenied" or "score" or "text" or "invite" or "revoke" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired";
  // Reserved for the child's local stdin/stdout. No remote packet can invoke a file operation.
  static RRPacket Input()=>JsonSerializer.Deserialize<RRPacket>(Console.ReadLine()??throw new EndOfStreamException(),Wire.Json);
  static void Output(RRPacket p)=>Console.WriteLine(Wire.Encode(p));
@@ -182,7 +196,7 @@ static class LocalBridge {
    while(true){
     using var timeout=new CancellationTokenSource(18000);
     var p=await link.Receive(timeout.Token,2097152);
-    if(p.op is "frame" or "jump" or "garage" or "depotDenied" or "score" or "text" or "invite" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired")Output(p);
+    if(Forward(p.op))Output(p);
    }
   });
   await await Task.WhenAny(sending,reading);

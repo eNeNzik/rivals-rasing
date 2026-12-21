@@ -211,7 +211,31 @@ static partial class NetChecks {
   await a.Write(new(){op="drive",home=0,n=0});
   return await Until(a,"jump");
  }
+ static async Task CheckBacklog(){
+  using var q=new Outbox();
+  for(int i=0;i<180;i++){
+   if(i==30)q.Offer(new("hit",[],0,false));
+   if(i==60)q.Offer(new("jump",[],0,false));
+   if(i==99)q.Offer(new("revoke",[],0,false));
+   if(!q.Offer(new("frame",[(byte)i],1,false)))throw new Exception("stale frame backlog");
+  }
+  Check(q.Replaced==179&&(await q.Take()).Op=="hit"&&(await q.Take()).Op=="jump"&&(await q.Take()).Op=="revoke"&&
+    (await q.Take()).Bytes.SequenceEqual(new byte[]{179}),"coalesce frame bursts and preserve ordered control messages");
+  Check(LocalBridge.Forward("revoke")&&!LocalBridge.Forward("import")&&!LocalBridge.Forward("trust"),"bridge invite revocation and local-only operations");
+  var b=new FrameBatch();b.Begin();
+  b.Add(new RRCar{id=993,kind=0,hp=0,x=10,z=3,warp=3,name="River"});
+  b.Add(new RRCar{id=-77,kind=1,hp=.41f,x=900,z=0});
+  var peer=new Peer{p=new(),driving=true};
+  foreach(bool flag in new[]{true,false}){
+   if(flag)peer.p.friends.Add(993);else peer.p.friends.Clear();
+   var data=b.Build(peer,32,2,0,1,false,true);
+   var picture=JsonSerializer.Deserialize<RRPacket>(data.Bytes.AsSpan(0,data.Length),Wire.Json);
+   data.Release();
+   Check(picture.cars.Length==1&&picture.cars[0] is {id:993,hp:0,warp:3}&&picture.cars[0].friend==flag,"frame isolation, wreck HP, interest and friendship "+flag);
+  }
+ }
  public static async Task Run(){
+  await CheckBacklog();
   var folder=Path.Combine(Path.GetTempPath(),"ValdoriaTest-"+Guid.NewGuid().ToString("N"));
   Directory.CreateDirectory(folder);Directory.SetCurrentDirectory(folder);
   var opt=new Options{port=0,bind="127.0.0.1",maxPlayers=0,civilians=5,racers=2};

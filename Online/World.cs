@@ -102,23 +102,18 @@ sealed partial class Host {
   }
   if(t>lastStep+10){lastStep=t;foreach(var k in impacts.Where(x=>x.Value<t).Select(x=>x.Key).ToList())impacts.Remove(k);}
  }
+ readonly FrameBatch frameBatch=new();
+ readonly HashSet<string> names=new(StringComparer.OrdinalIgnoreCase),duplicates=new(StringComparer.OrdinalIgnoreCase);
  void Frames(double t){
-  var cars=ai.Select(b=>b.car).Concat(peers.Values.Select(a=>a.car)).ToArray();
-  HashSet<string> duplicates=null;
-  if(cfg.duplicateNames=="suffix")duplicates=peers.Values.GroupBy(x=>x.p.name).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
+  frameBatch.Begin();names.Clear();duplicates.Clear();
+  if(cfg.duplicateNames=="suffix")foreach(var p in peers.Values)if(!names.Add(p.p.name))duplicates.Add(p.p.name);
+  foreach(var b in ai)frameBatch.Add(b.car);
+  foreach(var p in peers.Values){
+   p.car.name=duplicates.Contains(p.p.name)?p.p.name+" #"+p.p.id:p.p.name;
+   frameBatch.Add(p.car);
+  }
   foreach(var a in peers.Values){
-   var list=new List<RRCar>();
-   foreach(var c in cars){
-    if(c.kind>0&&(!a.driving||V.DistanceSquared(Pos(c),Pos(a.car))>800*800))continue;
-    if(c.kind==0){
-     var p=peers[c.id];
-     c.name=p.p.name;
-     if(duplicates?.Contains(c.name)==true)c.name+=" #"+c.id;
-     c.friend=cfg.friends&&a.p.friends.Contains(c.id);
-    }
-    list.Add(c);
-   }
-   a.Send(new(){op="frame",stamp=t,cars=list.ToArray(),mask=Mask(a),cool=Cool(a),amount=a.p.cash,hp=a.p.hp,weather=cfg.weather,admin=CanAdmin(a)});
+   a.link.Enqueue(frameBatch.Build(a,t,Mask(a),Cool(a),cfg.weather,CanAdmin(a),cfg.friends));
    if(a.car.race>0)RaceUpdate(a,games[a.car.race],t);
   }
  }
