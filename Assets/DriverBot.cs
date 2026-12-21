@@ -91,6 +91,9 @@ public partial class Rivals {
  System.Collections.IEnumerator RunBot(){
   Ensure(journal!=null,"report unavailable");
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrservice")>=0){
+   bots=false;Drive();CheckStations();CheckQueueLaunch();CheckDuel();Debug.Log("SERVICE_DONE");Application.Quit();yield break;
+  }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrflow")>=0){
    bots=false;Drive();CheckPassing();
    CheckSouthRoad();CheckFlow();CheckTurns();CheckSouthRoad(true);

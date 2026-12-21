@@ -54,8 +54,17 @@ public partial class Rivals {
  }
  void PlanTraffic(Vehicle b,float dt,float width,ref float target,ref float speed,bool contest){
   if(b.roam>=0)speed=Min(speed,BendSpeed(b));
+  PlanService(b,ref target,ref speed);
   if(b.roadSpeed<0)b.roadSpeed=speed;
-  b.stoppedFor=b.roadSpeed<.45f?b.stoppedFor+dt:0;
+  if(b.roadSpeed<.45f){
+   // One draw per stop, never per frame. A speed fluctuation within a
+   // queue must not reroll a driver's decision.
+   if(b.stoppedFor==0){
+    b.stops++;
+    b.queuePass=((b.driverId*5+b.stops*3)&7)==0;
+   }
+   b.stoppedFor+=dt;
+  }else if(b.roadSpeed>1.5f)b.stoppedFor=0;
   b.senseTime+=dt;b.planTimer-=dt;b.escapeTime=Max(0,b.escapeTime-dt);
   if(b.planTimer<=0){
    float period=b.closeTraffic||contest?.055f:.12f;
@@ -89,28 +98,16 @@ public partial class Rivals {
   Vehicle other=null;
   for(int i=1;i<seenCount;i++)if(seen[i].who.driverId==lead){other=seen[i].who;break;}
   if(other==null||other.hp<=0||other.pace<=4)return true;
-  // A stationary line of vehicles can be passed together when the entire
-  // group fits before the next junction and the return lane is open.
-  if(other.stoppedFor>3&&b.toGate>180&&other.roam==b.roam&&other.sign==b.sign){
-   float end=Max(0,distance)+6;
-   for(int n=0;n<3;n++){
-    float next=end;
-    for(int i=1;i<seenCount;i++){
-     var a=seen[i].who;
-     if(a==b||a.roam!=b.roam||a.sign!=b.sign)continue;
-     float d=(a.roadS-b.roadS)*b.sign;
-     if(d>0&&d<=end+17){
-      if(a.passing||a.stoppedFor<2||a.gate!=null||a.cornering)return false;
-      next=Max(next,d);
-     }
-    }
-    if(next==end)break;end=next;
-   }
-   if(end>54)return false;
+  // A short queue may be passed as a unit. OppositeOpen measures the
+  // whole group and the return gap, including traffic coming round a bend.
+  if(other.stoppedFor>1.5f&&other.roadSpeed<.55f&&other.roam==b.roam&&other.sign==b.sign){
+   if(!b.queuePass||b.stoppedFor<2.1f||b.roadSpeed>.55f||b.toGate<44||other.admitted)return false;
    for(int i=1;i<seenCount;i++){
-    var a=seen[i].who;if(a==b||a.roam!=b.roam)continue;
-    float d=(a.roadS-b.roadS)*b.sign;
-    if(d>0&&(a.sign!=b.sign?d<end+30+a.pace*(end/8+2):d>end&&d<end+22))return false;
+    var a=seen[i].who;
+    if(a==b||a.roam!=b.roam||a.sign!=b.sign)continue;
+    float d=RoadGap(routes[b.roam],b.roadS,a.roadS,b.sign);
+    if(d< -24||d>64)continue;
+    if(a.passing||a.rejoining||a.offset<0||a.cornering||a.escapeTime>0)return false;
    }
    return true;
   }
@@ -212,7 +209,7 @@ public partial class Rivals {
      lead=room;leaderSpeed=forward;aheadId=a.driverId;
      canPass=(a.hp<=0||o.v.sqrMagnitude<2.25f||forward>=0&&facing>.67f&&cruise-forward>(contest?2:5))
       &&!(a.passing||a.escapeTime>0)
-      &&!(a!=car&&a.hp>0&&a.pace>4&&b.roam>=0&&b.toGate>0&&b.toGate<Max(115,6*cruise));
+      &&!(a!=car&&a.hp>0&&a.pace>4&&b.roam>=0&&b.toGate>0&&b.toGate<(a.stoppedFor>1.5f?44:Max(115,6*cruise)));
     }
     if(!inLane)continue;
     if((facing<-.6f||o.v.sqrMagnitude<1)&&room<facingRoom){facingRoom=room;approach=-forward;}
@@ -298,7 +295,7 @@ public partial class Rivals {
   if(b.cornering){
    b.laneGoal=b.offset;b.passing=false;b.mergeTime=0;b.speedLimit=limit;return;
   }
-  bool wantPass=canPass&&lead<Max(25,cruise*(b.civil?1.88f:2.05f))&&leaderSpeed<cruise-1.25f&&threat==0;
+  bool wantPass=canPass&&lead<Max(28,cruise*(b.civil?2.08f:2.25f))&&leaderSpeed<cruise-1.25f&&threat==0;
   // Stay in the queue at a controlled crossing. A blocked exit is
   // handled by selecting an open street, never by cutting the line.
   if(b.gate!=null&&b.toGate>0&&b.toGate<23&&aheadId>0&&aheadId!=car.driverId)wantPass=false;

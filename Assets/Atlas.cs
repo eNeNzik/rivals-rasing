@@ -4,18 +4,20 @@ using U=UnityEngine.Vector2;
 using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals{
- V Destination(int i)=>i<meets.Length?meets[i].path[0]:doors[i-meets.Length];
- string SiteName(int i)=>i<meets.Length?meets[i].name:depots[i-meets.Length];
- bool Locked(int i)=>i<meets.Length&&!Open(i);
- Color Status(int i)=>i>=meets.Length?Mint:i==0?Gold:meets[i].seconds>0?Lilac:Fire;
- int Glyph(int i)=>i>=meets.Length?Depot:i==0?Flag:meets[i].seconds>0?Watch:Sprint;
+ int FuelStart=>meets.Length+doors.Length;
+ int Sites=>FuelStart+stations.Count;
+ V Destination(int i)=>i>=FuelStart?stations[i-FuelStart].point:i<meets.Length?meets[i].path[0]:doors[i-meets.Length];
+ string SiteName(int i)=>i>=FuelStart?T("АЗС ","Fuel ")+(1+i-FuelStart).ToString("00"):i<meets.Length?meets[i].name:depots[i-meets.Length];
+ bool Locked(int i)=>i>=FuelStart?!Accessible(Zone(Destination(i))):i<meets.Length&&!Open(i);
+ Color Status(int i)=>i>=FuelStart?Ice:i>=meets.Length?Mint:i==0?Gold:meets[i].seconds>0?Lilac:Fire;
+ int Glyph(int i)=>i>=FuelStart?Plus:i>=meets.Length?Depot:i==0?Flag:meets[i].seconds>0?Watch:Sprint;
  string Distance(float d)=>d<1000?RoundToInt(d)+T(" м"," m"):(d/1000).ToString("0.0")+T(" км"," km");
- bool wide;Texture2D region;
+ bool wide;Texture2D region,relief;
  bool OutsideCity=>loc.x>3210||loc.z>1520||loc.z< -1950;
  U Map(V p)=>wide?new U(150+(p.x-5000)*.011f,120+p.z*.011f):new U(150+(p.x-1040)*.064f,120+(p.z+210)*.064f);
- U WorldMap(V p){U q=Map(p);return new U(47+q.x*3.04f,842-q.y*3.04f);}
+ U WorldMap(V p){if(!wide)return new U(503+(p.x-loc.x)*.195f,477-(p.z-loc.z)*.195f);U q=Map(p);return new U(47+q.x*3.04f,842-q.y*3.04f);}
  void MakeChart(){
-  wide=true;PlotChart();region=chart;wide=false;PlotChart();
+  radarPoints=new U[Sites];wide=true;PlotChart();region=chart;wide=false;PlotChart();
   if(gps==null)gps=new RoadGuide(this);
  }
  void PlotChart(){
@@ -31,6 +33,10 @@ public partial class Rivals{
    if(Abs(east-Shore(north))<4)bg=Color.Lerp(grid,sea,.4f);
    if(y%100==0||x%100==0)bg=Color.Lerp(bg,grid,.066f);
    px[y*W+x]=bg;
+  }
+  if(wide){
+   relief=new Texture2D(W,H,TextureFormat.RGBA32,false);relief.wrapMode=TextureWrapMode.Clamp;
+   relief.SetPixels32(px);relief.Apply(false,true);
   }
   for(int pass=0;pass<3;pass++)foreach(var e in edges){
    if(pass==2&&e.id!=0)continue;
@@ -81,31 +87,58 @@ public partial class Rivals{
  }
  Rect Row(int i)=>new Rect(986,i<6?162+62*i:600+60*(i-6),566,i<6?58:55);
  Rect SiteRect(int i){
-  U p=BadgeAt(i);float w=SiteName(i).Length*9+24;
+  U p=BadgeAt(i);
   if(wide)return new Rect(p.x-20,p.y-20,40,40);
-  return new Rect(p.x-18,p.y-14,w+36,29);
+  return PinField(i,p);
  }
  void Preview(int i){
   if(i<0||i>=meets.Length||!draw)return;
   var pts=meets[i].path;Use(null);GL.Begin(GL.QUADS);
-  for(int k=1;k<pts.Length;k++)Segment(WorldMap(pts[k-1]),WorldMap(pts[k]),5.5f,Status(i));
+  for(int k=1;k<pts.Length;k++)ChartLine(WorldMap(pts[k-1]),WorldMap(pts[k]),5.5f,Status(i));
   GL.End();
+ }
+ void ChartLine(U a,U b,float width,Color c){
+  U d=b-a;float u=0,v=1;
+  if(ClipGuideAxis(a.x,d.x,49,957,ref u,ref v)&&ClipGuideAxis(a.y,d.y,114,840,ref u,ref v)&&v>u&&d.sqrMagnitude>.00001f)
+   Segment(a+d*u,a+d*v,width,c);
+ }
+ void LocalMap(){
+  if(!draw)return;
+  // Project both the relief and the vector roads with the player as origin.
+  void Corner(float x,float y){
+   float east=loc.x+(x-503)/.195f,north=loc.z+(477-y)/.195f;
+   Vertex(new U(.5f+(east-5000)*.011f/300,.5f+north*.011f/240),x,y);
+  }
+  Use(relief);GL.Begin(GL.QUADS);GL.Color(White);
+  Corner(47,112);Corner(959,112);Corner(959,842);Corner(47,842);GL.End();
+  Use(null);GL.Begin(GL.QUADS);
+  for(int j=0;j<2;j++)foreach(var e in edges){
+   if(Abs(e.a.x-loc.x)>2360+e.len||Abs(e.a.z-loc.z)>1890+e.len)continue;
+   U a=WorldMap(e.a),b=WorldMap(e.b),dx=(b-a).normalized*.6f;
+   ChartLine(a-dx,b+dx,(j==0?4.4f:2.2f)+(e.id==0?2:0),j==0?Deep:e.id==0?White:C(0x91ABBC));
+  }
+  GL.End();
+ }
+ bool OnChart(U p)=>p.x>66&&p.x<940&&p.y>132&&p.y<820;
+ Rect PinField(int i,U p){
+  float w=SiteName(i).Length*9+60;
+  return new Rect(p.x+w-18>956?p.x-w+18:p.x-18,p.y-14,w,29);
  }
  int mapFocus=-1;
  void Atlas(){
   Fill(-2000,-2000,6000,6000,Deep);
   Logo(48,49);RaceText(126,22,331,71,"VALDORIA",45,White);
-  Label(464,34,286,48,T("КАРТА РЕГІОНУ","REGION MAP"),18,Muted,true);
-  if(ActionButton(718,29,268,54,Peak,wide?T("Центр","Centre"):T("Увесь регіон","Whole region")))wide=!wide;
+  if(ActionButton(487,29,229,54,Target,T("Біля мене","Near me"),!wide)){wide=mapAll=false;Save();}
+  if(ActionButton(735,29,238,54,Peak,T("Уся карта","Full map"),wide)){wide=mapAll=true;Save();}
   int done=0;for(int i=0;i<6;i++)if(Has(i))done++;
   if(marked>=0&&ActionButton(1025,29,298,54,Cross,T("Зняти мітку","Clear marker")))marked=-1;
   if(ActionButton(1348,29,204,54,Back,T("Закрити","Close"))){mapFocus=-1;mapOpen=false;return;}
-  Fill(45,110,916,734,Line);Fill(47,112,912,730,White,wide?region:chart);
+  Fill(45,110,916,734,Line);if(wide)Fill(47,112,912,730,White,region);else LocalMap();
   RefreshGuide();
   int hot=-1;
   for(int i=0;i<10;i++){
    U p=BadgeAt(i);
-   if(Row(i).Contains(pointer)||(pointer-p).sqrMagnitude<(wide?400:570)||SiteRect(i).Contains(pointer))hot=i;
+   if(Row(i).Contains(pointer)||OnChart(p)&&((pointer-p).sqrMagnitude<(wide?400:570)||SiteRect(i).Contains(pointer)))hot=i;
   }
   if(hot>=0){
    mapFocus=-1;
@@ -126,7 +159,10 @@ public partial class Rivals{
    Slab(266,131,225,37,Ink,6);Icon(Pin,288,149,20,RouteTint);
    Label(309,130,169,38,"GPS   "+Distance(gps.length),18,RouteTint,true);
   }
+  if(StationPins(hot))return;
   Compass(new U(889,177),53,53,0);
+  Slab(63,771,167,51,Ink,6);Icon(Plus,88,796,24,Ice);
+  Label(105,774,122,44,T("АЗС · Ремонт","Fuel · Repair"),16,White,true);
   if(!wide){Fill(244,771,695,51,Ink);
   int[] legend={0,1,2,6};
   string[] labels={T("Кільце","Circuit"),T("Спринт","Sprint"),T("На час","Time trial"),T("Гараж","Garage")};
@@ -143,12 +179,12 @@ public partial class Rivals{
    bool focus=i==preview;bool locked=Locked(i);bool garage=i>=6;bool finishedEvent=!garage&&Has(i);
    U pt=BadgeAt(i);Rect field=SiteRect(i);Rect row=Row(i);
    float y=row.y;bool held=hot==i&&down;Color c=Status(i);
-   if(!wide){
-   if(pt!=WorldMap(Destination(i)))Stroke(WorldMap(Destination(i)),pt,2.6f,c);
+   if(!wide&&OnChart(pt)){
+   if(pt!=WorldMap(Destination(i))&&OnChart(WorldMap(Destination(i))))Stroke(WorldMap(Destination(i)),pt,2.6f,c);
    Fill(field.x,field.y,field.width,field.height,focus?c:Ink);
-   Label(field.x+34,field.y,field.width-39,field.height,SiteName(i),16,focus?Deep:White,true,M);
+   Label(field.x+(field.x<pt.x-20?5:34),field.y,field.width-39,field.height,SiteName(i),16,focus?Deep:White,true,M);
    SiteIcon(i,pt,40,focus||marked==i);
-   }else SiteIcon(i,pt,31,focus||marked==i,true);
+   }else if(wide)SiteIcon(i,pt,31,focus||marked==i,true);
    if(held)y+=2;
    Fill(986,y,566,row.height,held?C(0x42546C):focus?C(0x253B50):C(0x122031));
    if(focus||marked==i)Slab(986,y,9,row.height,c,3);
@@ -163,15 +199,36 @@ public partial class Rivals{
     clicking=false;ChooseSite(i);return;
    }
   }
-  if(wide||!OutsideCity)PlayerMark(WorldMap(loc),26);
+  PlayerMark(WorldMap(loc),26);
   if(hints)Label(49,849,999,43,T("Вибери позначку або рядок, щоб прокласти маршрут.","Choose a marker or a row to plot a route."),17,Muted);
   if(hints)Label(1097,849,447,43,BindName(KeyCode.Tab)+T("    Закрити карту","    Close map"),16,Muted,true,Rt);
  }
+ bool StationPins(int hot){
+  int hover=-1;
+  for(int i=FuelStart;i<Sites;i++){
+   U p=WorldMap(Destination(i));
+   if(!OnChart(p))continue;
+   if((p-WorldMap(loc)).sqrMagnitude<29*29){
+    U offset=p-new U(0,34);Stroke(p,offset,1.3f,Ice);p=offset;
+   }
+   float d=wide?17:27;
+   bool over=hot<0&&(pointer-p).sqrMagnitude<(d*.5f+4)*(d*.5f+4);
+   SiteIcon(i,p,d,i==marked||over,true);
+   if(!over)continue;
+   hover=i;
+   if(clicking&&(pressStart-p).sqrMagnitude<360&&!Locked(i)){clicking=false;ChooseSite(i);return true;}
+  }
+  if(hover>=0){
+   Slab(66,178,232,38,Ink,5);
+   Label(80,178,207,38,SiteName(hover)+"   "+(Locked(hover)?T("Закрито","Locked"):Distance(Flat(loc-Destination(hover)).magnitude)),17,Ice,true);
+  }
+  return false;
+ }
  void ChooseSite(int i){
-  if(i<0||i>=meets.Length+doors.Length)return;
+  if(i<0||i>=Sites||i>=FuelStart&&Locked(i))return;
   marked=i;mapOpen=false;mapFocus=-1;ClickSound();RefreshGuide(true);
  }
- readonly U[] radarPoints=new U[10];
+ U[] radarPoints;
  void Compass(U c,float a,float b,float yaw){
   for(int k=0;k<4;k++){
    float t=(k*90-yaw)*Deg2Rad;
@@ -228,9 +285,13 @@ public partial class Rivals{
    radarPoints[count++]=q;return q;
   }
   if(racing){
+   for(int i=FuelStart;i<Sites;i++){
+    U raw=At(Destination(i));
+    if(raw==ClampAt(raw)&&Clear(raw))SiteIcon(i,raw,22,false,true);
+   }
    U q=Place(ClampAt(At(Goal)),false,Ice);Icon(Ball,q.x,q.y,34,Deep);Icon(Ball,q.x,q.y,30,Ice);Icon(Gate,q.x,q.y,21,Deep);
   }else{
-   for(int i=0;i<10;i++){
+   for(int i=0;i<Sites;i++){
     U raw=At(Destination(i));
     if((raw.x<x||raw.y<y||raw.x>x+w||raw.y>y+h)&&marked!=i)continue;
     if(i==marked){

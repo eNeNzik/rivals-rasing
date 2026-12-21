@@ -17,7 +17,8 @@ public partial class Rivals : MonoBehaviour {
   public float roadSpeed=-1,laneGoal,queueGap,reaction,notice,escapeTime,mergeTime,planTimer,speedLimit;
   public bool closeTraffic,passing,cornering,rejoining;
   public float roadS,turnDistance,blockedStep,turnU,turnEntry,senseTime;
-  public int itinerary,turnCount;
+  public int itinerary,turnCount,stops;
+  public bool queuePass;
   public TurnOption junction;
   public Bend bend;
   public Junction gate;
@@ -100,7 +101,7 @@ public partial class Rivals : MonoBehaviour {
 #endif
   owned=3|Read("owned05",3);selected=Clamp(Read("car",0),0,Fleet.Length-1);if(!Owned(selected))selected=0;lastOwned=selected;english=Read("lang",0)>0;music=testing?0:Clamp(Read("playlist07",Read("track",1)==0?0:1),0,10);remember=Clamp(Read("lastPlaylist",1),1,10);
   for(int i=0;i<levels.Length;i++)levels[i]=Clamp(Read("mix"+i,levels[i]),0,100);
-  hints=Read("tips",1)>0;traffic=!testing;radarOn=Read("radar",1)>0;
+  mapAll=Read("wholeMap",0)>0;hints=Read("tips",1)>0;traffic=!testing;radarOn=Read("radar",1)>0;
   for(int i=0;i<assigned.Length;i++)assigned[i]=(KeyCode)Read("mapping"+i,(int)defaults[i]);
   ReadProfile();cameraFollow=Clamp(Read("cameraFollow08",50),0,100);
   civilLimit=Clamp(Read("civilians08",50),0,200);
@@ -133,6 +134,7 @@ public partial class Rivals : MonoBehaviour {
   PlayerPrefs.SetInt("lang",english?1:0);PlayerPrefs.SetInt("playlist07",music);PlayerPrefs.SetInt("lastPlaylist",remember);
   for(int i=0;i<levels.Length;i++)PlayerPrefs.SetInt("mix"+i,levels[i]);
   for(int i=0;i<assigned.Length;i++)PlayerPrefs.SetInt("mapping"+i,(int)assigned[i]);
+  PlayerPrefs.SetInt("wholeMap",mapAll?1:0);
   PlayerPrefs.SetInt("tips",hints?1:0);PlayerPrefs.SetInt("radar",radarOn?1:0);
   PlayerPrefs.SetInt("difficulty",difficulty);PlayerPrefs.SetInt("quality",quality);PlayerPrefs.SetInt("range",range);
   for(int i=0;i<Fleet.Length;i++){PlayerPrefs.SetInt("tuning"+i,tuning[i]);PlayerPrefs.SetInt("livery"+i,livery[i]);PlayerPrefs.SetInt("extras"+i,extras[i]);}
@@ -155,7 +157,7 @@ public partial class Rivals : MonoBehaviour {
   sun.color=dusk?new Color(1,.58f,.32f):new Color(1,.94f,.86f);
   sun.intensity=wet?.72f:driving?1.13f:1.24f;
  }
- void ToGarage(){ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
+ void ToGarage(){pickingGarage=false;ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
   driving=racing=paused=settings=finished=false;
   ClearRivals();
   studio.gameObject.SetActive(true);world.gameObject.SetActive(false);car.Show(V.zero,Q.identity,0,0);
@@ -222,8 +224,13 @@ public partial class Rivals : MonoBehaviour {
   if(!testing&&Tap(KeyCode.F8))Bookmark();
   if(exitTimer>0){AnimateExit(Time.deltaTime);return;}
   if(wrecked){Clicks();if(wrecked)WreckTimer(Time.unscaledDeltaTime);return;}
+  bool choosing=pickingGarage;
   Clicks();if(naming||exitTimer>0||returnFade>0||listen>=0)return;
-  if(!testing&&driving&&!paused&&!settings&&!racing&&Tap(KeyCode.Tab)){mapOpen=!mapOpen;wide=OutsideCity;mapFocus=-1;}
+  if(choosing||pickingGarage){
+   if(choosing&&pickingGarage)DepartureInput();
+   return;
+  }
+  if(!testing&&driving&&!paused&&!settings&&!racing&&Tap(KeyCode.Tab)){mapOpen=!mapOpen;wide=mapAll;mapFocus=-1;}
   if(mapOpen){resetHold=siteHold=0;
    if(Tap(KeyCode.Escape)){mapOpen=false;mapFocus=-1;return;}
    if(Tap(KeyCode.DownArrow)||Tap(KeyCode.UpArrow)){
@@ -301,6 +308,7 @@ public partial class Rivals : MonoBehaviour {
   SeparateTraffic(dt);
   for(int i=commuters.Count-1;i>=0;i--)if(commuters[i].hp<=0){salvage.Add(commuters[i]);commuters.RemoveAt(i);}
   actual=vel.magnitude;if(CheckWreck())return;
+  ServiceCars(previous);
   SettleRide(Q.Euler(0,angle,0)*V.forward,dt);
   CheckEvent();MotorSound(speed,gas,dt);
   ShowOnWheels(longitudinal+(dirt&&gas>0?Max(0,12-speed*.49f)+slip*7:0),steer*24,dt);

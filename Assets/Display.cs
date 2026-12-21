@@ -42,6 +42,7 @@ public partial class Rivals {
  void Panels(){
   if(workshop){Workshop();return;}
   if(wrecked){WreckScreen();return;}
+  if(pickingGarage){Departure();return;}
   if(mapOpen){Atlas();return;}
   if(settings){Options();return;}
   if(paused){Overlay();return;}
@@ -53,7 +54,7 @@ public partial class Rivals {
   Fill(-1600,-1200,1600,3400,Deep);
   Fill(0,-1200,956,3400,Alpha(Deep,.966f),fade);
   Logo(66,51);
-  Label(135,39,390,46,"VALDORIA    /    "+depots[home].ToUpperInvariant(),19,Muted,true);
+  Label(135,39,390,46,"VALDORIA",19,Muted,true);
   Slab(1277,41,260,53,Ink);Icon(Cash,1314,68,28,Gold);
   Label(1349,40,145,54,bank.ToString("N0")+"  CR",22,White,true,Rt);
   RaceText(68,93,509,122,"RIVALS",105,White);
@@ -70,8 +71,6 @@ public partial class Rivals {
   }
   if(ActionButton(66,768,292,59,Gear,T("Налаштування","Settings"))){confirm=-1;settings=true;}
   if(ActionButton(368,768,164,59,Power,T("Вихід","Quit")))Application.Quit();
-  Slab(1265,800,263,43,Ink);Icon(Depot,1294,821,23,Mint);
-  Label(1319,798,192,45,T("ГАРАЖ   /   ","GARAGE   /   ")+"0"+(home+1),16,White,true);
  }
  int Choice(float y,string[] text,int value){
   float step=439f/text.Length;

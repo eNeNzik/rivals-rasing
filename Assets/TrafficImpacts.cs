@@ -44,8 +44,8 @@ public partial class Rivals{
   }
   if(b.hp>0)return;
   if(wreck)b.cool=.6f;
-  V start=wreck?b.drift:velocity*(b.civil?.52f:.82f);
-  b.drift=V.ClampMagnitude(start+normal*(speed*(b.civil?.28f:.51f)),b.civil?15.5f:39);
+  V start=wreck?b.drift:velocity*.52f;
+  b.drift=V.ClampMagnitude(start+normal*(speed*.28f),15.5f);
   b.tumble=Clamp(b.tumble+V.Cross(box.front,normal).y*speed*2.2f,-70,70);
  }
 }

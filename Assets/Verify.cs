@@ -24,7 +24,8 @@ public partial class Rivals{
   Repair();b.hp=.05f;b.cool=0;vel=f*36;b.beforeMove=b.position=b.body.position=loc+f*3.55f;
   ContactBot(b,-f*3.55f,f,r,f,f*7);
   Ensure(b.hp==0&&b.body.gameObject.activeSelf&&vel.magnitude<35,"persistent wreck");
-  start=b.body.position;MoveWreck(b,.04f,f,r);Ensure(b.body.position!=start,"push wreck");
+  int marks=streakCount;start=b.body.position;MoveWreck(b,.04f,f,r);Ensure(b.body.position!=start,"push wreck");
+  Ensure(streakCount==marks+4&&b.drift.magnitude<15.51f,"racer skid and drag");
   PutCar(Ground(XZ(Shore(140)-9.45f,140)),V.left);vel=V.left*32;unbanked=735;
   Sim(.02f,0,0,false,false);Ensure(drowned&&wrecked&&lost==735,"sea loss");WreckTimer(5);
   bots=false;Drive();PutCar(Ground(XZ(11199.9f,140)),V.right);vel=V.right*32;unbanked=735;

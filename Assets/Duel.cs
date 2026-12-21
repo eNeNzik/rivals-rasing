@@ -20,19 +20,19 @@ public partial class Rivals{
   bool pushed=b.bumperPressure>0;
   b.bumperPressure=Max(0,b.bumperPressure-dt);
   if(b.drift.sqrMagnitude>.001f||Abs(b.tumble)>.05f||pushed){
-   float slideBefore=b.civil?WreckSkid(b):0;
+   float slideBefore=WreckSkid(b);
    b.heading=Q.Euler(0,b.tumble*dt,0)*b.heading;
-   b.tumble=MoveTowards(b.tumble,0,dt*(b.civil?104:79));
+   b.tumble=MoveTowards(b.tumble,0,dt*104);
    // At walking speed, let the engine push against rolling resistance.
    // Using the full skid drag here cancelled each frame's small impulse.
-   float drag=pushed?Lerp(1.1f,10.8f,InverseLerp(2,5,b.drift.magnitude)):b.civil?10.8f:5.8f;
+   float drag=pushed?Lerp(1.1f,10.8f,InverseLerp(2,5,b.drift.magnitude)):10.8f;
    b.drift=V.MoveTowards(b.drift,V.zero,dt*drag);
    V to=p+b.drift*dt;
 
    p=b.civil?new V(to.x,SurfaceHeight(to)+.02f,to.z):Ground(to,.034f);
    Q pose=Incline(p,b.heading);
    p=WorldMove(b,p,pose,dt);
-   if(b.civil)CivilSkid(b,p,pose,slideBefore,WreckSkid(b));
+   CivilSkid(b,p,pose,slideBefore,WreckSkid(b));
    b.Show(p,pose,0,0);
   }
   V delta=Flat(loc-p);
@@ -56,7 +56,7 @@ public partial class Rivals{
   if(b.hp<=0)b.burn=20;
   if(remote)return;
   Record(b.civil?"traffic_hit":"ram",b.civil?("civil "+b.type):Fleet[b.type].model+" hp="+CeilToInt(b.hp*100));
-  if(b.hp<=0){Cue(1,.72f);Notify(b.civil?T("ЦИВІЛЬНЕ АВТО РОЗБИТО","TRAFFIC WRECK"):T("СУПЕРНИК ВИБУВ","KNOCKOUT"));}
+  if(b.hp<=0){Cue(1,.72f);Notify(b.civil?T("Ви розбили цивільного","You wrecked a civilian"):T("Ви розбили гонщика","You wrecked a racer"));}
   else if(!b.civil)Notify(T("ТАРАН   /   ","RAM   /   ")+CeilToInt(b.hp*100)+"%");
  }
  void Opponent(Vehicle b,float dt,V f,V r,float progress){
@@ -122,7 +122,7 @@ public partial class Rivals{
      V normal=lead>2.5f?dir:across*(flank<0?-1:1);
      float strike=Clamp(v-foe.pace+5.2f,5.2f,9.7f);
      HitBot(foe,normal,dir,strike,true);
-     if(foe.hp<=0)foe.drift=dir*Min(v,30)+normal*4;
+     if(foe.hp<=0)foe.drift=V.ClampMagnitude(dir*v*.52f+normal*3,15.5f);
      b.push=-Sign(flank)*.85f;b.cool=.84f;b.opponent=null;
      Record("ai_duel",Fleet[b.type].model+" / "+Fleet[foe.type].model);
     }else{
@@ -137,7 +137,7 @@ public partial class Rivals{
   float target=b.attack>0?b.offset+side+predict:b.opponent!=null?b.offset+duelOffset:b.lane+Sin(b.travel*.012f)*.45f-b.driftYaw*.083f;
   float roadWidth=b.roam>=0?routes[b.roam].width:routes[Current.route].width;
   PlanTraffic(b,dt,roadWidth,ref target,ref v,competing);
-  if(b.escapeTime>0)limit=Max(limit,Abs(target));
+  if(b.escapeTime>0||b.roam>=0&&target>limit)limit=Max(limit,Abs(target));
   float travel=SteerLane(b,Clamp(target+b.push,-limit,limit),v,dt);
   b.push=MoveTowards(b.push,0,dt*1.65f);
   V p;Q rot;
@@ -199,52 +199,76 @@ public partial class Rivals{
     if(aggressive)Record("bot_ram",Fleet[b.type].model);
    }
    if(head&&!dead&&closing>34)damage=Clamp01(damage+InverseLerp(34,70,closing)*.64f);
-   if(!dead&&b.hp<=0)b.drift=velocity;
+   if(!dead&&b.hp<=0){
+    b.drift=Flat(velocity)*.52f;
+    if(head)Notify(T("Ви розбили гонщика","You wrecked a racer"));
+   }
   }
   if(closing>0){
-   bool pushing=dead&&b.civil&&shove>0&&closing<2.5f;
+   bool pushing=dead&&shove>0&&closing<2.5f;
    float impulse=closing*(pushing?.5f:head?.63f:dead?.52f:counter?.84f:.56f);
    vel+=normal*impulse;
    if(b.hp<=0){
-    // Civilian wrecks scrub speed on locked wheels. A single free slide
+    // Wrecks scrub speed on locked wheels. A single free slide
     // from the cap covers at most 11.2 m, even after a motorway impact.
     float spinKick=V.Cross(delta,normal).y*impulse;
-    if(b.civil){
-     if(pushing)b.bumperPressure=.09f;
-     b.drift=V.ClampMagnitude(b.drift-normal*(pushing?impulse:impulse*.5f),15.5f);
-     b.tumble=Clamp(b.tumble+spinKick*2.5f,-72,72);
-    }else{
-     b.drift=V.ClampMagnitude(b.drift-normal*impulse,39);
-     b.tumble=Clamp(b.tumble+spinKick*4,-145,145);
-    }
+    if(pushing)b.bumperPressure=.09f;
+    b.drift=V.ClampMagnitude(b.drift-normal*(pushing?impulse:impulse*.5f),15.5f);
+    b.tumble=Clamp(b.tumble+spinKick*2.5f,-72,72);
    }
   }
   var option=loc+normal*(depth+.002f);
   if(!Penetration(option,f,out _,out _,out _))loc=option;
  }
- readonly Rect[] shownBars=new Rect[100];
+ readonly Rect[] shownBars=new Rect[110];
+ readonly Vehicle[] nameOrder=new Vehicle[110];
+ readonly float[] nameDepth=new float[110];
  void HealthBars(){
   if(!draw)return;
-  int count=0;
+  // Prioritise the closest roofs. Resolve a crowded skyline locally,
+  // without sending a name several cars above its owner.
+  int n=0,count=0;
+  float scale=Min(cam.pixelWidth/1600f,cam.pixelHeight/900f);
   foreach(var b in rivals){
-   if(!b.body.gameObject.activeSelf||b.hp<=0||b.leaving||count==shownBars.Length)continue;
-   V v=cam.WorldToViewportPoint(b.body.position+V.up*1.98f);
-   if(v.z<2||v.z>78)continue;
-   float scale=Min(cam.pixelWidth/1600f,cam.pixelHeight/900f);
+   if(!b.body.gameObject.activeSelf||b.hp<=0||n>=nameOrder.Length)continue;
+   V v=cam.WorldToViewportPoint(b.position+V.up*.95f);
+   if(v.z<.1f||v.z>114||v.x<-.09f||v.x>1.09f||v.y<-.12f||v.y>1.15f)continue;
+   int j=n++;
+   while(j>0&&v.z<nameDepth[j-1]){nameDepth[j]=nameDepth[j-1];nameOrder[j]=nameOrder[j-1];j--;}
+   nameOrder[j]=b;nameDepth[j]=v.z;
+  }
+  for(int i=0;i<n;i++){
+   var b=nameOrder[i];nameOrder[i]=null;
+   V v=cam.WorldToViewportPoint(b.position+V.up*1.58f);
+   float depth=nameDepth[i],s=Lerp(1,.55f,InverseLerp(6,72,depth));
+   float w=166*s,h=(b.tag.Two?62:41)*s;
    float x=800+(v.x-.5f)*cam.pixelWidth/scale,y=450+(.5f-v.y)*cam.pixelHeight/scale;
-   if(x<64||x>1536||y<145||y>790)continue;
-   float extra=b.tag.Two?20:0;
-   Rect box=new Rect(x-77,y-52-extra,154,50+extra);
-   for(int k=0;k<count;k++)if(shownBars[k].Overlaps(box)){box.y-=32;k=-1;}
-   if(box.y<125)continue;
+   if(depth>14&&(x<0||x>1600||y<0||y>900))continue;
+   x=Clamp(x,6+w*.5f,1594-w*.5f);
+   y=Clamp(y-3*s,h+6,894);
+   if(x<425||x>1220)y=Max(y,118+h);
+   if(y>601&&(x<360||x>1260))y=590;
+   Rect box=new Rect(x-w*.5f,y-h,w,h);
+   bool free=false;
+   for(int j=0;j<4;j++){
+    box.y=Max(6,y-h*(1+j));free=true;
+    for(int k=0;k<count;k++)if(shownBars[k].Overlaps(box)){free=false;break;}
+    if(free)break;
+   }
+   if(!free&&depth>17)continue;
    shownBars[count++]=box;
    Color c=b.attack>0||b.hp<.3f?Fire:b.hp<.6f?Gold:Mint;
-   Slab(box.x,box.y,154,box.height,Ink,7);
-   Label(box.x+10,box.y+1,132,25,b.tag.first,17,White,true,M);
-   if(b.tag.Two)Label(box.x+10,box.y+21,132,25,b.tag.second,17,White,true,M);
-   Fill(box.x+12,box.y+32+extra,82,6,Line);Fill(box.x+12,box.y+32+extra,82*b.hp,6,c);
-   Label(box.x+97,box.y+22+extra,42,25,CeilToInt(b.hp*100)+"%",14,c,true,M);
-   if(b.attack>0)Icon(Warn,x,box.y-15,25,Fire);
+   void Print(string text,float cx,float top,float width,int font,Color tint){
+    int size=RoundToInt(font*s);
+    Label(cx-width*.5f+1,top+1.5f,width,23*s,text,size,Deep,true,M);
+    Label(cx-width*.5f,top,width,23*s,text,size,tint,true,M);
+   }
+   Print(b.tag.first,x,box.y,w,19,White);
+   if(b.tag.Two)Print(b.tag.second,x,box.y+21*s,w,19,White);
+   float line=box.yMax-10*s;
+   Fill(x-56*s,line,71*s,4*s,Alpha(Deep,.74f));Fill(x-56*s,line,71*b.hp*s,3*s,c);
+   Print(CeilToInt(b.hp*100)+"%",x+37*s,line-10*s,48*s,15,c);
+   if(b.attack>0)Icon(Warn,x,box.y-12*s,20*s,Fire);
   }
  }
 }

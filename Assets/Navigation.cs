@@ -90,7 +90,7 @@ public partial class Rivals{
   void RouteTo(int marker,int available){
    target=marker;level=available;size=0;
    for(int i=0;i<nodes.Length;i++){costs[i]=float.PositiveInfinity;slot[i]=-1;successor[i]=-1;}
-   V finish=marker<game.meets.Length?game.Destination(marker):game.exits[marker-game.meets.Length];
+   V finish=marker<game.meets.Length||marker>=game.FuelStart?game.Destination(marker):game.exits[marker-game.meets.Length];
    // Garages attach at the driveway, so the GPS never picks a street behind the building.
    int root=-1;float min=float.PositiveInfinity;
    for(int i=0;i<nodes.Length;i++){

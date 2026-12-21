@@ -53,16 +53,17 @@ public partial class Rivals {
     if(!LaneCoordinates(b,o,out float d,out float side,out _))continue;
     if(d<=0||d>span+19||Abs(side-home)>o.width+Fleet[b.type].width+.5f)continue;
     if(d<span-5)continue;
-    if(o.v.sqrMagnitude>1||a.passing||a.cornering||a.gate!=null&&a.pace>4&&a!=car)return false;
+    if(o.v.sqrMagnitude>1||a.passing||a.cornering||a.gate!=null&&a.pace>4&&a!=car&&a.toGate<a.stopLine+12)return false;
     span=Max(span,d);
    }
    if(span<=last+.01f)break;
    if(span>end+37||pass==3)return false;
   }
   float clear=span+8;
-  float seconds=PassingTime(b,clear,cruise)+2*InverseLerp(6,0,b.roadSpeed);
-  float finish=clear+Max(11,Min(cruise,24)*1.65f);
+  float seconds=PassingTime(b,clear,cruise)+1.15f*InverseLerp(6,0,b.roadSpeed);
+  float finish=clear+Max(13,Min(cruise,Max(11,b.roadSpeed))*1.45f);
   if(b.roam>=0){
+   if(span>end+.1f&&(b.toGate<clear+22||b.turnDistance<clear+13))return false;
    if(b.turnDistance<clear+6||b.gate!=null&&b.toGate>0&&b.toGate<clear+5)return false;
    // Check the complete return path, including obstacles around the bend.
    for(float d=3;d<=finish;d+=3){

@@ -26,7 +26,7 @@ public partial class Rivals {
   steer=MoveTowards(steer,turn,dt*(turn==0?5.2f:catchSlide?8.6f:3.2f)*(1-.2f*slip));
   bool stopping=gas*longitudinal<0;
   bool looseReverse=dirt&&gas<0&&!stopping&&!brake;
-  float accel=gas*(stopping?Braking:gas>0?Acceleration:5);
+  float accel=gas*(stopping?Braking:gas>0?Acceleration:5.65f);
   // Reverse has a short fixed gear. The forward wheelspin curve used to
   // halve its starting torque before grass resistance and grade were applied.
   if(dirt)accel*=stopping?.78f:looseReverse?.84f:Lerp(.5f,.77f,InverseLerp(0,22,speed));
@@ -59,7 +59,7 @@ public partial class Rivals {
   vel=f*longitudinal+r*lateral;
   // Bleed off excess entry speed instead of clipping the first grass frame.
   float cap=TopSpeed*(1-.17f*damage)*(dirt?LooseLimit:1)+(boost&&!dirt?9:0);
-  if(longitudinal<0)cap=Max(11,Abs(lateral));
+  if(longitudinal<0)cap=Max(12.5f,Abs(lateral));
   float allowed=Max(cap,pace-dt*(dirt?17:10));
   if(vel.sqrMagnitude>allowed*allowed){
    float factor=allowed/vel.magnitude;
