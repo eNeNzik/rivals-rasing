@@ -101,7 +101,7 @@ sealed partial class Host {
     if(level>=5||g.bank<cost)return;
     g.tune[id]+=1<<(3*k);
    }else if(m.text=="style"){
-    if(m.v<0||m.v>new[]{9,4,3,4,4}[k])return;
+    if(m.v<0||m.v>new[]{8,4,3,4,4}[k])return;
     int part=1<<(5*k+m.v);
     if(k!=0&&m.v!=0&&(g.parts[id]&part)==0){
      cost=new[]{0,550,380,310,680}[k];if(g.bank<cost)return;g.parts[id]|=part;
@@ -123,13 +123,12 @@ sealed partial class Host {
   // Credit is charged on every accepted displacement. Packet flooding earns no extra metres.
   a.credit=Min(maximum*.65f+3,a.credit+maximum*dt);
   bool exiting=a.shield>Now;
-  if(!Allowed(a,next)||distance>Max(1,a.credit)||m.speed>maximum+3||
+  if(!Allowed(a,next)||cfg.antiCheat!="off"&&(distance>Max(1,a.credit)||m.speed>maximum+3)||
      exiting&&V.Distance(next,Pos(world.garages[p.home]))>34){
    Jump(a,old.X,old.Y,p.yaw,"correction");return;
   }
   a.credit=Max(0,a.credit-distance);
   if(!exiting&&world.garages.Any(g=>V.DistanceSquared(next,Pos(g))<36)){Jump(a,old.X,old.Y,p.yaw,"correction");return;}
-  float oldHp=p.hp;
   p.hp=Math.Clamp(m.hp,0,p.hp);
   p.nos=nosAllowed?Math.Clamp(m.nos,0,Min(1,p.nos+dt*.35f)):0;
   a.car.x=p.x=next.X;a.car.z=p.z=next.Y;a.car.yaw=p.yaw=m.yaw;

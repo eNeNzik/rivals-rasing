@@ -39,7 +39,7 @@ sealed partial class Host {
   ai.RemoveAll(b=>b.car.race==0);
   for(int i=0;i<cfg.civilians+cfg.racers;i++){
    bool civil=i<cfg.civilians;
-   var road=world.roads[i%12];
+   var road=world.roads[i<12?i:Random.Shared.Next(world.roads.Length)];
    int ix=Random.Shared.Next(1,road.x.Length-1);
    if(i<5){road=world.roads[0];ix=4+i*10;}
    int sign=i%2==0?1:-1;
@@ -164,6 +164,8 @@ sealed partial class Host {
  }
  void Frames(double t){
   var cars=ai.Select(b=>b.car).Concat(peers.Values.Select(a=>a.car)).ToArray();
+  HashSet<string> duplicates=null;
+  if(cfg.duplicateNames=="suffix")duplicates=peers.Values.GroupBy(x=>x.p.name).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
   foreach(var a in peers.Values){
    var list=new List<RRCar>();
    foreach(var c in cars){
@@ -171,7 +173,7 @@ sealed partial class Host {
     if(c.kind==0){
      var p=peers[c.id];
      c.name=p.p.name;
-     if(cfg.duplicateNames=="suffix"&&peers.Values.Any(u=>u!=p&&u.p.name==p.p.name))c.name+=" #"+c.id;
+     if(duplicates?.Contains(c.name)==true)c.name+=" #"+c.id;
      c.friend=cfg.friends&&a.p.friends.Contains(c.id);
     }
     list.Add(c);

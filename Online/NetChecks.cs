@@ -8,6 +8,21 @@ sealed partial class Host {
    Jump(a,q.X,q.Y,0,"test");
   }
  }
+ // Set up a trip at the garage without relying on a long manual drive.
+ public void StageTrip(int id,int cash){
+  lock(gate){
+   var a=peers[id];var q=world.doors[0];a.shield=0;a.p.hp=.59f;a.p.cash=cash;
+   Jump(a,q.x,q.z,0,"test");
+  }
+ }
+ public void FinishFixture(int id){
+  lock(gate){
+   var a=peers[id];var game=games[a.car.race];var r=world.courses[game.id-1];game.start=Now-.1;
+   while(a.car.race!=0){
+    var q=Point(r,r.gates[a.gate]);CheckGate(a,q-Vector2.UnitX,q+Vector2.UnitX);
+   }
+  }
+ }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
 }
 static class NetChecks {
@@ -68,7 +83,19 @@ static class NetChecks {
    await b.Write(new(){op="join",n=1,epoch=bt.epoch});await Until(b,"grid");
    await a.Write(new(){op="cancel",epoch=grid.epoch});await Until(a,"cancel");
    Check(host.Running(1),"rival remains after host cancellation");
-   await a.Write(new(){op="bye"});await b.Write(new(){op="bye"});await Task.Delay(200);
+   host.FinishFixture(second.id);
+   var won=await Until(b,"finish");
+   Check(won.amount>0&&(won.mask&1)!=0,"race award and immediate map progress");
+   b.Dispose();
+   host.StageTrip(first,215);var atDoor=await Until(a,"jump");
+   await a.Write(new(){op="depot",flag=true,epoch=atDoor.epoch});
+   var receipt=await Until(a,"garage");
+   Check(receipt.flag&&receipt.n==215&&receipt.garage==null,"hybrid deposit followed by disconnect");
+   await a.Write(new(){op="bye"});await Task.Delay(250);
+   var (again,afterLoss)=await Join(host,vault2,1);
+   var fresh=await Drive(again);
+   Check(!afterLoss.flag&&(afterLoss.mask&1)!=0&&fresh.amount==0&&fresh.hp==1,"abrupt exit drops trip only and keeps race");
+   again.Dispose();await Task.Delay(200);
    var many=new List<Link>();
    for(int i=0;i<32;i++){var (peer,hi)=await Join(host,new(),i);if(hi.op!="welcome")throw new Exception("load");many.Add(peer);}
    Check(host.Command("status").Contains("online 32"),"32 concurrent TLS connections");
@@ -86,7 +113,24 @@ static class NetChecks {
    await a.Write(new(){op="bye"});await Task.Delay(200);a.Dispose();
    var (r,hi)=await Join(host,vault);var spawn=await Until(r,"jump");
    Check(hi.flag&&spawn.text=="resume"&&spawn.hp==.63f,"resume position and damage");
+   host.StageTrip(first,410);var atDoor=await Until(r,"jump");
+   await r.Write(new(){op="depot",flag=true,epoch=atDoor.epoch});
+   var receipt=await Until(r,"garage");
+   Check(!receipt.flag&&receipt.garage.bank==410,"dedicated deposit retains connection");
+   await r.Write(new(){op="shop",n=0,text="tune",k=0});
+   var shop=await Until(r,"shop");Check(shop.garage.bank==60&&shop.garage.tune[0]==1,"dedicated upgrades debit server only");
    r.Dispose();host.Stop();await running;
+  }
+  opt.economy="hybrid";
+  using(var host=new Host(opt)){
+   var running=host.Run();var (u,w)=await Join(host,vault);
+   await Drive(u);host.StageTrip(w.id,304);await Until(u,"jump");u.Dispose();await Task.Delay(260);
+   var (v,w2)=await Join(host,vault);var resumed=await Until(v,"jump");
+   Check(w2.flag&&w2.shared&&resumed.hp==.59f&&resumed.amount==304,"hybrid retained trip after reconnect");
+   await v.Write(new(){op="depot",epoch=resumed.epoch,flag=true});
+   var receipt=await Until(v,"garage");
+   Check(!receipt.flag&&receipt.n==304,"hybrid with position enabled stays online");
+   v.Dispose();host.Stop();await running;
   }
   Console.WriteLine("NET_TEST_PASS");
  }
