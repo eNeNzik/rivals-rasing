@@ -29,7 +29,7 @@ using System;
  public bool ghost,friend,parked;
 }
 [Serializable] public class RRPacket {
- public const int Protocol=3,Map=1,Content=1;
+ public const int Protocol=4,Map=2,Content=1;
  public string op,text,name,key,proof,pin,pass,version,code;
  public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse;

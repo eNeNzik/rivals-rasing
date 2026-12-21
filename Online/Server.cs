@@ -239,27 +239,6 @@ sealed partial class Host:IDisposable {
   if(!cfg.savePosition||!a.driving||a.p.hp<=0||a.shield>Now)ClearRun(a);
   a.closed=true;peers.Remove(a.p.id);Persist(a);Log($"left #{a.p.id} reason={a.leaveReason}");
  }
- public async Task Run(){
-  _=Task.Run(async()=>{
-   while(!stop)try{var c=await server.AcceptTcpClientAsync();_=Task.Run(()=>Connect(c));}catch when(stop){break;}
-  });
-  double prev=Now,next=prev,save=Now+cfg.autosaveSeconds,backup=Now+cfg.backupMinutes*60;
-  while(!stop){
-   lock(gate){
-    double t=Now;
-    foreach(var p in peers.Values.Where(p=>p.leaveBy>0&&p.leaveBy<=t).ToArray()){
-     Leave(p);p.link.Dispose();
-    }
-    var startTick=Stopwatch.GetTimestamp();
-    Tick((float)Min(.12,t-prev),t);prev=t;
-    if(t>=next){Frames(t);next=t+.048;}
-    probe?.Step(t,Stopwatch.GetElapsedTime(startTick).TotalMilliseconds);
-    if(t>=save){SaveAll();save=t+Max(5,cfg.autosaveSeconds);}
-    if(t>=backup){store.Backup();backup=t+Max(1,cfg.backupMinutes)*60;}
-   }
-   await Task.Delay(Max(1,(int)(1000f/cfg.tickRate-1000*(Now-prev))));
-  }
- }
  public void Stop(){lock(gate){stop=true;server.Stop();foreach(var p in peers.Values.ToArray()){Leave(p);p.link.Dispose();}}}
  public void Dispose(){Stop();cert.Dispose();store.Dispose();}
 }
