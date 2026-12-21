@@ -74,7 +74,6 @@ public partial class Rivals {
    Fall(1.2f);
    V roadHit=pole.t.TransformPoint(V.up*5);
    Ensure(Clearance(roadHit)<-1&&FallenAt(roadHit,f,.15f,.15f),"Costa Verde lamp over lane "+roadHit);
-   Debug.Log($"LAMP_DEBUG {center} {f} {inward} {pole.debris.bounds}");
    for(int i=0;i<4;i++)GridPosition(rivals[i],where-38-i/2*14,i%2==0?2.22f:-2.22f,30);
    float min=999;
    for(int tick=0;tick<155;tick++){
@@ -91,17 +90,20 @@ public partial class Rivals {
    Ensure(ClipWorld(box,out _,out _)&&!broken.Contains(lamp),"planning cannot knock over lamp");
    WorldMove(v,pole.basePos,Q.LookRotation(-inward),.05f);
    Ensure(broken.Contains(lamp)&&damage==0,"racer knocks down standing lamp independently");
+   foreach(int pace in new[]{26,52})
    foreach(bool shut in new[]{false,true}){
     var b=RaceJam(where,shut);
-    int response=-1,dirt=0;float floor=999,side=99;
+    GridPosition(b,where-pace*2.08f,2.36f,pace);
+    PutCar(EventPoint(where-145,0,out var view,true),view*V.forward);
+    int response=-1,dirt=0;float floor=999,side=99,nearest=999;
     for(int j=0;j<340;j++){
      TrafficFixtureStep();Fall(.02f);
      if(b.passing&&response<0)response=j;
      if(b.onDirt)dirt++;
-     if(Abs(b.travel-where)<.4f)side=Abs(b.offset);
+     if(Abs(b.travel-where)<nearest){nearest=Abs(b.travel-where);side=Abs(b.offset);}
      floor=Min(floor,b.roadSpeed);
     }
-    Debug.Log($"RACE_GAP closed={shut} delay={response*.02f:F2} dirt={dirt} cross={side:F2} floor={floor:F2} end={b.travel-where:F2} offset={b.offset:F2} hp={b.hp}");
+    Debug.Log($"RACE_GAP pace={pace} closed={shut} delay={response*.02f:F2} dirt={dirt} cross={side:F2} floor={floor:F2} end={b.travel-where:F2} offset={b.offset:F2} hp={b.hp}");
     Ensure(response>=9&&response<=27,"finite response "+response);
     Ensure(b.travel>where+35&&floor>1&&b.hp==1,"stalled or crashed in gap "+shut);
     Ensure(shut?dirt>5&&side>6.45f:side<.34f&&dirt==0,"wrong route "+shut);

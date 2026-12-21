@@ -115,7 +115,7 @@ public partial class Rivals {
        (lane-o.side)*(b.offset-o.side)<0)return;
     space=Min(space,margin);
    }
-   float cost=Abs(lane-b.offset)*.67f+Abs(lane-home)*.33f-.85f*space;
+   float cost=Abs(lane-b.offset)*.67f+Abs(lane-home)*.33f-2.1f*Min(.45f,space);
    if(b.passing)cost+=Min(2.3f,Abs(lane-b.laneGoal)*.72f);
    if(cost>=best)return;
    if((verge||b.onDirt)&&!OpenVerge(b,lane,Min(horizon,Max(10,first))))return;
@@ -135,7 +135,16 @@ public partial class Rivals {
    if(o.encounter>horizon)continue;
    for(int sign=-1;sign<=1;sign+=2){
     float lane=o.side+sign*o.radius;
-    if(Abs(lane)<=edge)TryLine(lane,false);
+    if(Abs(lane)>edge)continue;
+    TryLine(lane,false);
+    // Aim at the centre of narrow openings, not at a mirror on one side.
+    float gap=.90f;
+    for(int j=0;j<count;j++){
+     ref RaceBlock other=ref raceBlocks[j];
+     if(other.encounter>horizon||(other.side-lane)*sign<=0)continue;
+     gap=Min(gap,(other.side-lane)*sign-other.radius);
+    }
+    if(gap>0)TryLine(Clamp(lane+sign*gap*.5f,-edge,edge),false);
    }
   }
   for(float x=-edge;x<=edge;x+=.24f)TryLine(x,false);
