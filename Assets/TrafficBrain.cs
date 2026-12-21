@@ -139,6 +139,7 @@ public partial class Rivals {
   float lead=999,leaderSpeed=0,limit=999,escapeRange=999,collisionTime=999;
   int aheadId=0,threat=0;
   bool passClear=true,mergeClear=true,near=false,canPass=false,held=false;
+  float facingRoom=999;
   float myHalf=Fleet[b.type].half+.15f;
   bool safeRight=true;
   float speed=Max(b.roadSpeed,0),gap=b.civil?b.queueGap:b.queueGap*.79f;
@@ -207,6 +208,7 @@ public partial class Rivals {
       &&!(a!=car&&a.hp>0&&a.pace>4&&b.roam>=0&&b.toGate>0&&b.toGate<Max(115,6*cruise));
     }
     if(!inLane)continue;
+    if(facing<-.6f||o.v.sqrMagnitude<1)facingRoom=Min(facingRoom,room);
     if(contest&&otherRacer&&a!=car&&facing>.8f&&Abs(across)>1.98f)continue;
     // Leave enough room for a rolling turn out of a stationary queue.
     // Once the adjacent lane is clear we can spend this space on the arc.
@@ -290,10 +292,13 @@ public partial class Rivals {
   // handled by selecting an open street, never by cutting the line.
   if(b.gate!=null&&b.toGate>0&&b.toGate<23&&aheadId>0&&aheadId!=car.driverId)wantPass=false;
   if(!b.passing&&b.mergeTime<=0&&wantPass&&passClear&&(b.roam<0||b.turnDistance>17)
-     &&MergeSpace(b,aheadId,lead,leaderSpeed,cruise)&&ClearShoulder(at,f,r,alternate-b.offset,true)){
+     &&MergeSpace(b,aheadId,lead,leaderSpeed,cruise)&&ClearShoulder(at,f,r,alternate-b.offset,true)
+     &&OppositeOpen(b,aheadId,home,alternate,lead,cruise,leaderSpeed)){
    b.passing=true;b.passId=aheadId;b.laneGoal=alternate;b.mergeTime=.32f;
   }else if(b.passing){
-   if(!passClear&&Abs(b.offset-home)<1.05f){b.passing=false;b.mergeTime=0;}
+   bool retreat=!passClear&&(Abs(b.offset-home)<1.05f||
+    b.roam>=0&&mergeClear&&ReturnOpen(b,home,Max(8,speed*.85f)));
+   if(retreat){b.passing=false;b.mergeTime=0;}
    else if(held||!mergeClear)b.mergeTime=.32f;
    else if((b.mergeTime-=span)<=0)b.passing=false;
   }else if(b.mergeTime>0){
@@ -301,6 +306,10 @@ public partial class Rivals {
   }
   if(!b.passing&&b.mergeTime<=0){b.passId=0;b.laneGoal=home;}
   if(b.passing&&leaderSpeed<1&&lead<15)limit=Min(limit,contest?16:10);
+  if(b.roam>=0&&!b.passing&&b.offset<.2f&&speed<4&&limit<3&&facingRoom>3.7f&&mergeClear&&ReturnOpen(b,home,10)){
+   b.mergeTime=0;b.passId=0;b.laneGoal=home;
+   limit=Max(limit,Min(3,facingRoom*.55f));
+  }
   b.speedLimit=limit;
  }
 }
