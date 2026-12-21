@@ -172,6 +172,13 @@ public partial class Rivals {
     bool beside=Abs(side-alternate)<wide;
     if(beside&&d> -Max(8,forward*.8f)&&room<Max(26,Max(speed,cruise)*1.5f+Max(0,-forward)*2.3f))passClear=false;
     if(atHome&&d> -Max(8,forward*.65f)&&room<Max(9,speed*.66f))mergeClear=false;
+    // Do not fill a passing driver's return slot just because the car
+    // is now outside the lane. Hold the headway until its rear is clear.
+    if(b.roam>=0&&!b.passing&&a!=car&&a.hp>0&&a.roam==b.roam&&a.sign==b.sign&&
+       (a.passing||a.rejoining||a.offset<0)&&d>0&&d<Max(35,speed*2.2f)){
+     passClear=false;
+     limit=Min(limit,Max(0,forward)+Max(0,room-5)*.95f);
+    }
     if(a.driverId==b.passId&&d> -myHalf-o.half-3&&d<68&&atHome)held=true;
     if(d> -7&&d<20&&side>b.offset+.65f&&side<width+2.5f)safeRight=false;
     if(d<=0)continue;
@@ -301,6 +308,7 @@ public partial class Rivals {
     b.roam>=0&&mergeClear&&ReturnOpen(b,home,Max(8,speed*.85f)));
    if(retreat){b.passing=false;b.mergeTime=0;}
    else if(held||!mergeClear)b.mergeTime=.32f;
+   else if(!passClear){b.mergeTime=0;b.passing=false;}
    else if((b.mergeTime-=span)<=0)b.passing=false;
   }else if(b.mergeTime>0){
    if(mergeClear)b.mergeTime=Max(0,b.mergeTime-span);

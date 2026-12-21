@@ -93,7 +93,7 @@ public partial class Rivals {
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrflow")>=0){
    bots=false;Drive();CheckPassing();
-   CheckFlow();CheckTurns();CheckSouthRoad();
+   CheckSouthRoad();CheckStandstill();CheckFlow();CheckTurns();CheckSouthRoad(true);
    Debug.Log("FLOW_DONE");Application.Quit();yield break;
   }
   bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
