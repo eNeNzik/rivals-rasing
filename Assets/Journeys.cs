@@ -57,7 +57,7 @@ public partial class Rivals {
   return Flat(V.Lerp(path[a],path[b],t));
  }
  void InitJourney(Vehicle b,Edge edge,int sign,V p){
-  ResetGate(b,null);b.stoppedFor=0;
+  ResetGate(b,null);b.stoppedFor=0;b.rejoining=false;
   b.roam=edge.id;b.sign=sign;b.roadPoint=edge.Nearest(Flat(p));
   b.roadS=routes[b.roam].metres[edge.node]+V.Dot(b.roadPoint-edge.a,edge.dir);
   b.node=edge.node+(sign>0?1:0);b.turnU=b.blockedStep=0;b.cornering=false;

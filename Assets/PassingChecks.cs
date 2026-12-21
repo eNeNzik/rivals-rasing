@@ -41,6 +41,11 @@ public partial class Rivals {
    if(j==1400)PutCar(XZ(-139.17f,-1216.16f),V.left);
    if(j==2000)PutCar(XZ(270,-1400),V.left);
    TrafficFixtureStep(.05f);
+   if(j%10==0&&j<950)for(int n=1;n<seenCount;n++){
+    var a=seen[n].who;
+    if(a.roam==8&&a.sign==-1&&a.position.x>730&&a.position.x<855&&a.offset<1)
+     Debug.Log($"PASS_TRACE t={j*.05f} id={a.driverId} p={a.position.x:F2} off={a.offset:F2} speed={a.roadSpeed:F1} goal={a.laneGoal:F2} angle={a.laneAngle:F2} pass={a.passId} lane={a.lane} return={a.rejoining}");
+   }
    if(j%200!=199)continue;
    int stopped=0,wrong=0,all=0;float wait=0;Vehicle worst=null;
    for(int i=1;i<seenCount;i++){

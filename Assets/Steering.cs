@@ -12,7 +12,7 @@ public partial class Rivals {
   float error=goal-b.offset;
   float peak=urgent?8.2f:b.passing?(b.civil?5.2f:6.2f):b.civil?4.3f:5.3f;
   float rate=urgent?11.5f:b.civil?6.5f:8.4f;
-  bool pullOut=b.passing&&speed<5&&Abs(error)>3.2f;
+  bool pullOut=(b.passing||b.rejoining)&&speed<5&&Abs(error)>3.2f;
   float curvature=Min(pullOut?1/3.45f:1/4.1f,rate/(speed*speed));
   float yawRate=Min(1.04f,speed*curvature);
   // Bound the angle by available distance to straighten out again.

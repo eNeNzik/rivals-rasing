@@ -15,7 +15,7 @@ public partial class Rivals : MonoBehaviour {
   public V beforeMove,trackDir;
   public int driverId,threatId,passId;
   public float roadSpeed=-1,laneGoal,queueGap,reaction,notice,escapeTime,mergeTime,planTimer,speedLimit;
-  public bool closeTraffic,passing,cornering;
+  public bool closeTraffic,passing,cornering,rejoining;
   public float roadS,turnDistance,blockedStep,turnU,turnEntry,senseTime;
   public int itinerary,turnCount;
   public TurnOption junction;

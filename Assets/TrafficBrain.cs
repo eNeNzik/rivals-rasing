@@ -139,7 +139,7 @@ public partial class Rivals {
   float lead=999,leaderSpeed=0,limit=999,escapeRange=999,collisionTime=999;
   int aheadId=0,threat=0;
   bool passClear=true,mergeClear=true,near=false,canPass=false,held=false;
-  float facingRoom=999;
+  float facingRoom=999,approach=0;
   float myHalf=Fleet[b.type].half+.15f;
   bool safeRight=true;
   float speed=Max(b.roadSpeed,0),gap=b.civil?b.queueGap:b.queueGap*.79f;
@@ -208,7 +208,7 @@ public partial class Rivals {
       &&!(a!=car&&a.hp>0&&a.pace>4&&b.roam>=0&&b.toGate>0&&b.toGate<Max(115,6*cruise));
     }
     if(!inLane)continue;
-    if(facing<-.6f||o.v.sqrMagnitude<1)facingRoom=Min(facingRoom,room);
+    if((facing<-.6f||o.v.sqrMagnitude<1)&&room<facingRoom){facingRoom=room;approach=-forward;}
     if(contest&&otherRacer&&a!=car&&facing>.8f&&Abs(across)>1.98f)continue;
     // Leave enough room for a rolling turn out of a stationary queue.
     // Once the adjacent lane is clear we can spend this space on the arc.
@@ -307,9 +307,14 @@ public partial class Rivals {
   }
   if(!b.passing&&b.mergeTime<=0){b.passId=0;b.laneGoal=home;}
   if(b.passing&&leaderSpeed<1&&lead<15)limit=Min(limit,contest?16:10);
-  if(b.roam>=0&&!b.passing&&b.offset<.2f&&speed<4&&limit<3&&facingRoom>3.7f&&mergeClear&&ReturnOpen(b,home,10)){
-   b.mergeTime=0;b.passId=0;b.laneGoal=home;
-   limit=Max(limit,Min(3,facingRoom*.55f));
+  // Once two cars have stopped nose to nose the ordinary following
+  // distance would hold both at zero forever. Give only the returning
+  // vehicle a slow, continuous steering arc. Collision checks remain live.
+  if(b.rejoining&&(b.offset>.6f||b.passing||!mergeClear))b.rejoining=false;
+  if(b.roam>=0&&!b.passing&&b.offset<.6f&&speed<4&&limit<3&&mergeClear&&
+     (b.rejoining||facingRoom>2.62f&&approach<1)&&ReturnOpen(b,home,10)){
+   b.rejoining=true;b.mergeTime=0;b.passId=0;b.laneGoal=home;
+   limit=Max(limit,2.85f);
   }
   b.speedLimit=limit;
  }
