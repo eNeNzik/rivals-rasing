@@ -19,9 +19,14 @@ static class Wire {
   if(!File.Exists(file)){Save(file,first);return first;}
   return JsonSerializer.Deserialize<T>(File.ReadAllText(file),Json)??throw new InvalidDataException(file);
  }
+ static FileStreamOptions PrivateFile(FileMode mode){
+  var options=new FileStreamOptions{Mode=mode,Access=FileAccess.Write};
+  if(!OperatingSystem.IsWindows())options.UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite;
+  return options;
+ }
  public static void Save<T>(string file,T value){
   var tmp=file+".tmp";
-  using(var fs=new FileStream(tmp,new FileStreamOptions{Mode=FileMode.Create,Access=FileAccess.Write,UnixCreateMode=OperatingSystem.IsWindows()?null:UnixFileMode.UserRead|UnixFileMode.UserWrite})){
+  using(var fs=new FileStream(tmp,PrivateFile(FileMode.Create))){
    JsonSerializer.Serialize(fs,value,Pretty);fs.Flush(true);
   }
   File.Move(tmp,file,true);
@@ -35,7 +40,7 @@ static class Wire {
    using var k=RSA.Create(3072);
    var req=new CertificateRequest("CN=Valdoria",k,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
    using var cert=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1),DateTimeOffset.UtcNow.AddYears(10));
-   using var fs=new FileStream(file,new FileStreamOptions{Mode=FileMode.CreateNew,Access=FileAccess.Write,UnixCreateMode=OperatingSystem.IsWindows()?null:UnixFileMode.UserRead|UnixFileMode.UserWrite});
+   using var fs=new FileStream(file,PrivateFile(FileMode.CreateNew));
    fs.Write(cert.Export(X509ContentType.Pfx));
   }
   return X509CertificateLoader.LoadPkcs12FromFile(file,null,X509KeyStorageFlags.EphemeralKeySet);

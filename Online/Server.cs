@@ -85,8 +85,8 @@ sealed class Peer {
  public Link link;
  public RRCar car=new();
  public int epoch,seq,holdId,gate=1;
- public double hold=-1,lastMove,shield,stationary,pass,inviteHold=-1,chatAt,createdAt,invitedAt,initialTime;
- public float credit,driveCredit;
+ public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
+ public float credit;
  public bool driving,closed;
  public HashSet<int> invited=new(),requests=new();
  public void Send(RRPacket m)=>link.Send(m);
