@@ -34,10 +34,16 @@ public partial class Rivals {
     Ensure(vel==V.zero&&loc==at,"handbrake holds on grass");
     for(int i=0;i<hz;i++)Step(dt,-1,Clearance(loc)>.45f);
     float flat=at.z-loc.z;
-    Ensure(flat>1.3f&&flat<1.6f&&vel.z< -2.7f,"reverse from rest on grass "+hz);
+    Ensure(flat>1.58f&&flat<1.68f&&vel.z< -3.15f&&vel.z> -3.23f,"reverse from rest on grass "+hz);
     for(int i=0;i<hz/2;i++)Step(dt,0,true);
     Ensure(vel==V.zero,"reverse keeps grass drag");
 
+    ResetMotion(0);
+    for(int i=0;i<4*hz;i++){
+     float v=vel.z,x=vel.x;
+     Tyres(dt,-1,0,false,false,0,f,r,ref v,ref x);
+    }
+    Ensure(Abs(vel.z+12.5f)<.01f,"reverse limit at 45 km/h");
     ResetMotion(8);
     int braking=0;
     while(vel.z>0&&braking<hz){Step(dt,-1,true);braking++;}

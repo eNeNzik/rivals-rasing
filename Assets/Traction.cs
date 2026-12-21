@@ -26,7 +26,7 @@ public partial class Rivals {
   steer=MoveTowards(steer,turn,dt*(turn==0?5.2f:catchSlide?8.6f:3.2f)*(1-.2f*slip));
   bool stopping=gas*longitudinal<0;
   bool looseReverse=dirt&&gas<0&&!stopping&&!brake;
-  float accel=gas*(stopping?Braking:gas>0?Acceleration:5.65f);
+  float accel=gas*(stopping?Braking:gas>0?Acceleration:5.45f);
   // Reverse has a short fixed gear. The forward wheelspin curve used to
   // halve its starting torque before grass resistance and grade were applied.
   if(dirt)accel*=stopping?.78f:looseReverse?.84f:Lerp(.5f,.77f,InverseLerp(0,22,speed));
