@@ -119,8 +119,37 @@ public partial class Rivals{
   holding=true;EmptyStreet();var pump=stations[0];
   PutCar(Ground(pump.point-pump.forward*20-pump.right*2.8f,.04f),pump.forward);chaseReady=false;tipTime=0;FindSites();
   var near=StopDriver(pump,false,11);near.hp=.36f;
-  StopDriver(pump,false,-19);
-  yield return Shot("station");EmptyStreet();PutCar(Ground(pump.point-pump.forward*450),pump.forward);
+  var distant=StopDriver(pump,false,-19);
+  yield return Shot("station");
+  // Render the same scene twice with only the foreground tag toggled.
+  // This tests the final pixels of both the name and the health indicator.
+  distant.body.gameObject.SetActive(false);
+  int TagPixels(){
+   var rt=RenderTexture.GetTemporary(1280,720,24);
+   var img=new Texture2D(1280,720,TextureFormat.RGB24,false);
+   var prev=RenderTexture.active;
+   Color32[] Capture(){
+    frame=rt;cam.targetTexture=rt;cam.Render();cam.targetTexture=null;
+    RenderTexture.active=rt;img.ReadPixels(new Rect(0,0,1280,720),0,0);img.Apply();
+    RenderTexture.active=prev;frame=null;return img.GetPixels32();
+   }
+   var on=Capture();float hp=near.hp;near.hp=0;var off=Capture();near.hp=hp;
+   int count=0;
+   for(int y=150;y<590;y++)for(int x=390;x<890;x++){
+    int k=y*1280+x;
+    if(Mathf.Abs(on[k].r-off[k].r)+Mathf.Abs(on[k].g-off[k].g)+Mathf.Abs(on[k].b-off[k].b)>50)count++;
+   }
+   RenderTexture.ReleaseTemporary(rt);Destroy(img);return count;
+  }
+  int clearPixels=TagPixels();
+  var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);
+  wall.transform.SetPositionAndRotation(near.position-pump.forward*4.3f+Vector3.up*1.4f,Quaternion.LookRotation(pump.forward));
+  wall.transform.localScale=new Vector3(4,3.6f,.38f);wall.GetComponent<Renderer>().sharedMaterial=Mat("637682/Concrete");
+  yield return Shot("namesBlocked");int hiddenPixels=TagPixels();
+  wall.SetActive(false);Destroy(wall);yield return Shot("namesClear");int restoredPixels=TagPixels();
+  Debug.Log($"TAG_DEPTH clear={clearPixels} behindWall={hiddenPixels} restored={restoredPixels} roof={near.roofHeight}");
+  Ensure(clearPixels>40&&hiddenPixels==0&&restoredPixels>40,"occluded nickname");
+  EmptyStreet();PutCar(Ground(pump.point-pump.forward*450),pump.forward);
   mapOpen=true;wide=false;Press(845,47);Ensure(wide&&mapAll,"full map choice");Press(588,47);
   Ensure(!wide&&!mapAll&&WorldMap(loc)==new Vector2(503,477),"center on player");
   StationPins(-1);var dot=stationDots[0];Press(dot.x,dot.y);Ensure(!mapOpen&&marked==FuelStart&&HasGuide,"fuel station GPS");

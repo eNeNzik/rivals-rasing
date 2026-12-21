@@ -224,52 +224,71 @@ public partial class Rivals{
  readonly Rect[] shownBars=new Rect[110];
  readonly Vehicle[] nameOrder=new Vehicle[110];
  readonly float[] nameDepth=new float[110];
+ // Only request a scene depth texture when the driving HUD may need it.
+ void TagDepth(){
+  bool needed=false;
+  if(driving&&!paused&&!settings&&!mapOpen&&!wrecked){
+   foreach(var b in rivals){
+    if(b.hp>0&&b.body.gameObject.activeSelf&&(b.position-cam.transform.position).sqrMagnitude<138*138){
+     needed=true;break;
+    }
+   }
+  }
+  var mode=needed?DepthTextureMode.Depth:DepthTextureMode.None;
+  if(cam.depthTextureMode!=mode)cam.depthTextureMode=mode;
+ }
  void HealthBars(){
   if(!draw)return;
-  // Prioritise the closest roofs. Resolve a crowded skyline locally,
-  // without sending a name several cars above its owner.
   int n=0,count=0;
   float scale=Min(cam.pixelWidth/1600f,cam.pixelHeight/900f);
   foreach(var b in rivals){
    if(!b.body.gameObject.activeSelf||b.hp<=0||n>=nameOrder.Length)continue;
-   V v=cam.WorldToViewportPoint(b.position+V.up*.95f);
-   if(v.z<.1f||v.z>114||v.x<-.09f||v.x>1.09f||v.y<-.12f||v.y>1.15f)continue;
+   V v=cam.WorldToViewportPoint(b.position+b.body.up*b.roofHeight*.74f);
+   if(v.z<.12f||v.z>114||v.x<-.035f||v.x>1.035f||v.y<-.07f||v.y>1.08f)continue;
    int j=n++;
    while(j>0&&v.z<nameDepth[j-1]){nameDepth[j]=nameDepth[j-1];nameOrder[j]=nameOrder[j-1];j--;}
    nameOrder[j]=b;nameDepth[j]=v.z;
   }
+  if(n==0)return;
+  dials.EnableKeyword("RR_TAG");
   for(int i=0;i<n;i++){
    var b=nameOrder[i];nameOrder[i]=null;
-   V v=cam.WorldToViewportPoint(b.position+V.up*1.58f);
-   float depth=nameDepth[i],s=Lerp(1,.55f,InverseLerp(6,72,depth));
-   float w=166*s,h=(b.tag.Two?62:41)*s;
+   V roof=b.position+b.body.up*b.roofHeight;
+   V v=cam.WorldToViewportPoint(roof);
+   float depth=nameDepth[i],s=Lerp(1,.57f,InverseLerp(5,66,depth));
+   float w=Max(83,b.tag.width*1.09f+5)*s,h=(b.tag.Two?50:32)*s;
    float x=800+(v.x-.5f)*cam.pixelWidth/scale,y=450+(.5f-v.y)*cam.pixelHeight/scale;
-   if(depth>14&&(x<0||x>1600||y<0||y>900))continue;
-   x=Clamp(x,6+w*.5f,1594-w*.5f);
-   y=Clamp(y-3*s,h+6,894);
-   if(x<425||x>1220)y=Max(y,118+h);
-   if(y>601&&(x<360||x>1260))y=590;
+   float left=800-cam.pixelWidth*.5f/scale,top=450-cam.pixelHeight*.5f/scale;
+   if(depth>12&&(x<left||x>1600-left||y<top||y>900-top))continue;
+   x=Clamp(x,left+3+w*.5f,1597-left-w*.5f);
+   y=Clamp(y-1.5f*s,top+h+3,897-top);
    Rect box=new Rect(x-w*.5f,y-h,w,h);
-   bool free=false;
-   for(int j=0;j<4;j++){
-    box.y=Max(6,y-h*(1+j));free=true;
-    for(int k=0;k<count;k++)if(shownBars[k].Overlaps(box)){free=false;break;}
-    if(free)break;
-   }
-   if(!free&&depth>17)continue;
+   // Never stack a tag on top of an unrelated car. At a crowded merge
+   // only the closest tag in the same screen space gets the slot.
+   bool overlaps=false;
+   for(int k=0;k<count;k++)if(shownBars[k].Overlaps(box)){overlaps=true;break;}
+   if(overlaps)continue;
    shownBars[count++]=box;
+   V aim=roof-b.body.up*(b.roofHeight*.26f);
+   V uv=cam.WorldToViewportPoint(aim);
+   V eye=cam.transform.forward;
+   float hull=Abs(V.Dot(b.body.forward,eye))*Fleet[b.type].half+
+      Abs(V.Dot(b.body.right,eye))*Fleet[b.type].width+Abs(V.Dot(b.body.up,eye))*.67f;
+   float radius=cam.WorldToViewportPoint(aim+cam.transform.right*.44f).x-uv.x;
+   dials.SetVector("_TagProbe",new Vector4(Clamp01(uv.x),Clamp01(uv.y),Max(.01f,uv.z-hull-.15f),radius));
    Color c=b.attack>0||b.hp<.3f?Fire:b.hp<.6f?Gold:Mint;
    void Print(string text,float cx,float top,float width,int font,Color tint){
     int size=RoundToInt(font*s);
     Label(cx-width*.5f+1,top+1.5f,width,23*s,text,size,Deep,true,M);
     Label(cx-width*.5f,top,width,23*s,text,size,tint,true,M);
    }
-   Print(b.tag.first,x,box.y,w,19,White);
-   if(b.tag.Two)Print(b.tag.second,x,box.y+21*s,w,19,White);
-   float line=box.yMax-10*s;
-   Fill(x-56*s,line,71*s,4*s,Alpha(Deep,.74f));Fill(x-56*s,line,71*b.hp*s,3*s,c);
-   Print(CeilToInt(b.hp*100)+"%",x+37*s,line-10*s,48*s,15,c);
+   Print(b.tag.first,x,box.y-2*s,w,18,White);
+   if(b.tag.Two)Print(b.tag.second,x,box.y+16*s,w,18,White);
+   float line=box.yMax-6*s;
+   Fill(x-40*s,line,45*s,3.4f*s,Alpha(Deep,.78f));Fill(x-40*s,line,45*b.hp*s,2.8f*s,c);
+   Print(CeilToInt(b.hp*100)+"%",x+24*s,line-10*s,34*s,12,c);
    if(b.attack>0)Icon(Warn,x,box.y-12*s,20*s,Fire);
   }
+  dials.DisableKeyword("RR_TAG");
  }
 }

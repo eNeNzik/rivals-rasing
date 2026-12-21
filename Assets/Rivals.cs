@@ -7,7 +7,7 @@ using Q=UnityEngine.Quaternion;
 public partial class Rivals : MonoBehaviour {
  float previewAngle=39;Transform studio,world; Camera cam; Light sun;
  class Vehicle {
-  public float bumperPressure,moveSeconds;
+  public float bumperPressure,moveSeconds,roofHeight=1.37f;
   public int frontMask;
   public float laneAngle,wheelSteer;
   public LODGroup detail;
@@ -43,6 +43,7 @@ public partial class Rivals : MonoBehaviour {
   v.reaction=.34f+Repeat(v.driverId*.381966f+.27f,1)*.29f;
   foreach(var mr in model.GetComponentsInChildren<MeshRenderer>()){
    mr.gameObject.layer=10;
+   if(mr.name=="Shell")v.roofHeight=Clamp(mr.bounds.max.y-model.transform.position.y,1.04f,2.1f);
    if(mr.name.StartsWith("Wheel")){
     if(mr.name.StartsWith("WheelF")){v.frontMask|=1<<v.wheels.Count;v.forwardZ=mr.bounds.center.z>0;}
     v.wheels.Add(mr.transform);
@@ -315,6 +316,9 @@ public partial class Rivals : MonoBehaviour {
  }
  void LateUpdate(){
   MarkerMotion();Effects();WorldMotion();Reflections();
+#if !RR_BOT
+  TagDepth();
+#endif
   var t=cam.transform;
   if(!driving){
 
