@@ -10,6 +10,8 @@ public partial class Rivals : MonoBehaviour {
   public float bumperPressure,moveSeconds,roofHeight=1.37f;
   public int frontMask;
   public float laneAngle,wheelSteer;
+  public TireMotion dirtMotion;
+  public bool onDirt;
   public LODGroup detail;
   public float detailSize;
   public V beforeMove,trackDir;

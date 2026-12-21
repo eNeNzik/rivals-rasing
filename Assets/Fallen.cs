@@ -37,6 +37,9 @@ public partial class Rivals {
    for(int i=points.Length-2;i>=0;i--)Add(points[i],start);
    if(count>1)count--;
   }
+  public void Translate(V delta){
+   for(int i=0;i<count;i++)hull[i]+=delta;
+  }
   public bool Hits(V center,V f,V r,float half,float width){
    // Separating axes of both the projected polygon and the oriented vehicle.
    int outside=15;
@@ -53,6 +56,15 @@ public partial class Rivals {
   public FallenPiece[] parts;
   public Bounds bounds;
   public ulong query;
+  public Prop owner;
+  public Vehicle driver;
+  public bool heavy;
+  public float cool,radius;
+  public V shift,velocity,indexed;
+  public bool Hits(V center,V f,V r,float half,float width){
+   foreach(var part in parts)if(part.Hits(center,f,r,half,width))return true;
+   return false;
+  }
   public void Project(Matrix4x4 matrix){
    bounds=new Bounds(Flat(matrix.MultiplyPoint3x4(V.zero)),V.zero);
    foreach(var part in parts)part.Project(matrix,ref bounds);
@@ -71,15 +83,16 @@ public partial class Rivals {
     for(int j=0;j<points.Length;j++)points[j]=local.MultiplyPoint3x4(points[j]);
    }
   }
-  var body=prop.debris=new FallenBody{parts=new FallenPiece[shapes.Length]};
+  var body=prop.debris=new FallenBody{owner=prop,heavy=kind.EndsWith("lamp"),parts=new FallenPiece[shapes.Length]};
   float reach=0;
   for(int i=0;i<shapes.Length;i++){
    body.parts[i]=new FallenPiece(shapes[i]);
    foreach(V v in shapes[i])reach=Max(reach,v.sqrMagnitude);
   }
-  // Index the entire possible sweep once. Only the tight bounds and hulls
-  // move during the bounce. Resting debris needs no per-frame work.
-  Insert(fallenCells,fallenBodies.Count,prop.t.position,Sqrt(reach)+prop.arc*2.8f+.01f);
+  // Leave slack for small pushes without re-indexing every physics tick.
+  body.radius=Sqrt(reach)+prop.arc*2.8f+6;
+  body.indexed=Flat(prop.t.position);
+  Insert(fallenCells,fallenBodies.Count,body.indexed,body.radius);
   fallenBodies.Add(body);
   body.Project(prop.t.localToWorldMatrix);
  }
@@ -99,10 +112,71 @@ public partial class Rivals {
      if(body.query==query)continue;
      body.query=query;
      if(!body.bounds.Intersects(box))continue;
-     foreach(var part in body.parts)if(part.Hits(center,f,r,half,width))return true;
+     if(body.Hits(center,f,r,half,width))return true;
     }
    }
   return false;
+ }
+ // Only committed motion moves debris. Speculative lane and spawn queries
+ // stay read-only. Translation preserves the convex hull of every mesh part.
+ void ShiftDebris(int id,FallenBody body,V delta){
+  var p=body.owner;
+  body.shift+=delta;
+  V to=p.t.position+delta;
+  p.t.position=p.time<p.fall?to:Ground(to,.11f);
+  body.bounds.center+=delta;
+  foreach(var piece in body.parts)piece.Translate(delta);
+  if((Flat(to)-body.indexed).sqrMagnitude<25)return;
+  V old=body.indexed;float size=body.radius;
+  for(int x=Tile(old.x-size);x<=Tile(old.x+size);x++)
+   for(int z=Tile(old.z-size);z<=Tile(old.z+size);z++){
+    var key=Cell(x,z);
+    var list=fallenCells[key];list.Remove(id);
+    if(list.Count==0)fallenCells.Remove(key);
+   }
+  body.indexed=Flat(to);Insert(fallenCells,id,body.indexed,size);
+ }
+ void SlideDebris(float dt){
+  for(int i=0;i<fallenBodies.Count;i++){
+   var body=fallenBodies[i];
+   body.cool=Max(0,body.cool-dt);
+   if(body.cool==0)body.driver=null;
+   if(body.velocity==V.zero)continue;
+   V next=V.MoveTowards(body.velocity,V.zero,dt*(body.heavy?9:12));
+   ShiftDebris(i,body,(next+body.velocity)*(.5f*dt));
+   body.velocity=next;
+  }
+ }
+ void PushDebris(Vehicle driver,V start,V end,V f,float half,float width,float speed){
+  if(fallenBodies.Count==0)return;
+  V step=Flat(end-start);
+  if(step.sqrMagnitude<1e-9f||speed<.01f)return;
+  end=Flat(end);
+  f=Flat(f).normalized;
+  if(!FallenAt(end,f,half,width))return;
+  V r=V.Cross(V.up,f),dir=step.normalized,side=V.Cross(V.up,dir);
+  for(int i=0;i<fallenBodies.Count;i++){
+   var body=fallenBodies[i];
+   if(body.bounds.SqrDistance(end)>12||!body.Hits(end,f,r,half,width))continue;
+   if(body.driver==driver&&body.owner.time<body.owner.fall&&body.cool>0)continue;
+   // Do not pull a pole back when the bumper reverses out of contact.
+   V relative=body.bounds.center-end;
+   if(V.Dot(relative,dir)<0&&body.Hits(end-step,f,r,half,width))continue;
+   bool impact=body.driver!=driver||body.cool<=0;
+   body.driver=driver;body.cool=.28f;
+   float sideways=Clamp(V.Dot(relative,side)*.48f,-1,1);
+   // Spend the forward step on the pole until it clears the bumper.
+   ShiftDebris(i,body,step+side*(sideways*step.magnitude*.6f));
+   if(!impact)continue;
+   float kick=Min(speed*(body.heavy?.44f:.67f),body.heavy?12:17);
+   body.velocity=(dir+side*(sideways*.92f)).normalized*kick;
+   if(driver==car){
+    vel*=body.heavy?.83f:.94f;
+    shake=Max(shake,Min(.085f,speed*.003f));
+    Cue(0,Clamp01(speed/32)*(body.heavy?.85f:.48f));
+    Record("debris_hit",body.owner.t.name);
+   }else driver.roadSpeed*=body.heavy?.91f:.97f;
+  }
  }
  void ClearFallen(){
   fallenBodies.Clear();fallenCells.Clear();

@@ -69,10 +69,10 @@ public partial class Rivals {
     b.roadSpeed=0;b.stoppedFor=3;b.turnDistance=320;b.queuePass=b==mid;
    }
    SnapshotTraffic(V.right);
-   Survey(mid,routes[mid.roam].width,mid.lane,15,.1f,false);
+   Survey(mid,routes[mid.roam].width,mid.lane,15,.1f);
    Ensure(!mid.passing,"queue does not pass into oncoming traffic");
    RemoveAt(commuters,commuters.IndexOf(opposite));
-   SnapshotTraffic(V.right);Survey(mid,routes[mid.roam].width,mid.lane,15,.1f,false);
+   SnapshotTraffic(V.right);Survey(mid,routes[mid.roam].width,mid.lane,15,.1f);
    Ensure(mid.passing,"middle launch "+civil+" gate="+mid.toGate);
    // Keep the first car waiting while the second steers around it.
    front.pace=0;rear.pace=0;

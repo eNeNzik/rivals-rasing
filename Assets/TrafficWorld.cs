@@ -6,7 +6,7 @@ using Q=UnityEngine.Quaternion;
 public partial class Rivals {
  // Static contacts use the existing 32 m world index. Block registers each
  // obstacle with 5 m of padding, more than the largest NPC half-diagonal.
- bool WorldContact(in TrafficBox box,bool civil,out V normal,V escaping=default){
+ bool WorldContact(in TrafficBox box,bool civil,out V normal,V escaping=default,bool breakProps=false,bool ignoreLoose=false){
   normal=V.zero;
   V p=box.at;
   if(blocks.TryGetValue(Cell(Tile(p.x),Tile(p.z)),out var ids)){
@@ -27,12 +27,20 @@ public partial class Rivals {
      normal=away.sqrMagnitude>.000001f?away.normalized:
       box.half-Abs(f)<box.width-Abs(r)?box.front*Sign(f):box.side*Sign(r);
     }
+    if(ignoreLoose&&loose.ContainsKey(id))continue;
+    if(breakProps&&loose.ContainsKey(id)){
+     V incoming=escaping.normalized*Max(1,box.car.roadSpeed);
+     if(KnockDown(id,normal,incoming,box.car)){
+      box.car.roadSpeed*=o.kind.EndsWith("lamp")?.85f:.96f;
+      continue;
+     }
+    }
     // When rotating near a curb a corner can start inside an obstacle.
     // Permit motion out of that obstacle but check every other wall.
     if(V.Dot(escaping,normal)<=.00001f)return true;
    }
   }
-  // Both groups plan around debris. Racers can still push through a small prop on impact.
+  // Civilian traffic stops at a fallen prop. Racers can move it with the bumper.
   normal=V.zero;
   return civil&&FallenAt(p,box.front,box.half,box.width);
  }
@@ -42,14 +50,18 @@ public partial class Rivals {
  }
  // Find the last clear point along the actual requested movement. Unlike a
  // push-out, this cannot move a newly spawned car to the far side of a wall.
- bool ClipWorld(TrafficBox box,out V safe,out V normal){
+ bool ClipWorld(TrafficBox box,out V safe,out V normal,bool commit=false){
   V goal=box.at,move=goal-box.start;
   safe=box.start;normal=V.zero;
   int steps=Max(1,CeilToInt(move.magnitude/.4f));
   bool civil=box.car.civil;
   for(int i=1;i<=steps;i++){
    box.at=i==steps?goal:box.start+move*(i/(float)steps);
-   if(!WorldContact(box,civil,out normal,move)){safe=box.at;continue;}
+   if(!WorldContact(box,civil,out normal,move,commit&&Contesting(box.car))){
+    if(commit&&!civil&&box.car.hp>0)
+     PushDebris(box.car,safe,box.at,box.front,box.half,box.width,box.car.roadSpeed);
+    safe=box.at;continue;
+   }
    V blocked=box.at;
    for(int j=0;j<6;j++){
     box.at=(safe+blocked)*.5f;
@@ -82,7 +94,7 @@ public partial class Rivals {
   var box=new TrafficBox{car=b,start=Flat(b.position),at=Flat(next)};
   if((box.at-box.start).sqrMagnitude<.00000001f)return next;
   box.Align(Flat(pose*V.forward).normalized,Fleet[b.type]);
-  if(!ClipWorld(box,out V safe,out V n))return next;
+  if(!ClipWorld(box,out V safe,out V n,true))return next;
   V along=b.trackDir.sqrMagnitude>.5f?b.trackDir:box.front;
   V remaining=box.at-safe;
   // A glancing impact retains its tangent. For fallen objects only allow
@@ -91,7 +103,7 @@ public partial class Rivals {
   V tangent=remaining-n*V.Dot(remaining,n);
   if(tangent.sqrMagnitude>.000001f&&V.Dot(tangent,remaining)>.01f*remaining.sqrMagnitude){
    var slide=box;slide.start=safe;slide.at=safe+tangent;
-   if(!ClipWorld(slide,out safe,out _))safe=slide.at;
+   if(!ClipWorld(slide,out safe,out _,true))safe=slide.at;
   }
   V correction=safe-box.at;
   TrafficLoss(b,box.front,correction,safe-box.start,dt);

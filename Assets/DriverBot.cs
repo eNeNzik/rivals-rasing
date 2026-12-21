@@ -91,6 +91,10 @@ public partial class Rivals {
  System.Collections.IEnumerator RunBot(){
   Ensure(journal!=null,"report unavailable");
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrdebris")>=0){
+   bots=false;Drive();CheckRaceDebris();CheckFallen();CheckWorldMove();CheckTyres();
+   Debug.Log("DEBRIS_DONE");Application.Quit();yield break;
+  }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrservice")>=0){
    bots=false;Drive();CheckStations();CheckQueueLaunch();CheckDuel();Drive();CheckCoastalQueue();CheckAllEntries();Debug.Log("SERVICE_DONE");Application.Quit();yield break;
   }
@@ -100,7 +104,7 @@ public partial class Rivals {
    Record("traffic_probe_pass","southern road, two 180 second runs");Debug.Log("FLOW_DONE");Application.Quit();yield break;
   }
   bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
-  owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();ToGarage();
+  owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();CheckRaceDebris();ToGarage();
   for(int model=0;model<Fleet.Length;model++){
    completed=0;SelectCar(model);Drive();
    if(model<2){Record("survey");CheckMap();CheckDamage();Record("survey_ok","4 garages; 6 starts; 7 impacts");}

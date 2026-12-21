@@ -66,7 +66,7 @@ public partial class Rivals{
   V delta=Flat(loc-b.body.position);
   V dir=Flat(b.body.rotation*Q.Inverse(b.correction)*V.forward).normalized,across=V.Cross(V.up,dir);
   float ahead=V.Dot(delta,dir),side=V.Dot(delta,across);
-  bool competing=racing&&b.inEvent&&!b.done&&b.roam<0;
+  bool competing=Contesting(b);
   if(!competing||actual<5)b.attack=0;
   b.huntDelay=Max(0,b.huntDelay-dt);
   if(difficulty==2&&competing&&b.stagger<=0&&b.cool<=0&&b.huntDelay<=0&&actual>6&&elapsed>2.6f&&ahead> -4.4f&&ahead<15&&Abs(side)<8.5f&&V.Dot(f,dir)>.67f){
@@ -138,7 +138,11 @@ public partial class Rivals{
   float roadWidth=b.roam>=0?routes[b.roam].width:routes[Current.route].width;
   PlanTraffic(b,dt,roadWidth,ref target,ref v,competing);
   if(b.escapeTime>0||b.roam>=0&&target>limit)limit=Max(limit,Abs(target));
-  float travel=SteerLane(b,Clamp(target+b.push,-limit,limit),v,dt);
+  if(competing)limit=Max(roadWidth-Fleet[b.type].width-.09f,Abs(target));
+  float goal=Clamp(target+b.push,-limit,limit);
+  bool dirt=competing&&Clearance(b.position)>.45f;
+  float travel=dirt?DirtDrive(b,goal,ref v,dt):SteerLane(b,goal,v,dt);
+  b.onDirt=dirt;
   b.push=MoveTowards(b.push,0,dt*1.65f);
   V p;Q rot;
   if(b.roam>=0){

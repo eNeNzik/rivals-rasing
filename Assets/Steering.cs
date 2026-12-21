@@ -8,7 +8,7 @@ public partial class Rivals {
  float SteerLane(Vehicle b,float goal,float speed,float dt){
   if(b.cornering){b.laneAngle=0;return speed*dt;}
   if(speed<.001f)return 0;
-  bool urgent=b.escapeTime>0||b.attack>0||b.opponent!=null;
+  bool urgent=b.escapeTime>0||b.attack>0||b.opponent!=null||b.passing&&Contesting(b);
   float error=goal-b.offset;
   float peak=urgent?8.2f:b.passing?(b.civil?5.2f:6.2f):b.civil?4.3f:5.3f;
   float rate=urgent?11.5f:b.civil?6.5f:8.4f;

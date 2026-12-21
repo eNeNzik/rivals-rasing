@@ -70,7 +70,8 @@ public partial class Rivals {
    float period=b.closeTraffic||contest?.055f:.12f;
    float span=Min(b.senseTime,.19f);b.senseTime=0;
    b.planTimer=period;
-   Survey(b,width,target,speed,span,contest);
+   if(contest)RaceLine(b,width,target,speed,span);
+   else Survey(b,width,target,speed,span);
   }
   // Keep the original driving profile when unobstructed. Restore power
   // progressively once a queue clears, including on a racing line.
@@ -79,7 +80,8 @@ public partial class Rivals {
   float accel=contest?16:b.civil?3.4f:5.4f;
   float decel=contest?24:b.civil?11:14;
   float next=MoveTowards(b.roadSpeed,wanted,(wanted<b.roadSpeed?decel:accel)*dt);
-  speed=b.roadSpeed=Min(next,wanted+(wanted<.12f?0:1.45f));
+  if(contest&&Clearance(b.position)>.45f)speed=wanted; // DirtDrive integrates both pedals.
+  else speed=b.roadSpeed=contest?next:Min(next,wanted+(wanted<.12f?0:1.45f));
   if(b.escapeTime>0||b.passing||b.cornering||b.mergeTime>0)target=b.laneGoal;
  }
  // Both cars must actually occupy the receiver's half of the same road.
@@ -126,7 +128,7 @@ public partial class Rivals {
   }
   return true;
  }
- void Survey(Vehicle b,float width,float normal,float cruise,float span,bool contest){
+ void Survey(Vehicle b,float width,float normal,float cruise,float span){
   V f=b.trackDir;if(f.sqrMagnitude<.5f)f=Flat(b.body.rotation*Quaternion.Inverse(b.correction)*V.forward).normalized;
   V r=V.Cross(V.up,f),at=Flat(b.position);
   float home=b.roam>=0?Clamp(b.lane,1.75f,width*.57f):Clamp(normal,1.85f-width,width-1.85f);
@@ -141,7 +143,7 @@ public partial class Rivals {
   bool safeRight=true;
   float speed=Max(b.roadSpeed,0),gap=b.civil?b.queueGap:b.queueGap*.79f;
   int myRoad=b.roam>=0?b.roam:Current.route;
-  float search=contest?Min(168,Max(96,speed*2.55f)):96;
+  const float search=96;
   int first=RegionCell(at.x-search),last=RegionCell(at.x+search);
   int low=RegionCell(at.z-search),high=RegionCell(at.z+search);
   bool small=seenCount<22;
@@ -180,8 +182,6 @@ public partial class Rivals {
     if(d> -7&&d<20&&side>b.offset+.65f&&side<width+2.5f)safeRight=false;
     if(d<=0)continue;
     bool otherRacer=!a.civil&&a.hp>0;
-    // Only race participants can deliberately make contact with a rival.
-    if(contest&&otherRacer&&(a==car&&b.attack>0||a==b.opponent))continue;
     if(otherRacer&&forward< -9&&facing<-.79f&&d<escapeRange&&d<Max(32,(speed-forward)*1.68f)&&WrongWay(b,o,myRoad)){
      float crossing=across+V.Dot(o.v,r)*Min(.9f,d/Max(1,speed-forward));
      if(Abs(crossing)<2.26f&&Abs(across)<3.4f){
@@ -207,27 +207,25 @@ public partial class Rivals {
     }
     if(atHome&&room<lead&&room<Max(28,cruise*2.25f)){
      lead=room;leaderSpeed=forward;aheadId=a.driverId;
-     canPass=(a.hp<=0||o.v.sqrMagnitude<2.25f||forward>=0&&facing>.67f&&cruise-forward>(contest?2:5))
+     canPass=(a.hp<=0||o.v.sqrMagnitude<2.25f||forward>=0&&facing>.67f&&cruise-forward>5)
       &&!(a.passing||a.escapeTime>0)
       &&!(a!=car&&a.hp>0&&a.pace>4&&b.roam>=0&&b.toGate>0&&b.toGate<(a.stoppedFor>1.5f?44:Max(115,6*cruise)));
     }
     if(!inLane)continue;
     if((facing<-.6f||o.v.sqrMagnitude<1)&&room<facingRoom){facingRoom=room;approach=-forward;}
-    if(contest&&otherRacer&&a!=car&&facing>.8f&&Abs(across)>1.98f)continue;
     // Leave enough room for a rolling turn out of a stationary queue.
     // Once the adjacent lane is clear we can spend this space on the arc.
     bool pullingOut=b.passing&&a.driverId==b.passId;
     float standstill=2.72f+(b.queueGap-1.45f)*.2f;
-    float margin=contest?gap:Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
+    float margin=Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
     // Leave room for the returning driver's steering arc only during a
     // head-on conflict. Cars in a normal queue still use the shorter gap.
-    if(!contest&&facing<-.55f)margin=b.offset<0||a.offset<0?8.5f:4.4f;
+    if(facing<-.55f)margin=b.offset<0||a.offset<0?8.5f:4.4f;
     float free=Max(0,room-margin),rolling=Max(0,forward);
-    float slow=Sqrt(rolling*rolling+2*(contest?18:8)*free);
+    float slow=Sqrt(rolling*rolling+16*free);
     if(free<=Max(6,speed*.73f))slow=Min(slow,rolling+free*1.1f);
     if(free<=.12f)slow=Min(slow,rolling);
     if(pullingOut)slow=Max(slow,rolling+Min(5.4f,2.2f+.44f*Max(0,room)));
-    if(forward< -2&&d>8&&a!=car&&a.hp>0&&!a.civil&&contest)slow=Max(slow,4);
     limit=Min(limit,slow);
    }
   }
@@ -241,7 +239,7 @@ public partial class Rivals {
    V dir=f,centre=at+f*d-r*b.offset;
    if(b.roam>=0){
     centre=StreetAt(routes[b.roam],b.roadS+b.sign*d,b.sign,out dir,out _);
-   }else if(contest){
+   }else if(b.inEvent&&!b.done){
     centre=Flat(EventPoint(b.travel+d,0,out var pose,true));dir=Flat(pose*V.forward).normalized;
    }
    V sideDir=V.Cross(V.up,dir);
@@ -314,7 +312,7 @@ public partial class Rivals {
    if(mergeClear)b.mergeTime=Max(0,b.mergeTime-span);
   }
   if(!b.passing&&b.mergeTime<=0){b.passId=0;b.laneGoal=home;}
-  if(b.passing&&leaderSpeed<1&&lead<15)limit=Min(limit,contest?16:10);
+  if(b.passing&&leaderSpeed<1&&lead<15)limit=Min(limit,10);
   // Once two cars have stopped nose to nose the ordinary following
   // distance would hold both at zero forever. Give only the returning
   // vehicle a slow, continuous steering arc. Collision checks remain live.

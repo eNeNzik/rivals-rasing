@@ -8,7 +8,8 @@ public partial class Rivals {
  int Level(int k)=>tuning[selected]>>(3*k)&7;
  float TopSpeed=>CarSpec.speed*(1+.035f*Level(2));
  float Acceleration=>CarSpec.accel*(1+.065f*Level(1));
- float Braking=>(16.8f+selected*.41f+(selected==1?1:0))*(1+.075f*Level(0));
+ static float BaseBrake(int type)=>16.8f+type*.41f+(type==1?1:0);
+ float Braking=>BaseBrake(selected)*(1+.075f*Level(0));
  float NitroTime=>(4+selected*.17f)*(1+.115f*Level(3));
  float Handling=>CarSpec.handling*(1+.042f*Level(4));
  int TunePrice(int k)=>350+200*Level(k)+selected*80+k*45;

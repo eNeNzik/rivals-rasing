@@ -273,7 +273,18 @@ public partial class Rivals{
   }
   Ensure(commuters.Count>=3,"civil models");yield return Shot("traffic");
   angle=114;resetHold=2;resetVisible=1;yield return Shot("compass");resetHold=resetVisible=0;
-  traffic=false;ClearTraffic();holding=false;active=0;TestLap();TestDrives(); Debug.Log("RR_TEST_PASS");Application.Quit();
+  traffic=false;ClearTraffic();holding=false;active=0;TestLap();TestDrives();
+  holding=true;bots=false;Drive();CheckRaceDebris();
+  completed=63;Begin(1);elapsed=21.52f;countdown=0;
+  float site=CostaLamp(out _);
+  foreach(bool shut in new[]{false,true}){
+   var racer=RaceJam(site,shut);
+   for(int j=0;j<300&&racer.travel<site-1;j++){TrafficFixtureStep();Fall(.02f);}
+   var observer=EventPoint(site-16,0,out var view,true);
+   PutCar(observer,view*Vector3.forward);
+   yield return Shot(shut?"raceVerge":"raceGap");
+  }
+  Debug.Log("RR_TEST_PASS");Application.Quit();
  }
 }
 

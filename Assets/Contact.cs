@@ -142,6 +142,7 @@ public partial class Rivals{
     loc=before+vel*(dt/steps);
     if(!ResolveBarriers(f,before))loc=before;
    }
+   PushDebris(car,before,loc,f,CarSpec.half,CarSpec.width,vel.magnitude);
   }
   // Defer height until all lateral contact corrections have been applied.
  }

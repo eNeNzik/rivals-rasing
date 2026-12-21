@@ -58,24 +58,34 @@ public partial class Rivals {
   o.GetComponent<MeshFilter>().sharedMesh=Prefab(key);o.GetComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");
   loose[id]=new Prop{t=o.transform,basePos=p,rest=yaw};
  }
- bool Topple(int id,V normal){
+ bool KnockDown(int id,V normal,V incoming,Vehicle driver){
   if(!loose.TryGetValue(id,out var prop)||broken.Contains(id))return false;
-  float speed=vel.magnitude;
+  float speed=incoming.magnitude;
   bool heavy=barriers[id].kind.EndsWith("lamp");
-  if(speed<(heavy?3.8f:1.2f))return false;
-  broken.Add(id);Record("topple",barriers[id].kind);
-  prop.time=0;prop.dir=(vel.normalized-normal*.28f).normalized;
+  if(driver==car&&speed<(heavy?3.8f:1.2f))return false;
+  broken.Add(id);Record(driver==car?"topple":"racer_topple",barriers[id].kind);
+  prop.time=0;prop.dir=(incoming.normalized-normal*.28f).normalized;
   prop.fall=heavy?1.06f:.65f;prop.arc=heavy?.4f:Min(2,speed*.063f);
   RegisterFallen(prop,barriers[id].kind);
-  falling.Add(prop);vel*=heavy?.79f:.95f;shake=heavy?.088f:.04f;
+  prop.debris.driver=driver;
+  prop.debris.cool=.45f;
+  falling.Add(prop);
+  return true;
+ }
+ bool Topple(int id,V normal){
+  if(!KnockDown(id,normal,vel,car))return false;
+  bool heavy=loose[id].debris.heavy;
+  float speed=vel.magnitude;
+  vel*=heavy?.79f:.95f;shake=heavy?.088f:.04f;
   if(heavy)Impact(speed*.42f,normal,Q.Euler(0,angle,0)*V.forward,1.4f,"lamp");
   return true;
  }
  void Fall(float dt){
+  SlideDebris(dt);
   for(int i=falling.Count-1;i>=0;i--){
    var p=falling[i];p.time+=dt;float u=Clamp01(p.time/p.fall);
    V axis=V.Cross(V.up,p.dir);
-   V ground=Ground(p.basePos+p.dir*(u*(2-u)*p.arc*2.8f));
+   V ground=Ground(p.basePos+p.debris.shift+p.dir*(u*(2-u)*p.arc*2.8f));
    float slope=V.SignedAngle(V.up,V.ProjectOnPlane(p.dir,Up(ground)),axis);
    float angle=Min(1,u*u*1.7f)*slope-Abs(Sin(Max(0,u-.7669f)*27))*(1-u)*42;
    p.t.SetPositionAndRotation(ground+V.up*(.11f+p.arc*4*u*(1-u)),Q.AngleAxis(angle,axis)*p.rest);
