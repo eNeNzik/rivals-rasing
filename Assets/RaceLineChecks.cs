@@ -109,6 +109,25 @@ public partial class Rivals {
     Ensure(shut?dirt>5&&side>6.45f:side<.34f&&dirt==0,"wrong route "+shut);
     Ensure(!b.onDirt&&Abs(b.offset-b.lane)<.65f,"merge after blockage");
    }
+   // Side-by-side entries must not try to use the same shoulder.
+   foreach(int hz in new[]{30,60}){
+    RaceJam(where,true);
+    for(int i=0;i<4;i++){
+     var driver=i==0?rivals[0]:Make(i,i);
+     if(i!=0)rivals.Add(driver);
+     driver.inEvent=true;
+     GridPosition(driver,where-65-i/2*15,i%2==0?2.4f:-2.4f,31);
+    }
+    float floor=999;
+    for(int j=0;j<8*hz;j++){
+     TrafficFixtureStep(1f/hz);Fall(1f/hz);
+     foreach(var b in rivals)floor=Min(floor,b.roadSpeed);
+    }
+    foreach(var b in rivals){
+     Debug.Log($"RACE_GAP pack={hz} id={b.type} floor={floor:F2} finish={b.travel-where:F2} offset={b.offset:F2} hp={b.hp}");
+     Ensure(b.travel>where+24&&b.hp>0&&!b.onDirt,"four-car jam "+hz+" Hz");
+    }
+   }
    Record("race_gap_pass","player forward/reverse, four racers, standing and fallen lamp, asphalt gap, dirt detour");
    Debug.Log("RACE_DEBRIS_PASS");
   }finally{
