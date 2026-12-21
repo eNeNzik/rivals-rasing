@@ -66,9 +66,9 @@ sealed partial class Host {
   LookAhead(b,p,along,cars);
   b.limit=b.speed;
   if(b.passing&&b.clear<=0){
-   bool room=true;
-   foreach(var o in traffic)if(o.ahead> -5.8f&&o.ahead<8&&Abs(o.side-b.lane)<o.radius+.3f)room=false;
-   if(room)b.passing=false;
+   bool mergeFree=true;
+   foreach(var o in traffic)if(o.ahead> -5.8f&&o.ahead<8&&Abs(o.side-b.lane)<o.radius+.3f)mergeFree=false;
+   if(mergeFree)b.passing=false;
   }
   float line=b.passing?b.avoid:b.lane;
   float gap=float.MaxValue,speed=0;
