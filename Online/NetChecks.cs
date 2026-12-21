@@ -66,9 +66,18 @@ sealed partial class Host {
    bool solid=obstacle.car.z-second.Y>=3.12f&&a.p.hp==hp;
    bool wasCivil=cfg.civilianCollision,wasBots=cfg.botCollision;
    cfg.civilianCollision=cfg.botCollision=false;
+   // A 65 m/s strike can destroy the target. Wrecks have their own
+   // switch, independent of the live civilian and racer switches.
+   bool wasWreck=cfg.wreckCollision;
+   obstacle.car.hp=0;cfg.wreckCollision=true;
+   bool wreckOn=SweepDriver(a,new(0,-6),new(0,6)).Y<0;
+   cfg.wreckCollision=false;
+   bool wreckOff=SweepDriver(a,new(0,-6),new(0,6)).Y==6;
+   cfg.wreckCollision=wasWreck;obstacle.car.hp=1;
    bool off=SweepDriver(a,new(0,-6),new(0,6)).Y==6;
    cfg.civilianCollision=wasCivil;cfg.botCollision=wasBots;
-   ai.Remove(obstacle);return stopped&&solid&&off;
+   Console.WriteLine($"CONTACT_TEST kind={kind} stopped={stopped} solid={solid} wreckOn={wreckOn} wreckOff={wreckOff} off={off}");
+   ai.Remove(obstacle);return stopped&&solid&&off&&wreckOn&&wreckOff;
   }
  }
  // Exercise full steering on actual geometry, including the point where
