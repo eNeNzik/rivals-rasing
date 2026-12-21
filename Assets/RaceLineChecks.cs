@@ -110,7 +110,10 @@ public partial class Rivals {
     Ensure(!b.onDirt&&Abs(b.offset-b.lane)<.65f,"merge after blockage");
    }
    // Side-by-side entries must not try to use the same shoulder.
-   foreach(int hz in new[]{30,60}){
+   bool repeat=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrpack")>=0;
+   bool trace=repeat||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrnet")>=0;
+   for(int cycle=0;cycle<(repeat?8:1);cycle++)
+   foreach(int hz in (repeat?new[]{15,30,50,60,120,144}:new[]{30,60})){
     RaceJam(where,true);
     for(int i=0;i<4;i++){
      var driver=i==0?rivals[0]:Make(i,i);
@@ -121,7 +124,10 @@ public partial class Rivals {
     float floor=999;
     for(int j=0;j<8*hz;j++){
      TrafficFixtureStep(1f/hz);Fall(1f/hz);
-     foreach(var b in rivals)floor=Min(floor,b.roadSpeed);
+     foreach(var b in rivals){
+      floor=Min(floor,b.roadSpeed);
+      if(trace&&j%Max(1,hz/4)==0)Debug.Log($"PACK run={cycle} hz={hz} t={j/(float)hz:F2} id={b.type} role={b.driverId} response={b.reaction:F3} d={b.travel-where:F2} side={b.offset:F2} goal={b.laneGoal:F2} v={b.roadSpeed:F2} limit={b.speedLimit:F2} passing={b.passing} loose={b.onDirt} yaw={b.laneAngle:F2}");
+     }
     }
     foreach(var b in rivals){
      Debug.Log($"RACE_GAP pack={hz} id={b.type} floor={floor:F2} finish={b.travel-where:F2} offset={b.offset:F2} hp={b.hp}");

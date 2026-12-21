@@ -109,7 +109,8 @@ public partial class Rivals {
    ExportGeometry();Application.Quit();yield break;
   }
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
-  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrdebris")>=0){
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrdebris")>=0||
+     System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrpack")>=0){
    bots=false;Drive();CheckRaceDebris();CheckFallen();CheckWorldMove();CheckTyres();
    Debug.Log("DEBRIS_DONE");Application.Quit();yield break;
   }
