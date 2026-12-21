@@ -9,6 +9,8 @@ public partial class Rivals{
  float ambientTimer;
  readonly List<Edge> lots=new List<Edge>(1600);
  V lotsCenter;
+ float lotsRadius;
+ float PopulationRange=>Lerp(1320,2180,InverseLerp(85,300,CivilTarget+FreeTarget));
  readonly System.Random scatter=new System.Random(7291);
  int FreeTarget=>bots?freeLimit:0;
  int CivilTarget=>traffic?civilLimit:0;
@@ -65,7 +67,7 @@ public partial class Rivals{
     if(b.leaving&&(!b.inEvent||b.done)&&d>ExitDistance*ExitDistance&&(d>850*850||V.Dot(b.body.position-cam.transform.position,cam.transform.forward)<0)){
      RemoveAt(rivals,i);continue;
     }
-    if(!b.leaving&&(!b.inEvent||b.done)&&d>1600*1600&&!InTrafficView(b.position)&&Flat(b.origin-loc).sqrMagnitude>370*370&&TrySpot(out Edge e,out int sign,out float offset,out V p,out V dir)){
+    if(!b.leaving&&(!b.inEvent||b.done)&&d>Max(1600,lotsRadius)*Max(1600,lotsRadius)&&!InTrafficView(b.position)&&Flat(b.origin-loc).sqrMagnitude>370*370&&TrySpot(out Edge e,out int sign,out float offset,out V p,out V dir)){
      Place(b,e,sign,offset,p,dir);d=Flat(p-loc).sqrMagnitude;
     }
    }
@@ -84,12 +86,16 @@ public partial class Rivals{
  }
  // Candidate lots are spaced along the actual road curves, including remote districts.
  void FindLots(){
-  if(lots.Count>0&&Flat(loc-lotsCenter).sqrMagnitude<250*250)return;
+  // With hundreds of drivers, feed more roads instead of repeatedly
+  // refilling the same approaches. Keep the initial nearby group.
+  float radius=PopulationRange;
+  if(lots.Count>0&&Abs(lotsRadius-radius)<1&&Flat(loc-lotsCenter).sqrMagnitude<250*250)return;
+  lotsRadius=radius;
   lotsCenter=loc;lots.Clear();
   foreach(var route in routes){
    int n=route.path.Length;
    for(int k=2;k<n-3;k+=4){
-    V p=route.path[k];if(Flat(p-loc).sqrMagnitude>1320*1320)continue;
+    V p=route.path[k];if(Flat(p-loc).sqrMagnitude>radius*radius)continue;
     Edge edge=new Edge(p,route.path[k+1],route.id,route.width){node=k};
     if(edge.len>.5f)lots.Add(edge);
    }
@@ -99,7 +105,7 @@ public partial class Rivals{
    foreach(var route in routes){
     for(int k=3;k<route.path.Length-3;k+=5){
      V p=route.path[k];float d=Flat(p-loc).sqrMagnitude;
-     if(d<=1320*1320||d>3800*3800)continue;
+     if(d<=radius*radius||d>3800*3800)continue;
      Edge e=new Edge(p,route.path[k+1],route.id,route.width){node=k};
      if(e.len>.5f)lots.Add(e);
     }
@@ -118,7 +124,19 @@ public partial class Rivals{
    sign=scatter.Next(2)==0?-1:1;dir=e.dir*sign;
    offset=e.width*(e.width>7?.54f:.49f);
    p=Ground(e.a+V.Cross(V.up,dir)*offset,.04f);
-   if((testing||!InTrafficView(p))&&FreeSpace(p,dir))return true;
+   if((testing||!InTrafficView(p))&&FreeSpace(p,dir)){
+    if(total>=18&&t<16&&BackedUp(p,dir))continue;
+    return true;
+   }
+  }
+  return false;
+ }
+ bool BackedUp(V p,V dir){
+  int stopped=0;
+  for(int i=1;i<seenCount;i++){
+   ref Seen o=ref seen[i];if(o.who.stoppedFor<2||V.Dot(dir,o.heading)<.4f)continue;
+   V d=o.p-Flat(p);
+   if(d.sqrMagnitude<180*180&&V.Dot(d,dir)>0&&++stopped>=2)return true;
   }
   return false;
  }

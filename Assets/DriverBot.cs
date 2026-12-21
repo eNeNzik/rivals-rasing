@@ -93,8 +93,8 @@ public partial class Rivals {
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrflow")>=0){
    bots=false;Drive();CheckPassing();
-   CheckSouthRoad();CheckStandstill();CheckFlow();CheckTurns();CheckSouthRoad(true);
-   Debug.Log("FLOW_DONE");Application.Quit();yield break;
+   CheckSouthRoad();CheckFlow();CheckTurns();CheckSouthRoad(true);
+   Record("traffic_probe_pass","southern road, two 180 second runs");Debug.Log("FLOW_DONE");Application.Quit();yield break;
   }
   bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
   owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();ToGarage();

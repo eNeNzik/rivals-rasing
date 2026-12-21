@@ -142,7 +142,7 @@ public partial class Rivals {
   EmptyStreet();ResetAt(80);
   Debug.Log($"TURN_PASS intermediate={choices} left={left} right={right} maxStep={worst:F3} maxYaw={heading:F2}");
   Record("turn_pass","independent street itineraries, both directions, bounded pose change");
-  CheckMotion();CheckTrafficJunctions();
+  CheckMotion();CheckTrafficJunctions();CheckPassing();CheckStandstill();
  }
 #if RR_VERIFY
  void SceneTraffic(int mode){

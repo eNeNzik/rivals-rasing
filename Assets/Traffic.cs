@@ -69,7 +69,7 @@ public partial class Rivals{
   }
   for(int i=commuters.Count-1;i>=0;i--){
    var b=commuters[i];
-   if(b.hp>0&&Flat(loc-b.position).sqrMagnitude>1600*1600&&!InTrafficView(b.position)&&Flat(b.origin-loc).sqrMagnitude>370*370){
+   if(b.hp>0&&Flat(loc-b.position).sqrMagnitude>Max(1600,lotsRadius)*Max(1600,lotsRadius)&&!InTrafficView(b.position)&&Flat(b.origin-loc).sqrMagnitude>370*370){
     if(TrySpot(out var edge,out int sign,out float offset,out V p,out V dir))Place(b,edge,sign,offset,p,dir);
    }
    if(b.hp>0)Civilian(dt,b,f,r);

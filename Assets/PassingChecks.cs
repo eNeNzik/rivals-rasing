@@ -69,11 +69,13 @@ public partial class Rivals {
  void CheckSouthRoad(bool live=false){
   EmptyStreet();PutCar(XZ(798.71f,-1238.69f),V.left);
   int oldC=civilLimit,oldF=freeLimit;bool oldTraffic=traffic,oldBots=bots;
-  civilLimit=200;freeLimit=100;bots=traffic=true;
+  // The fixed comparison keeps the old 1320 m pool and the same spawn
+  // sequence. Live mode uses the player's full 100 + 200 density settings.
+  civilLimit=200;freeLimit=100;bots=traffic=live;
   for(int k=0;k<400&&rivals.Count<100;k++)SpawnFree();
   for(int k=0;k<700&&commuters.Count<200;k++)SpawnTraffic();
   Ensure(commuters.Count==200&&rivals.Count==100,"south road density");
-  float maxWait=0;int maxCount=0,finalQueue=0,wrongLast=0;
+  float maxWait=0,afterClear=0;int maxCount=0,finalQueue=0,wrongLast=0;
   for(int j=0;j<3600;j++){
    if(j==600)PutCar(XZ(294.26f,-1336.59f),V.left);
    if(j==1400)PutCar(XZ(-139.17f,-1216.16f),V.left);
@@ -91,6 +93,7 @@ public partial class Rivals {
     if(b.offset<0&&b.stoppedFor>2)wrong++;
     if(b.stoppedFor>wait){wait=b.stoppedFor;worst=b;}
    }
+   if(j>=2400)afterClear=Max(afterClear,wait);
    finalQueue=stopped;wrongLast=wrong;maxCount=Max(maxCount,stopped);maxWait=Max(wait,maxWait);
    Debug.Log($"ROAD_TEST t={(j+1)/20} total={all} stopped={stopped} opposite={wrong} wait={wait:F1} worst={worst?.position}");
   }
@@ -100,7 +103,8 @@ public partial class Rivals {
    Debug.Log($"ROAD_WAIT {b.driverId} r={b.roam} {b.sign} pos={p} offset={b.offset:F1} pass={b.passId} angle={b.laneAngle:F2} speed={b.roadSpeed} returning={b.rejoining} gate={b.gate?.first?.driverId} dist={b.toGate:F1} blocked={b.exitBlocked} turn={b.cornering} target={b.junction.route} line={b.stopLine:F1} wait={b.stoppedFor:F1} limit={b.speedLimit:F1}");
   }
   civilLimit=oldC;freeLimit=oldF;traffic=oldTraffic;bots=oldBots;
-  Debug.Log($"ROAD_RESULT live={live} peak={maxCount} longest={maxWait:F1} end={finalQueue} opposing={wrongLast}");
+  Debug.Log($"ROAD_RESULT live={live} peak={maxCount} longest={maxWait:F1} end={finalQueue} opposing={wrongLast} after={afterClear:F1}");
+  Ensure(wrongLast==0&&afterClear<45,"sustained traffic deadlock "+live+" "+afterClear);
   Record("south_road",$"live={live} peak={maxCount} longest={maxWait:F1} end={finalQueue} opposing={wrongLast}");
   EmptyStreet();ResetAt(80);
  }
