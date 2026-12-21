@@ -47,7 +47,7 @@ public partial class Rivals {
   float tailGap=rear.position.x-tail.position.x-2*Fleet[tail.type].half;
   Debug.Log($"QUEUE gaps={frontGap:F2}/{rearGap:F2}/{tailGap:F2} speeds={first.roadSpeed}/{rear.roadSpeed}/{tail.roadSpeed}");
   Ensure(first.roadSpeed<.25f&&rear.roadSpeed<.25f&&tail.roadSpeed<.35f&&first.attack<=0,"queue stops");
-  Ensure(Min(frontGap,Min(rearGap,tailGap))>.75f&&Max(frontGap,Max(rearGap,tailGap))<5.5f&&Abs(rearGap-tailGap)>.3f,"individual following gaps");
+  Ensure(Min(frontGap,Min(rearGap,tailGap))>2.65f&&Max(frontGap,Max(rearGap,tailGap))<3.85f&&Abs(rearGap-tailGap)>.08f,"individual following gaps");
   Ensure(damage==0&&Flat(loc-start).magnitude<.02f,"no free road ram");
   RemoveAt(commuters,commuters.IndexOf(parked));
   for(int i=0;i<335;i++)TrafficFixtureStep();

@@ -32,6 +32,33 @@ public partial class Rivals {
   var t=list[ix];distance=sign*(t.enter-s);
   return distance<65?t.gate:null;
  }
+ // On a shallow fork the normal 14 m stop line can put a waiting
+ // nose directly across the outgoing street. Find the end of the shared
+ // pavement by sampling the actual incoming and outbound lane centres.
+ float StopLine(Vehicle b,Junction gate){
+  float stop=14;
+  var road=routes[b.roam];
+  foreach(var t in road.choices){
+   if(t.gate!=gate)continue;
+   StreetAt(road,t.enter,b.sign,out V inbound,out _);
+   var next=routes[t.route];
+   for(int sign=-1;sign<=1;sign+=2){
+    StreetAt(next,t.exit,sign,out V outbound,out _);
+    if(V.Dot(inbound,outbound)>-.52f)continue;
+    float extent=sign>0?Extent(next)-t.exit:t.exit;
+    if(extent<10)continue;
+    for(float d=stop-5;d<=38;d+=2){
+     V incoming=StreetAt(road,t.enter-b.sign*d,b.sign,out V f,out _);
+     incoming+=V.Cross(V.up,f)*road.width*.49f;
+     float u=Clamp(V.Dot(incoming-gate.center,outbound),0,extent);
+     V outgoing=StreetAt(next,t.exit+sign*u,sign,out V dir,out _);
+     outgoing+=V.Cross(V.up,dir)*next.width*.49f;
+     if((outgoing-incoming).sqrMagnitude<4.5f*4.5f)stop=Max(stop,d+6);
+    }
+   }
+  }
+  return stop;
+ }
  static void ResetGate(Vehicle b,Junction gate){
   b.gate=gate;b.waiting=b.scanExit=b.gateWait=b.heldFor=b.arcShift=0;b.exitBlocked=b.admitted=false;
  }
@@ -41,16 +68,18 @@ public partial class Rivals {
    var b=seen[i].who;if(b.hp<=0||b.roam<0||b.pace<=0)continue;
    if(!b.cornering){
     var next=NearestGate(routes[b.roam],b.roadS,b.sign,8,out b.toGate);
-    if(next!=b.gate)ResetGate(b,next);
+    if(next!=b.gate){
+     ResetGate(b,next);b.stopLine=next!=null?StopLine(b,next):14;
+    }
    }
    var g=b.gate;if(g==null)continue;
    // An arriving vehicle needs space *after* the crossing. Do not award
    // the slot to a car behind another car on the same approach.
    // At the apex the next approach may start rolling from its stop line.
    // The departing car still occupies its measured footprint during the handoff.
-   if(b.cornering?b.turnU>.55f:b.toGate< -1)continue;
-   bool inside=b.cornering||b.toGate<12;
-   if(!inside&&(b.exitBlocked||b.gateWait>0||b.toGate>38))continue;
+   if(b.cornering?b.turnU>(b.stopLine>14?.91f:.55f):b.toGate< -1)continue;
+   bool inside=b.cornering||b.toGate<b.stopLine-2;
+   if(!inside&&(b.exitBlocked||b.gateWait>0||b.toGate>b.stopLine+24))continue;
    if(!inside){
     bool behind=false;
     for(int j=1;j<seenCount;j++){
@@ -61,7 +90,7 @@ public partial class Rivals {
     }
     if(behind){b.admitted=false;continue;}
    }
-   float score=inside?-500: b.admitted?-400:b.toGate-Min(340,b.waiting*3);
+   float score=inside?-500: b.admitted?-400:b.toGate-b.stopLine-Min(340,b.waiting*3);
    if(score>g.score||score==g.score&&g.first!=null&&g.first.driverId<b.driverId)continue;
    g.first=b;g.score=score;
   }
@@ -158,11 +187,11 @@ public partial class Rivals {
  }
  float GateSpeed(Vehicle b,float dt){
   var g=b.gate;
-  if(g==null||b.roam<0||b.cornering||b.toGate<12)return 999;
+  if(g==null||b.roam<0||b.cornering||b.toGate<b.stopLine-2)return 999;
   b.gateWait=Max(0,b.gateWait-dt);
-  if(b.toGate<24&&b.roadSpeed<3)b.waiting+=dt;
+  if(b.toGate<b.stopLine+10&&b.roadSpeed<3)b.waiting+=dt;
   b.scanExit-=dt;
-  if(b.toGate<35&&b.scanExit<=0){
+  if(b.toGate<b.stopLine+21&&b.scanExit<=0){
    b.scanExit=b.exitBlocked?.31f:.17f;
    GatherStops(b);b.exitBlocked=!SelectExit(b);
   }
@@ -175,7 +204,7 @@ public partial class Rivals {
   }
   b.admitted=ready;
   if(ready)return 999;
-  float free=Max(0,b.toGate-14);
+  float free=Max(0,b.toGate-b.stopLine);
   return free<.09f?0:Min(free*2,Sqrt(14*free));
  }
  // A new obstacle may appear after committing to the bend. Build the

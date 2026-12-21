@@ -213,12 +213,13 @@ public partial class Rivals {
     // Leave enough room for a rolling turn out of a stationary queue.
     // Once the adjacent lane is clear we can spend this space on the arc.
     bool pullingOut=b.passing&&a.driverId==b.passId;
-    float margin=forward<.5f&&!contest?4.15f+gap*.19f:gap;
+    float standstill=2.72f+(b.queueGap-1.45f)*.2f;
+    float margin=contest?gap:facing<-.55f?4.4f:Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
     float free=Max(0,room-margin),rolling=Max(0,forward);
     float slow=Sqrt(rolling*rolling+2*(contest?18:8)*free);
     if(free<=Max(6,speed*.73f))slow=Min(slow,rolling+free*1.1f);
     if(free<=.12f)slow=Min(slow,rolling);
-    if(pullingOut)slow=Max(slow,rolling+Min(5.4f,2.4f+.65f*Max(0,room)));
+    if(pullingOut)slow=Max(slow,rolling+Min(5.4f,2.2f+.44f*Max(0,room)));
     if(forward< -2&&d>8&&a!=car&&a.hp>0&&!a.civil&&contest)slow=Max(slow,4);
     limit=Min(limit,slow);
    }

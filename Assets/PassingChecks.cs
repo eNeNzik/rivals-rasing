@@ -21,7 +21,7 @@ public partial class Rivals {
    float start=b.roadS,low=b.offset;bool before=false;
    for(int i=0;i<700;i++){
     TrafficFixtureStep();
-    if(o.roadS<b.roadS){before|=b.passing;low=Min(low,b.offset);}
+    if(o.roam==b.roam&&!o.cornering&&o.roadS<b.roadS){before|=b.passing;low=Min(low,b.offset);}
    }
    Debug.Log($"OPPOSING civil={civil} early={before} low={low} moved={start-b.roadS} now={b.offset} hp={b.hp}/{o.hp} other={o.position}");
   }
@@ -56,7 +56,7 @@ public partial class Rivals {
   for(int i=1;i<seenCount;i++){
    var b=seen[i].who;V p=seen[i].p;
    if(b.stoppedFor<12||p.x< -480||p.x>1060||p.z> -1030||p.z< -1550)continue;
-   Debug.Log($"ROAD_WAIT {b.driverId} r={b.roam} {b.sign} pos={p} offset={b.offset:F1} pass={b.passId} gate={b.gate?.first?.driverId} dist={b.toGate:F1} blocked={b.exitBlocked} turn={b.cornering} wait={b.stoppedFor:F1} limit={b.speedLimit:F1}");
+   Debug.Log($"ROAD_WAIT {b.driverId} r={b.roam} {b.sign} pos={p} offset={b.offset:F1} pass={b.passId} gate={b.gate?.first?.driverId} dist={b.toGate:F1} blocked={b.exitBlocked} turn={b.cornering} target={b.junction.route} line={b.stopLine:F1} wait={b.stoppedFor:F1} limit={b.speedLimit:F1}");
   }
   Record("south_road",$"peak={maxCount} longest={maxWait:F1}");
   EmptyStreet();ResetAt(80);

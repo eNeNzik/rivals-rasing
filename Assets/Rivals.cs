@@ -21,7 +21,7 @@ public partial class Rivals : MonoBehaviour {
   public TurnOption junction;
   public Bend bend;
   public Junction gate;
-  public float stoppedFor,toGate,waiting,scanExit,gateWait,heldFor,arcShift,arcCheck;
+  public float stopLine=14,stoppedFor,toGate,waiting,scanExit,gateWait,heldFor,arcShift,arcCheck;
   public bool exitBlocked,admitted;
   public Transform body,plates;public string nick;public NameLines tag;public V position,origin;public float skipped;public bool leaving; public List<Transform> wheels=new List<Transform>();
   public Vehicle opponent;public float nextDuel,huntDelay,burn,flare,fuel=1,burst,nosDelay,driftYaw,extraSpeed;

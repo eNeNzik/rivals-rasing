@@ -41,7 +41,7 @@ public partial class Rivals {
   // Include the vehicle length, a merge gap and the distance travelled
   // while steering back. Never infer an open return slot from a stopped lead.
   float end=Max(0,room)+5.6f;
-  if(b.roam>=0&&room<3.8f&&b.roadSpeed<1)return false;
+  if(b.roam>=0&&room<2.52f&&b.roadSpeed<1)return false;
   float leadSpeed=Clamp(leaderSpeed,0,cruise*.86f);
   if(leadSpeed>1)end+=leadSpeed*Min(6,(end+8)/Max(2,cruise-leadSpeed));
   float span=end;
