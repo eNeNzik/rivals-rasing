@@ -63,7 +63,7 @@ sealed partial class Host {
    float hp=a.p.hp;
    a.car.speed=4;
    var second=SweepDriver(a,result,new(0,-2));
-   bool solid=second.Y< -3&&a.p.hp==hp;
+   bool solid=obstacle.car.z-second.Y>=3.12f&&a.p.hp==hp;
    bool wasCivil=cfg.civilianCollision,wasBots=cfg.botCollision;
    cfg.civilianCollision=cfg.botCollision=false;
    bool off=SweepDriver(a,new(0,-6),new(0,6)).Y==6;
@@ -191,6 +191,16 @@ static class NetChecks {
    var receipt=await Until(v,"garage");
    Check(!receipt.flag&&receipt.n==304,"hybrid with position enabled stays online");
    v.Dispose();host.Stop();await running;
+  }
+  opt.savePosition=false;
+  using(var host=new Host(opt)){
+   var running=host.Run();var (u,w)=await Join(host,vault);
+   await Drive(u);host.StageTrip(w.id,45);
+   var atDoor=await Until(u,"jump");
+   await u.Write(new(){op="depot",epoch=atDoor.epoch,flag=false});
+   var receipt=await Until(u,"garage");
+   Check(receipt.flag&&receipt.n==0,"non-deposit return exits hybrid without saving position");
+   u.Dispose();host.Stop();await running;
   }
   string log=File.ReadAllText("logs/server.log");
   Check(log.Contains("contact #")&&log.Contains("wreck #")&&log.Contains("depot #")&&log.Contains("race finish"),"server session and impact log");
