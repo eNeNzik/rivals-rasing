@@ -56,6 +56,7 @@ sealed partial class Host {
   }
   return false;
  }
+ static float ClearanceMargin(RRCar car)=>car.race!=0?.09f:.27f;
  bool OpenLine(Bot b,float lane,float length,float seconds,float gap){
   // A leader already committed to this same merge slot takes priority.
   // The guard remains until it is aligned even if its predicted ETA slipped.
@@ -68,7 +69,7 @@ sealed partial class Host {
    if(o.ahead< -6&&o.speed<=b.car.speed||o.ahead>length+7+Max(0,-o.speed)*seconds)continue;
    // Never count on the oncoming vehicle stopping for us.
    if(o.speed< -1&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
-   if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+.12f)return false;
+   if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+ClearanceMargin(b.car)+.1f)return false;
    if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6)return false;
    if((lane-o.side)*(b.lane-o.side)<0&&Abs(o.ahead-length)<6)return false;
   }
@@ -93,7 +94,7 @@ sealed partial class Host {
   float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
   RRCar leader=null;bool trackBlock=false;
   foreach(var o in traffic){
-   if(o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+(racing?.09f:.27f))continue;
+   if(o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
    // A crossing car that has cleared the lane by arrival is not a queue.
    if(o.ahead>9&&Abs(V.Dot(o.velocity,Right(along)))>2.5f&&Abs(V.Dot(o.front,along))<.64f){
     float dt=Math.Clamp(o.ahead/Max(3,c.speed),.15f,2);
