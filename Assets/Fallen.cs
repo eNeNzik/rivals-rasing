@@ -148,7 +148,7 @@ public partial class Rivals {
   }
  }
  void PushDebris(Vehicle driver,V start,V end,V f,float half,float width,float speed){
-  if(fallenBodies.Count==0)return;
+  if(online||fallenBodies.Count==0)return;
   V step=Flat(end-start);
   if(step.sqrMagnitude<1e-9f||speed<.01f)return;
   end=Flat(end);

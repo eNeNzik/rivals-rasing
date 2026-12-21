@@ -128,7 +128,7 @@ sealed class Vault {
  }
 }
 static class LocalBridge {
- internal static bool Forward(string op)=>op is "frame" or "jump" or "garage" or "depotDenied" or "score" or "text" or "invite" or "revoke" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired";
+ internal static bool Forward(string op)=>op is "frame" or "jump" or "garage" or "depotDenied" or "score" or "text" or "invite" or "revoke" or "grid" or "race" or "cancel" or "shop" or "error" or "prop" or "loose" or "reset" or "hit" or "pong" or "finish" or "leave" or "repaired";
  // Reserved for the child's local stdin/stdout. No remote packet can invoke a file operation.
  static RRPacket Input()=>JsonSerializer.Deserialize<RRPacket>(Console.ReadLine()??throw new EndOfStreamException(),Wire.Json);
  static void Output(RRPacket p)=>Console.WriteLine(Wire.Encode(p));

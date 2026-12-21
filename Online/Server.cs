@@ -87,6 +87,8 @@ sealed class Peer {
  public int epoch,seq,holdId,gate=1;
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
  public float credit;
+ public readonly Dictionary<int,int> revisions=new();
+ public double nextSurvey;
  public System.Numerics.Vector2 heading;
  public bool driving,closed;
  public double leaveBy,lastCorrectionLog=-10;
@@ -228,7 +230,6 @@ sealed partial class Host:IDisposable {
   a.Send(new(){op="welcome",id=p.id,code=code,name=cfg.serverName,mask=Mask(a),home=p.home,shared=Local,savePosition=cfg.savePosition,
    flag=resume,listed=cfg.showPlayers,friends=cfg.friends,admin=CanAdmin(a),garage=Local?null:p.garage,weather=cfg.weather,level=cfg.difficulty,k=cfg.maxPlayers});
   if(resume){a.driving=true;a.car.parked=false;a.car.model=p.car;a.car.paint=p.paint;Jump(a,p.x,p.z,p.yaw,"resume");}
-  foreach(var batch in broken.Values.Chunk(256))a.Send(new(){op="prop",props=batch});
   Log($"join #{p.id} {name}");return null;
  }
  void ClearRun(Peer a){

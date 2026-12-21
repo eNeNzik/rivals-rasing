@@ -39,6 +39,9 @@ public partial class Rivals{
   float best=0;V from=Flat(escapeFrom.GetValueOrDefault());
   foreach(int id in ids){
    if(broken.Contains(id))continue;var b=barriers[id];
+   // Online, the host tests the full swept path against the prop and
+   // sends velocity loss and damage once. Keep blocking low-speed nudges.
+   if(online&&loose.ContainsKey(id)&&vel.magnitude>=RRDebris.MinSpeed(b.kind))continue;
    for(int k=-1;k<=1;k++){
     float z=k*CarSpec.axle;V v=b.Separation(center+f*z,1.08f);
     if(v.sqrMagnitude<=Max(best,1e-10f))continue;
@@ -53,10 +56,7 @@ public partial class Rivals{
  }
  float damage,impactDelay,shake,slip;
  Mesh panel;V[] undamaged;
- static float CrashLoss(float speed){
-  float s=Clamp01((speed-2)/32);
-  return .02f+.12f*s+.27f*s*s;
- }
+ static float CrashLoss(float speed)=>TrafficPhysics.ImpactLoss(speed);
  void Impact(float amount,V normal,V f,float axle,string source="test",bool separatePair=false){
   if(amount<3.8f||impactDelay>0&&!separatePair)return;
   impactDelay=.45f;shake=Min(.2f,amount*.008f);

@@ -14,7 +14,7 @@ sealed partial class Host {
   public double start;
  }
  readonly List<Bot> ai=new();
- readonly Dictionary<int,RRPoint> broken=new();
+
  readonly Dictionary<(int,int),List<RRPoint>> solids=new();
  readonly Dictionary<(int,int),double> impacts=new();
  IEnumerable<RRCar> Cars()=>peers.Values.Where(a=>a.driving).Select(a=>a.car).Concat(ai.Select(b=>b.car));
@@ -36,6 +36,16 @@ sealed partial class Host {
     list.Add(o);
    }
   }
+  if(world.version!=RRPacket.Map||world.racers?.Length!=world.speed.Length||world.traffic==null||
+     world.forest==null||world.forest.Length%3!=0)throw new InvalidDataException("Valdoria.json geometry version");
+  for(int i=0;i<world.forest.Length;i+=3){
+   var o=new RRPoint{x=world.forest[i],z=world.forest[i+1],w=world.forest[i+2],id=-1};
+   var (x,y)=Cell(Pos(o)-new V(4));var (xx,yy)=Cell(Pos(o)+new V(4));
+   for(int k=x;k<=xx;k++)for(int j=y;j<=yy;j++){
+    if(!solids.TryGetValue((k,j),out var list))solids[(k,j)]=list=new();
+    list.Add(o);
+   }
+  }
   IndexRoadEnds();
   Spawn();
  }
@@ -51,20 +61,8 @@ sealed partial class Host {
    var f=Unit(Point(road,ix+sign)-Point(road,ix));
    var v=Point(road,ix)+Right(f)*road.width*.49f;
    var bot=new Bot{index=ix+sign,road=road,sign=sign,lane=road.width*.49f,offset=road.width*.49f,speed=civil?13+i%7:21+i%9};
-   bot.car=new(){id=--serial,kind=civil?1:2,model=i%(civil?10:12),name=civil?"":$"Velo{-serial}",hp=civil?.51f:1,x=v.X,z=v.Y,yaw=Yaw(f)};
+   bot.car=new(){id=--serial,kind=civil?1:2,model=i%(civil?world.traffic.Length:world.racers.Length),name=civil?"":$"Velo{-serial}",hp=civil?.51f:1,x=v.X,z=v.Y,yaw=Yaw(f)};
    ai.Add(bot);
-  }
- }
- void Props(V from,V to,RRCar c){
-  int n=(int)Ceiling(V.Distance(from,to)/1.6f);
-  var dir=Dir(c.yaw);
-  for(int i=1;i<=n;i++){
-   var pt=V.Lerp(from,to,i/(float)n);
-   foreach(var o in Obstacles(pt)){
-    if(string.IsNullOrEmpty(o.kind)||broken.ContainsKey(o.id)||!Touches(pt+dir*1.3f,o,1.2f))continue;
-    var fallen=new RRPoint{id=o.id,x=o.x,z=o.z,yaw=c.yaw,w=c.speed,kind=o.kind};
-    broken[o.id]=fallen;Broadcast(new(){op="prop",props=[fallen]});
-   }
   }
  }
  bool Collision(RRCar a,RRCar b){
@@ -96,7 +94,9 @@ sealed partial class Host {
   // Even at a low server tick rate, no bot can skip the width of a car.
   int steps=TireMotion.Substeps(dt);
   for(int step=0;step<steps;step++){
-   foreach(var b in ai)DriveBot(b,cars,dt/steps,t);
+   double slice=t-(steps-step-1)*dt/steps;
+   DebrisStep(dt/steps,slice);
+   foreach(var b in ai)DriveBot(b,cars,dt/steps,slice);
    for(int i=0;i<cars.Length;i++)for(int j=0;j<i;j++)
     if(V.DistanceSquared(Pos(cars[i]),Pos(cars[j]))<26)Crash(cars[i],cars[j],t);
   }
@@ -113,8 +113,10 @@ sealed partial class Host {
    frameBatch.Add(p.car);
   }
   foreach(var a in peers.Values){
+   SendChanges(a,t);
    a.link.Enqueue(frameBatch.Build(a,t,Mask(a),Cool(a),cfg.weather,CanAdmin(a),cfg.friends));
    if(a.car.race>0)RaceUpdate(a,games[a.car.race],t);
   }
+  changes.Clear();
  }
 }

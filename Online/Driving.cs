@@ -19,7 +19,7 @@ sealed partial class Host {
   var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
   p.onRoad=a.driving;
-  if(reason!="correction")a.car.warp++;
+  if(reason!="correction"){a.car.warp++;a.nextSurvey=0;}
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;
@@ -40,7 +40,7 @@ sealed partial class Host {
    for(int k=-3;k<=3;k++){
     V q=mid+Right(f)*(k*r.width*.22f);
     float cost=V.DistanceSquared(at,q);
-    if(cost>=best||!Allowed(a,q)||Cars().Any(c=>c!=a.car&&V.DistanceSquared(Pos(c),q)<36)||Obstacles(q).Any(o=>!broken.ContainsKey(o.id)&&Touches(q,o,2.5f)))continue;
+    if(cost>=best||!Allowed(a,q)||FallenAt(q,f,2.7f,1.1f)||Cars().Any(c=>c!=a.car&&V.DistanceSquared(Pos(c),q)<36)||Obstacles(q).Any(o=>!broken.ContainsKey(o.id)&&Touches(q,o,2.5f)))continue;
     best=cost;choice=q;dir=f;
    }
   }
@@ -148,7 +148,8 @@ sealed partial class Host {
   if(!a.driving)return;
   distance=V.Distance(old,next);
   if(!exiting){
-   if(distance>.01f)Props(old,next,a.car);
+   if(distance>.01f)Props(old,next,a.car,Now);
+   if(!a.driving)return;
    if(p.hp<=0){Hurt(a,1);return;}
    if(distance>0&&(a.car.race==0||games[a.car.race].rules.allowRepair)&&world.pumps.Any(o=>!Inside(old,o,1.87f,4.85f)&&Inside(next,o,1.87f,4.85f))){
     p.hp=1;a.Send(new(){op="repaired"});

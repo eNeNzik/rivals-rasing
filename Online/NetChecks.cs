@@ -389,6 +389,7 @@ static partial class NetChecks {
   using(var test=new Host(opt))Check(test.CheckRoadMotion(),"20s per direction on every road without circling");
   string log=File.ReadAllText("logs/server.log");
   Check(log.Contains("contact #")&&log.Contains("wreck #")&&log.Contains("depot #")&&log.Contains("race finish"),"server session and impact log");
+  await TestSharedObjects();
   Console.WriteLine("NET_TEST_PASS");
  }
 }

@@ -20,7 +20,6 @@ public partial class Rivals {
  RRPacket pendingJump,invitation;
  RRCar[] netCars=Array.Empty<RRCar>();
  readonly Dictionary<int,Vehicle> remote=new Dictionary<int,Vehicle>();
- readonly Dictionary<int,RRPoint> netProps=new Dictionary<int,RRPoint>();
  readonly List<string> messages=new List<string>(),consoleMessages=new List<string>();
  readonly HashSet<int> mutedIds=new HashSet<int>();
  readonly HashSet<int> visibleIds=new HashSet<int>();
@@ -110,7 +109,7 @@ public partial class Rivals {
   banking=false;
   if(!online)return;
   historyByCar.Clear();playback=new PlaybackClock();
-  remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
+  remote.Clear();ClearNetProps();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
   unbanked=0;ToGarage();RestoreSave(offline,false);offline=null;online=false;LightSetup();Save();Record("offline");
   if(reason!="")netPage=1;
  }
@@ -128,7 +127,7 @@ public partial class Rivals {
    var m=pendingJump;pendingJump=null;ApplyJump(m);netFadeIn=now+.5f;
   }
   playback.Step(Time.unscaledDeltaTime);
-  if(driving&&!wrecked)ShowNetwork(Time.unscaledDeltaTime);
+  if(driving){DrawProps();if(!wrecked)ShowNetwork(Time.unscaledDeltaTime);}
   if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
    sendAt=now+.031f;
    SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
@@ -165,10 +164,20 @@ public partial class Rivals {
     if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
    case "prop":
-    if(p.props!=null)foreach(var item in p.props){
-     if(!loose.ContainsKey(item.id))continue;
-     netProps[item.id]=item;if(driving)ApplyProp(item);
-    }break;
+    if(p.props!=null)foreach(var item in p.props)ReceiveProp(item);
+    break;
+   case "loose":
+    if(!driving||wrecked||p.epoch!=epoch||!float.IsFinite(p.amount+p.speed+p.hp+p.x+p.z))break;
+    vel*=Clamp(p.amount,.7f,1);actual=vel.magnitude;
+    shake=Max(shake,Min(.088f,p.speed*.003f));Cue(0,Clamp01(p.speed/32)*.72f);
+    if(p.hp<1-damage){
+     var f=Q.Euler(0,angle,0)*V.forward;
+     V normal=XZ(p.x,p.z).normalized;
+     damage=Clamp01(1-p.hp);
+     Dent(car,ref panel,ref undamaged,normal,f,-Sign(V.Dot(normal,f))*CarSpec.axle,Clamp01(p.speed/68),damage);
+     CheckWreck();
+    }
+    break;
    case "depotDenied":netPark=banking=false;Notify(T("Зупиніться біля в’їзду","Stop near the entrance"));break;
    case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
    case "garage":
@@ -258,17 +267,13 @@ public partial class Rivals {
   completed=offline.mask;home=offline.home;difficulty=offline.difficulty;weather=offline.weather;
   online=false;try{Save();}finally{online=true;completed=mask;home=depot;difficulty=mode;weather=sky;}
  }
- void ApplyProp(RRPoint item){
-  V f=Q.Euler(0,item.yaw,0)*V.forward;
-  KnockDown(item.id,-f,f*Clamp(item.w,1,100),null);
- }
  void ApplyJump(RRPacket p){
   netPark=false;resetCool=Clamp(p.cool,0,5);
   if(!driving){
    home=Clamp(p.home,0,3);
    if(p.n>=0&&p.n<12&&Owned(p.n)&&selected!=p.n)SelectCar(p.n);
    pickingGarage=false;Drive();validCash=0;
-   foreach(var item in netProps.Values)ApplyProp(item);
+   RestoreNetProps();
    if(p.text=="drive"){SaveClaim();return;}
    CloseDoor();
   }

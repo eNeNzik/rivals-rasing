@@ -132,7 +132,7 @@ sealed partial class Host {
   }
   b.stuck=0;c.yaw=yaw;
   if(b.passing)b.clear-=V.Dot(next-p,along);
-  Props(p,next,c);Place(c,next);
+  Props(p,next,c,t);Place(c,next);
   if(c.hp<1&&(!racing||games[c.race].rules.allowRepair)&&world.pumps.Any(o=>Inside(next,o,1.87f,4.85f)))c.hp=civil?.51f:1;
  }
  bool CanBack(RRCar c,RRCar[] cars,V q){

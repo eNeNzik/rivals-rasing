@@ -35,5 +35,9 @@ internal static class TrafficPhysics {
   float decel=contest?24:civil?11:14;
   return MoveTowards(current,wanted,(wanted<current?decel:accel)*dt);
  }
+ public static float ImpactLoss(float speed){
+  float s=Clamp((speed-2)/32,0,1);
+  return .02f+.12f*s+.27f*s*s;
+ }
  public static float YawRate(bool civil)=>civil?74:86;
 }

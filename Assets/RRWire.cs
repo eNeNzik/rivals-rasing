@@ -34,6 +34,18 @@ using System;
  public float x,z,yaw,hp=1,speed;
  public bool ghost,friend,parked;
 }
+// The pole pivots about (x,z). yaw specifies its fall direction, yaw-spin
+// preserves the orientation of asymmetric pieces on reactivation. All times
+// use the monotonic clock of this server session, never the local wall clock.
+[Serializable] public class RRDebris {
+ public int id,revision;
+ public string kind;
+ public float x,z,yaw,twist,vx,vz,omega,arc,duration;
+ public double born,stamp;
+ public bool sleeping;
+ public bool Heavy=>kind=="lamp"||kind=="citylamp";
+ public static float MinSpeed(string name)=>name=="lamp"||name=="citylamp"?3.8f:1.2f;
+}
 [Serializable] public class RRPacket {
  public const int Protocol=4,Map=2,Content=1;
  public string op,text,name,key,proof,pin,pass,version,code;
@@ -42,6 +54,6 @@ using System;
  public bool flag,shared,savePosition,friends,admin,listed;
  public double stamp;
  public RRCar[] cars;
- public RRPoint[] props;
+ public RRDebris[] props;
  public RRGarage garage;
 }

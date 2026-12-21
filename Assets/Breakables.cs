@@ -92,7 +92,7 @@ public partial class Rivals {
   return true;
  }
  bool Topple(int id,V normal){
-  if(!KnockDown(id,normal,vel,car))return false;
+  if(online||!KnockDown(id,normal,vel,car))return false;
   bool heavy=loose[id].debris.heavy;
   float speed=vel.magnitude;
   vel*=heavy?.79f:.95f;shake=heavy?.088f:.04f;
@@ -100,6 +100,7 @@ public partial class Rivals {
   return true;
  }
  void Fall(float dt){
+  if(online)return;
   SlideDebris(dt);
   for(int i=falling.Count-1;i>=0;i--){
    var p=falling[i];p.time+=dt;float u=Clamp01(p.time/p.fall);
