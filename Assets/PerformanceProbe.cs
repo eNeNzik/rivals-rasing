@@ -5,7 +5,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using V=UnityEngine.Vector3;
-using Watch=System.Diagnostics.Stopwatch;
+using BenchTimer=System.Diagnostics.Stopwatch;
 using Process=System.Diagnostics.Process;
 public partial class Rivals {
  [Serializable] class FrameReport {
@@ -39,30 +39,30 @@ public partial class Rivals {
    proc.Refresh();double core=proc.TotalProcessorTime.TotalSeconds;
    int gc=GC.CollectionCount(0);
    result.beginUtc=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-   long start=Watch.GetTimestamp(),previous=start,logic=0;
+   long start=BenchTimer.GetTimestamp(),previous=start,logic=0;
    for(int i=0;i<n;i++){
-    long before=Watch.GetTimestamp();
+    long before=BenchTimer.GetTimestamp();
     var target=Along(dist[index]+22,1,out _);
     float err=V.SignedAngle(Quaternion.Euler(0,angle,0)*V.forward,target-loc,V.up);
     Fall(1f/60);
     Sim(1f/60,actual<32?1:0,Mathf.Clamp(err*.084f,-1,1),false,false);
     if(wrecked)throw new Exception("Benchmark driver wrecked");
     Ensure(float.IsFinite(loc.x+loc.z+actual),"benchmark finite");
-    logic+=Watch.GetTimestamp()-before;
+    logic+=BenchTimer.GetTimestamp()-before;
     yield return null;
-    long stamp=Watch.GetTimestamp();
-    times[i]=(stamp-previous)*1000f/Watch.Frequency;previous=stamp;
+    long stamp=BenchTimer.GetTimestamp();
+    times[i]=(stamp-previous)*1000f/BenchTimer.Frequency;previous=stamp;
     if(result.gcMarkersMs>=0)result.gcMarkersMs+=collector.elapsedNanoseconds/1e6;
    }
    result.endUtc=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
    result.collections=GC.CollectionCount(0)-gc;
    proc.Refresh();result.cpuSeconds=proc.TotalProcessorTime.TotalSeconds-core;
-   result.wallSeconds=(previous-start)/(double)Watch.Frequency;
+   result.wallSeconds=(previous-start)/(double)BenchTimer.Frequency;
    result.rss=proc.WorkingSet64;result.managed=GC.GetTotalMemory(false);
    result.nativeAndManaged=Profiler.GetTotalAllocatedMemoryLong();
    result.graphicsEstimate=Profiler.GetAllocatedMemoryForGraphicsDriver();
    result.fps=n/result.wallSeconds;result.meanMs=result.wallSeconds*1000/n;
-   result.meanSimMs=logic*1000d/Watch.Frequency/n;
+   result.meanSimMs=logic*1000d/BenchTimer.Frequency/n;
    Array.Sort(times);result.low1=1000/times.Skip(n-n/100).Average();
    result.p95Ms=times[n*95/100-1];result.p99Ms=times[n*99/100-1];result.maxMs=times[n-1];
    Debug.Log("RR_FRAME "+JsonUtility.ToJson(result));
