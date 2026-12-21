@@ -127,7 +127,7 @@ sealed partial class Host {
    for(int j=1;j<cars.Length;j++)for(int k=0;k<j;k++){
     if(Vector2.DistanceSquared(Pos(cars[j]),Pos(cars[k]))>26)continue;
     if(Crash(cars[j],cars[k],i/60.0)){
-     if(bumps==0)Console.WriteLine($"First contact step={i} a={j} b={k}");
+     if(bumps==0){Console.WriteLine($"First contact step={i} a={j} b={k}");PrintField();}
      bumps++;
     }
    }
@@ -216,6 +216,11 @@ static class NetChecks {
   Directory.CreateDirectory(folder);Directory.SetCurrentDirectory(folder);
   var opt=new Options{port=0,bind="127.0.0.1",maxPlayers=0,civilians=5,racers=2};
   var vault=new Vault();var vault2=new Vault();
+  using(var queues=new Host(new Options{port=0,bind="127.0.0.1",racers=0,civilians=0})){
+   bool stopped=queues.MixedQueue(false),moving=queues.MixedQueue(true);
+   Check(stopped,"mixed standing queue on a bend");
+   Check(moving,"mixed approaching traffic on a bend");
+  }
   int first;
   using(var host=new Host(opt)){
    foreach(int kind in new[]{1,2}){
@@ -339,10 +344,6 @@ static class NetChecks {
    u.Dispose();host.Stop();await running;
   }
   opt.racers=opt.civilians=0;
-  using(var queues=new Host(opt)){
-   Check(queues.MixedQueue(false),"mixed standing queue on a bend");
-   Check(queues.MixedQueue(true),"mixed approaching traffic on a bend");
-  }
   foreach(bool started in new[]{false,true}){
    using var host=new Host(opt);var running=host.Run();
    var (driver,login)=await Join(host,new(),7);var (watcher,watch)=await Join(host,new(),8);

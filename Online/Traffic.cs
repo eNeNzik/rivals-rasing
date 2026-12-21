@@ -55,9 +55,16 @@ sealed partial class Host {
   }
   // Two queued cars should not both take the same opening in one tick.
   foreach(var other in ai){
-   if(other==b||!other.passing||other.road!=b.road||Abs(lane-other.avoid*b.sign*other.sign)>2.4f)continue;
+   if(other==b||other.road!=b.road||other.car.hp<=0||!Collision(b.car,other.car))continue;
+   bool merging=Abs(other.lane-other.offset)>1.1f;
+   if(!other.passing&&!merging)continue;
    V d=Pos(other.car)-Pos(b.car);
-   if(d.LengthSquared()<18*18&&V.Dot(d,Dir(b.car.yaw))>-6)return false;
+   if(d.LengthSquared()>24*24||V.Dot(d,Dir(b.car.yaw))< -6)continue;
+   // Different outbound lines can still need the very same merge slot.
+   // Keep a following car in line until the first car has some headway.
+   if(b.sign==other.sign&&Abs(b.lane-other.lane)<2.6f)return false;
+   float target=other.passing?other.avoid:other.lane;
+   if(Abs(lane-target*b.sign*other.sign)<2.55f)return false;
   }
   return RoadClear(b,lane,length);
  }
