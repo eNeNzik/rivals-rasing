@@ -169,7 +169,7 @@ static class LocalBridge {
   if(welcome.code!=null){
    book.recovery[pin]=welcome.code;Wire.Save(file,book);welcome.code=null;
   }
-  Output(welcome);
+  welcome.pin=pin;Output(welcome);
   var sending=Task.Run(async()=>{
    while(true){var p=Input();await link.Write(p);if(p.op=="bye")return;}
   });

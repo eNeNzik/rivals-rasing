@@ -45,7 +45,7 @@ public partial class Rivals{
   float z=Min(Screen.width/1600f,Screen.height/900f);
   pointer=new Vector2(800+(Input.mousePosition.x-Screen.width*.5f)/z,450+(Screen.height*.5f-Input.mousePosition.y)/z);
   if(mapOpen&&mapFocus>=0&&pointer==previousPointer)pointer=new Vector2(-1,-1);else previousPointer=pointer;
-  down=Input.GetMouseButton(0);if(Input.GetMouseButtonDown(0))pressStart=pointer; if(Input.GetMouseButtonUp(0)&&(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked)){clicking=true;DrawUI();clicking=false;}
+  down=Input.GetMouseButton(0);if(Input.GetMouseButtonDown(0))pressStart=pointer; if(Input.GetMouseButtonUp(0)&&(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked||online||netPage>0)){clicking=true;DrawUI();clicking=false;}
  }
- void OnDestroy(){Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
+ void OnDestroy(){CloseLink();Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
 }

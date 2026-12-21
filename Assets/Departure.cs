@@ -6,6 +6,7 @@ public partial class Rivals {
  int departure;
  void LeaveFrom(int i){
   if(!pickingGarage||i<0||i>=doors.Length||!Owned(selected))return;
+  if(online){SendNet(new RRPacket{op="drive",n=selected,home=i,level=Level(2),v=livery[selected]});return;}
   pickingGarage=false;home=i;Save();Drive();
  }
  void DepartureInput(){

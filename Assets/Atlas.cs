@@ -131,7 +131,7 @@ public partial class Rivals{
   if(ActionButton(487,29,229,54,Target,T("Біля мене","Near me"),!wide)){wide=mapAll=false;Save();}
   if(ActionButton(735,29,238,54,Peak,T("Уся карта","Full map"),wide)){wide=mapAll=true;Save();}
   int done=0;for(int i=0;i<6;i++)if(Has(i))done++;
-  if(marked>=0&&ActionButton(1025,29,298,54,Cross,T("Зняти мітку","Clear marker")))marked=-1;
+  if(!racing&&marked>=0&&ActionButton(1025,29,298,54,Cross,T("Зняти мітку","Clear marker")))marked=-1;
   if(ActionButton(1348,29,204,54,Back,T("Закрити","Close"))){mapFocus=-1;mapOpen=false;return;}
   Fill(45,110,916,734,Line);if(wide)Fill(47,112,912,730,White,region);else LocalMap();
   RefreshGuide();
@@ -200,6 +200,16 @@ public partial class Rivals{
     clicking=false;ChooseSite(i);return;
    }
   }
+  if(racing)for(int i=1;i<Current.path.Length;i++){
+   var a=WorldMap(Current.path[i-1]);var b=WorldMap(Current.path[i]);
+   if(OnChart(a)&&OnChart(b))Stroke(a,b,4,Ice);
+  }
+  if(online&&netMap)foreach(var c in netCars){
+   if(c.kind!=0||c.id==userId||c.parked)continue;
+   var pt=WorldMap(XZ(c.x,c.z));if(!OnChart(pt))continue;
+   Icon(Ball,pt.x,pt.y,20,Deep);Icon(Ball,pt.x,pt.y,14,NetTint(c));
+   if((pt-pointer).sqrMagnitude<330)Label(pt.x+12,pt.y-17,172,36,c.name,16,White,true);
+  }
   PlayerMark(WorldMap(loc),26);
   if(hints)Label(49,849,999,43,T("Вибери позначку або рядок, щоб прокласти маршрут.","Choose a marker or a row to plot a route."),17,Muted);
   if(hints)Label(1097,849,447,43,BindName(KeyCode.Tab)+T("    Закрити карту","    Close map"),16,Muted,true,Rt);
@@ -249,6 +259,7 @@ public partial class Rivals{
   return false;
  }
  void ChooseSite(int i){
+  if(racing)return;
   if(i<0||i>=Sites||i>=FuelStart&&Locked(i))return;
   marked=i;mapOpen=false;mapFocus=-1;ClickSound();RefreshGuide(true);
  }

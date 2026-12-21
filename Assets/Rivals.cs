@@ -110,7 +110,7 @@ public partial class Rivals : MonoBehaviour {
   civilLimit=Clamp(Read("civilians08",50),0,200);
   freeLimit=Clamp(Read("freeRivals08",20),0,100);
   bots=true;
-  completed=Read("completed02",0);home=Clamp(Read("depot02",0),0,3);capacity=Clamp(Read("capacity",10),2,30);bank=Read("credits",0);weather=Read("weather",0);
+  completed=Read("completed02",0);home=Clamp(Read("depot02",0),0,3);capacity=10;bank=Read("credits",0);weather=Read("weather",0);
   difficulty=Clamp(Read("difficulty",1),0,2);quality=Clamp(Read("quality",1),0,2);range=Clamp(Read("range",1),0,3);
   for(int i=0;i<Fleet.Length;i++){tuning[i]=Read("tuning"+i,0);livery[i]=Read("livery"+i,0);extras[i]=Read("extras"+i,0);}
   if(testing)AudioListener.volume=0; QualitySettings.vSyncCount=0;Application.targetFrameRate=testing?60:100;
@@ -124,16 +124,17 @@ public partial class Rivals : MonoBehaviour {
 #else
   InitUI();ButtonAudio();Camera.onPostRender+=PaintScreen;AudioSetup();CreateEffects();MixSettings();
 #endif
-  SelectCar(selected);ToGarage();
+  SelectCar(selected);ToGarage();ReadHistory();
 #if RR_VERIFY
   StartCoroutine(Probe());
 #endif
  }
  void Save(){
+  if(online){if(localGarage&&!driving)PersistHybrid();return;}
 #if !RR_VERIFY && !RR_BOT
   PlayerPrefs.SetInt("completed02",completed);PlayerPrefs.SetInt("depot02",home);PlayerPrefs.SetInt("credits",RoundToInt(bank));PlayerPrefs.SetInt("car",lastOwned);PlayerPrefs.SetInt("owned05",owned);
   PlayerPrefs.SetInt("cameraFollow08",cameraFollow);
-  PlayerPrefs.SetInt("freeRivals08",freeLimit);PlayerPrefs.SetInt("civilians08",civilLimit);PlayerPrefs.SetInt("capacity",capacity);
+  PlayerPrefs.SetInt("freeRivals08",freeLimit);PlayerPrefs.SetInt("civilians08",civilLimit);
   PlayerPrefs.SetInt("lang",english?1:0);PlayerPrefs.SetInt("playlist07",music);PlayerPrefs.SetInt("lastPlaylist",remember);
   for(int i=0;i<levels.Length;i++)PlayerPrefs.SetInt("mix"+i,levels[i]);
   for(int i=0;i<assigned.Length;i++)PlayerPrefs.SetInt("mapping"+i,(int)assigned[i]);
@@ -174,7 +175,7 @@ public partial class Rivals : MonoBehaviour {
   if(!Owned(selected))return;
   studio.gameObject.SetActive(false);world.gameObject.SetActive(true);driving=true;
   FromHome();nitro=1;multi=1;unbanked=0;cameraMode=0;tipTime=0;
-  LightSetup();RefreshBots(false);if(!testing)ExitGarage();Record("leave",depots[home]);
+  LightSetup();if(!online)RefreshBots(false);if(!testing||online)ExitGarage();Record("leave",depots[home]);
  }
  void RefreshBots(bool grid){
   ClearRivals();
@@ -197,6 +198,7 @@ public partial class Rivals : MonoBehaviour {
  void Race(){Begin(active);}
  void Notify(string msg){tip=msg;tipTime=3;}
  void EnterDepot(bool deposit){
+  if(online){RequestGarage(deposit);return;}
   if(returnFade>0)return;
   cashIn=deposit;returnFade=.5f;paused=false;
  }
@@ -212,6 +214,7 @@ public partial class Rivals : MonoBehaviour {
   if(holding)return;
 #endif
   MusicTick();
+  NetTick();if(NetworkInput())return;
   if(naming){EnterName();return;}
   if(listen>=0){CaptureKey();return;}
   FrameStats();
@@ -224,7 +227,7 @@ public partial class Rivals : MonoBehaviour {
    return;
   }
   garageReveal=Max(0,garageReveal-Time.unscaledDeltaTime);
-  if(!testing&&Tap(KeyCode.F8))Bookmark();
+  if(!testing&&invitation==null&&Tap(KeyCode.F8))Bookmark();
   if(exitTimer>0){AnimateExit(Time.deltaTime);return;}
   if(wrecked){Clicks();if(wrecked)WreckTimer(Time.unscaledDeltaTime);return;}
   bool choosing=pickingGarage;
@@ -233,7 +236,7 @@ public partial class Rivals : MonoBehaviour {
    if(choosing&&pickingGarage)DepartureInput();
    return;
   }
-  if(!testing&&driving&&!paused&&!settings&&!racing&&Tap(KeyCode.Tab)){mapOpen=!mapOpen;wide=mapAll;mapFocus=-1;}
+  if(!testing&&driving&&!paused&&!settings&&Tap(KeyCode.Tab)){mapOpen=!mapOpen;wide=mapAll;mapFocus=-1;}
   if(mapOpen){resetHold=siteHold=0;
    if(Tap(KeyCode.Escape)){mapOpen=false;mapFocus=-1;return;}
    if(Tap(KeyCode.DownArrow)||Tap(KeyCode.UpArrow)){
@@ -241,7 +244,7 @@ public partial class Rivals : MonoBehaviour {
     pointer=new Vector2(-1,-1);
    }
    if(Tap(KeyCode.Return)&&mapFocus>=0)ChooseSite(mapFocus);
-   motor.volume=0;return;
+   CoastOnline();motor.volume=0;return;
   }
   if(!testing&&Tap(KeyCode.Escape)){
    if(confirm>=0){confirm=-1;return;}
@@ -260,11 +263,12 @@ public partial class Rivals : MonoBehaviour {
    }
    return;
   }
-  if(paused||settings){resetHold=siteHold=0;motor.volume=0;return;}
+  if(paused||settings){resetHold=siteHold=0;CoastOnline();motor.volume=0;return;}
   float dt=Min(Time.deltaTime,.05f);tipTime-=dt;Fall(dt);if(!racing)FindSites();
   if(finished&&(resultTime-=dt)<=0)finished=false;
+  if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(0,0,dt);return;}
   if(!testing){
-   if(racing&&Tap(KeyCode.F5)){Race();return;}
+   if(racing&&!online&&Tap(KeyCode.F5)){Race();return;}
    if(racing&&Tap(KeyCode.F6)){CancelRace();return;}
    if(arrivalTime<=0&&Tap(KeyCode.C)){cameraMode=(cameraMode+1)%3;lookYaw=angle+180;}
    if(arrivalTime<=0)ResetInput(Time.unscaledDeltaTime,Key(KeyCode.R));
@@ -293,13 +297,19 @@ public partial class Rivals : MonoBehaviour {
   float speed=Abs(longitudinal);
   impactDelay=Max(0,impactDelay-dt);shake=MoveTowards(shake,0,dt*.69f);
   bool dirt=Clearance(loc)>.45f;
-  NitroInput(nos,gas,longitudinal,dt);
+  NitroInput(nos&&(!online||!noBoost),gas,longitudinal,dt);
   ChargeBySkill(dt,gas,turn,brake,dirt,f,lateral,speed);
   Tyres(dt,gas,turn,brake,dirt,V.Dot(Up(loc),f),f,r,ref longitudinal,ref lateral);
 
   TireEffects(dt,brake,gas,dirt,f,r);
   V previous=loc;MoveVehicle(f,dt);if(CheckWreck())return;RegionFence(previous);
   index=Near(loc);actual=vel.magnitude;
+  if(online){
+   if(!racing&&actual>9&&!dirt)validCash+=actual*dt*.053f;
+   SettleRide(Q.Euler(0,angle,0)*V.forward,dt);
+   MotorSound(speed,gas,dt);ShowOnWheels(longitudinal,steer*24,dt);
+   return;
+  }
   if(racing)elapsed+=dt;
   if(actual>9&&!dirt){multi=Min(5,multi+dt*.016f);unbanked+=actual*dt*.053f*multi;}
   if(!finished)rank=1;

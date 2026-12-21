@@ -7,6 +7,7 @@ public partial class Rivals{
   if(wrecked)return true;
   if(damage<1)return false;
   if(!racing)checkpoint=0;
+  if(online){SendNet(new RRPacket{op="wreck"});netWaiting=noBoost=false;invitation=null;validCash=0;remote.Clear();}
   wrecked=true;returnRemaining=ReturnDelay;
   lost=RoundToInt(unbanked);unbanked=0;multi=1;award=0;
   Cue(drowned?2:1);Cue(4,.66f,.64f);resetHold=0;

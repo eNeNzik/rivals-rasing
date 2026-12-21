@@ -161,9 +161,10 @@ public partial class Rivals {
   bool gas=Key(KeyCode.W)||Key(KeyCode.UpArrow),stop=Key(KeyCode.S)||Key(KeyCode.DownArrow);
   if(nearGarage>=0&&Tap(KeyCode.G)&&actual<=15/3.6f){EnterDepot(true);return;}
   if(nearMeet<0||!gas||!stop||actual>.75f){siteHold=0;return;}
-  siteHold+=dt;if(siteHold>=.85f){siteHold=0;Begin(nearMeet);}
+  siteHold+=dt;if(siteHold>=.85f){siteHold=0;if(online)SendNet(new RRPacket{op="create",n=nearMeet+1});else Begin(nearMeet);}
  }
  void CancelRace(){
+  if(online){SendNet(new RRPacket{op="cancel"});return;}
   foreach(var b in rivals)if(!b.done&&b.hp>0){b.done=true;b.attack=0;StartCruise(b,b.body.position,b.body.rotation*Q.Inverse(b.correction)*V.forward);}
   paused=racing=finished=false;checkpoint=0;countdown=0;ChooseDepartures();NextGate();FindSites();Record("cancel");Notify(T("ЗАЇЗД СКАСОВАНО","RACE CANCELLED"));
  }

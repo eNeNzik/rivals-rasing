@@ -21,6 +21,7 @@ public partial class Rivals{
   Destroy(b.body.gameObject);group.RemoveAt(i);
  }
  void ApplyDensity(){
+  if(online)return;
   while(commuters.Count>CivilTarget)RemoveAt(commuters,commuters.Count-1);
   if(!racing)ChooseDepartures();
  }

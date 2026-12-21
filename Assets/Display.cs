@@ -25,7 +25,9 @@ public partial class Rivals {
    return;
   }
   if(naming){ProfilePanel();return;}
+  if(netPage>0){OnlinePanel();return;}
   Panels();
+  if(online)NetOverlay();
   if(returnFade>0||garageReveal>0){Fill(-2000,-1800,6000,5000,new Color(0,0,0,returnFade>0?1-returnFade*2:garageReveal/.23f));return;}
   Indicators();
  }
@@ -95,7 +97,7 @@ public partial class Rivals {
   if(video){VideoPanel();if(video)CameraSlider();else Save();return;}
   if(audioPanel){MixerPanel();return;}
   if(bindings){BindingPanel();return;}
-  string[] captions={T("Мова","Language"),T("Звук і кнопки","Audio and input"),T("Умови поїздки","Driving conditions"),T("Авто на карті","Road traffic"),T("Гравці в лобі","Lobby capacity")};
+  string[] captions={T("Мова","Language"),T("Звук і кнопки","Audio and input"),T("Умови поїздки","Driving conditions"),T("Авто на карті","Road traffic"),T("Профіль","Profile")};
   int[] icons={Globe,AudioIcon,Peak,Person,Tiles};
   for(int i=0;i<5;i++){
    float y=185+i*88;Icon(icons[i],430,y+26,28,Ice);Label(466,y,272,54,captions[i],23,White,true);
@@ -106,27 +108,28 @@ public partial class Rivals {
    }
    if(i==2){
     int skyChoice=Choice(y,new[]{T("День","Day"),T("Захід","Sunset"),T("Туман","Fog"),T("Дощ","Rain")},weather);
-    if(skyChoice!=weather){weather=skyChoice;LightSetup();}
+    if(!online&&skyChoice!=weather){weather=skyChoice;LightSetup();}
    }
    if(i==3){
-    if(ActionButton(757,y,433,52,Auto,T("Трафік","Traffic")+"  "+civilLimit+"    /    "+T("Боти","Bots")+"  "+freeLimit+"    ›"))population=true;
+    if(!online&&ActionButton(757,y,433,52,Auto,T("Трафік","Traffic")+"  "+civilLimit+"    /    "+T("Боти","Bots")+"  "+freeLimit+"    ›"))population=true;
    }
    if(i==4){
-    if(ActionButton(758,y,83,52,Minus,"",false,null,false,capacity>2))capacity--;
-    Label(852,y,246,54,capacity.ToString(),26,White,true,M);
-    if(ActionButton(1109,y,83,52,Plus,"",false,null,false,capacity<30))capacity++;
+    if(ActionButton(758,y,430,52,Person,online?T("На сервері","Connected"):T("Профіль і резервна копія","Profile and backups"),false,null,false,!online&&!driving)){
+     netPage=4;netStatus="";netField=1;
+    }
    }
    Rule(408,y+70,783);
   }
   Icon(Gauge,430,647,28,Ice);Label(466,620,272,54,T("Складність","Difficulty"),23,White,true);
   int level=Choice(620,new[]{T("Легка","Easy"),T("Середня","Normal"),T("Важка","Hard")},difficulty);
-  if(level!=difficulty){difficulty=level;if(driving&&racing)Race();}
+  if(!online&&level!=difficulty){difficulty=level;if(driving&&racing)Race();}
   Label(421,675,313,44,T("Нік водія","Driver tag"),19,Muted,true);
-  if(ActionButton(757,676,433,42,Person,driverName+"    /    "+T("Змінити","Edit"))){typedName=driverName;naming=true;}
+  if(!online&&ActionButton(757,676,433,42,Person,driverName+"    /    "+T("Змінити","Edit"))){typedName=driverName;naming=true;}
   if(ActionButton(407,728,349,69,Back,T("НАЗАД","BACK"),true,"ESC")){settings=video=bindings=audioPanel=false;Save();}
   if(ActionButton(785,728,405,69,Peak,T("Графіка й камера","Graphics and camera")))video=true;
  }
  void Overlay(){
+  if(online){OnlinePause();return;}
   Window(490,137,620,626);
   Icon(PauseIcon,565,220,52,Ice);RaceText(621,179,415,74,T("ПАУЗА","PAUSE"),42,White);Rule(540,263,520);
   Label(542,270,390,55,racing?Current.name:T("Незбережено","Unbanked"),23,White,true);
@@ -169,7 +172,7 @@ public partial class Rivals {
   if(racing){
    Icon(Glyph(active),91,70,33,Status(active));RaceText(121,44,167,46,Current.name,21,White);
    Label(289,43,136,47,Clock(Current.seconds>0?Max(0,Current.seconds-elapsed):elapsed),22,Current.seconds>0?Gold:Ice,true,Rt);
-   Label(77,89,157,31,Current.seconds>0?T("НА ЧАС","TIME TRIAL"):T("МІСЦЕ   ","POS   ")+rank+" / "+(rivals.Count+1),17,White,true);
+   Label(77,89,157,31,Current.seconds>0?T("НА ЧАС","TIME TRIAL"):T("МІСЦЕ   ","POS   ")+rank+" / "+(online?onlineCount:rivals.Count+1),17,White,true);
    Label(232,89,180,31,T("ТОЧКА   ","POINT   ")+checkpoint+" / "+Current.gates,17,Muted,true,Rt);
    for(int j=0;j<Current.gates;j++)Fill(68+j*342f/Current.gates,126,342f/Current.gates-2,4,j<checkpoint-1?Ice:j==checkpoint-1?White:Line);
   }else{

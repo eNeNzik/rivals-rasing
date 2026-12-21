@@ -102,7 +102,7 @@ public partial class Rivals {
   System.Threading.Tasks.Task.Run(()=>{try{if(!link.process.WaitForExit(1800))link.process.Kill();link.process.Dispose();}catch{}});
  }
  void Disconnect(string reason=""){
-  CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
+  SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=netClosing=false;
   if(!online)return;
   remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();muted.Clear();messages.Clear();consoleMessages.Clear();
@@ -117,6 +117,7 @@ public partial class Rivals {
   if(pipe!=null&&pipe.done&&pipe.queue.IsEmpty){Disconnect(netStatus.Length>0?netStatus:"DISCONNECTED");return;}
   if(!online)return;
   float now=Time.realtimeSinceStartup;
+  if(driving&&now>=cashWrite){cashWrite=now+3;SaveClaim();}
   if(now>=pingAt){pingAt=now+2;SendNet(new RRPacket{op="ping",seq=RoundToInt(now*1000),n=ping});}
   if(pendingJump!=null&&now>=netFade){
    var m=pendingJump;pendingJump=null;ApplyJump(m);netFadeIn=now+.5f;
@@ -138,6 +139,7 @@ public partial class Rivals {
    if(p.op=="imported"&&!online)RestoreSave(JsonUtility.FromJson<LocalSave>(p.text),true);return;
   }
   if(p.op=="welcome"&&!online){
+   netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=p.name;userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
    completed=p.mask&63;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,3);difficulty=Clamp(p.level,0,2);
@@ -162,13 +164,14 @@ public partial class Rivals {
     }break;
    case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
    case "garage":
+    if(!netPark)break;
     home=Clamp(p.home,0,3);netPark=false;unbanked=0;
     if(localGarage){
      offline.garage=CaptureSave().garage;offline.garage.bank+=Clamp(p.n,0,FloorToInt(validCash));
      bank=offline.garage.bank;offline.home=home;
     }else SetGarage(p.garage);
-    remote.Clear();ToGarage();garageReveal=.23f;validCash=0;
-    if(p.flag)Disconnect();else PersistHybrid();
+    remote.Clear();ToGarage();garageReveal=.23f;validCash=0;SaveClaim();
+    if(localGarage&&!canResume&&p.flag)Disconnect();else PersistHybrid();
     break;
    case "jump":
     if(p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
@@ -196,10 +199,25 @@ public partial class Rivals {
     if(!racing||p.n!=active+1)break;
     completed=p.mask&63;ExitOnlineRace();rank=Max(1,p.rank);finishTime=p.sec;
     award=Clamp(RoundToInt(p.amount),0,localGarage?Prize(active,rank,true):1000000);
-    validCash+=award;finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
+    validCash+=award;SaveClaim();finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
   }
  }
- float validCash;
+ float validCash,cashWrite;
+ bool canResume;
+ string ClaimKey=>"rrTrip."+netPin+"."+userId;
+ void SaveClaim(){
+#if !RR_VERIFY && !RR_BOT
+  if(online&&canResume&&localGarage){
+   PlayerPrefs.SetFloat(ClaimKey,Clamp(validCash,0,10000000));PlayerPrefs.Save();
+  }
+#endif
+ }
+ float PriorClaim(){
+#if !RR_VERIFY && !RR_BOT
+  if(canResume)return PlayerPrefs.GetFloat(ClaimKey,0);
+#endif
+  return 0;
+ }
  void PersistHybrid(){
   if(!online||!localGarage||testing)return;
   offline.garage=CaptureSave().garage;
@@ -218,11 +236,11 @@ public partial class Rivals {
    if(p.n>=0&&p.n<12&&Owned(p.n)&&selected!=p.n)SelectCar(p.n);
    pickingGarage=false;Drive();validCash=0;
    foreach(var item in netProps.Values)ApplyProp(item);
-   if(p.text=="drive")return;
+   if(p.text=="drive"){SaveClaim();return;}
    CloseDoor();
   }
   if(p.text=="grid"){racing=true;NextGate();Grid(false);netWaiting=true;}
-  if(p.text=="resume"){validCash=localGarage?0:p.amount;unbanked=p.amount;}
+  if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=p.amount;}
   PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
   damage=Clamp01(1-p.hp);nitro=Clamp01(p.nos);
   if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));

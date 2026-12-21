@@ -31,6 +31,7 @@ public partial class Rivals {
   if(Owned(selected)){pickingGarage=true;departure=home;garageDrag=false;return;}
   if(bank<CarSpec.price)return;
   if(confirm!=selected){confirm=selected;return;}
+  if(online&&!localGarage){confirm=-1;SendShop("buy");return;}
   bank-=CarSpec.price;owned|=1<<selected;lastOwned=selected;confirm=-1;Save();
   Record("purchase",CarSpec.model+" "+CarSpec.price);
  }
@@ -63,6 +64,10 @@ public partial class Rivals {
   Label(202,586,237,51,status,21,mine?Mint:Gold,true,M);
   string text=mine?T("ВИЇХАТИ","DRIVE"):!can?T("БРАКУЄ ","NEED ")+(CarSpec.price-RoundToInt(bank))+" CR":confirm==selected?T("ПІДТВЕРДИТИ","CONFIRM"):T("КУПИТИ","BUY");
   if(ActionButton(66,674,466,78,mine?Sprint:Cash,text,can,can?"ENTER":null,false,can))AcceptCar();
+  if(confirm<0&&ActionButton(562,680,321,65,online?Power:Globe,online?T("Від’єднатися","Disconnect"):T("Приєднатися","Join"),false,null,online)){
+   if(online)Disconnect();else{netPage=1;netStatus="";}
+   return;
+  }
   if(hints&&confirm==selected)Label(568,685,462,55,BindName(KeyCode.Escape)+T("    Скасувати покупку","    Cancel purchase"),20,White,true);
  }
 }

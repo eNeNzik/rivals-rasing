@@ -16,6 +16,7 @@ public partial class Rivals {
  bool Tune(int k){
   int cost=TunePrice(k);
   if(!Owned(selected)||Level(k)>=5||bank<cost)return false;
+  if(online&&!localGarage){SendShop("tune",k);return true;}
   bank-=cost;tuning[selected]+=1<<(3*k);Save();Record("tune",k+" +"+Level(k));return true;
  }
  readonly string[][] shades={
@@ -33,6 +34,7 @@ public partial class Rivals {
  int Price(int k,int v)=>v==0||k==0||(extras[selected]&(1<<(5*k+v)))!=0?0:costs[k];
  bool StyleCar(int k,int v){
   int c=Price(k,v);if(bank<c||!Owned(selected))return false;
+  if(online&&!localGarage){SendShop("style",k,v);return true;}
   bank-=c;if(k>0&&v>0)extras[selected]|=1<<(5*k+v);
   livery[selected]=(livery[selected]&~(15<<(k*4)))|(v<<(k*4));SelectCar(selected);Record("paint",k+" "+v+" cost="+c);return true;
  }

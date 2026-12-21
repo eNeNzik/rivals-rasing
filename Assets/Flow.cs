@@ -62,6 +62,7 @@ public partial class Rivals {
   cam.fieldOfView=Lerp(Lerp(44,54,u),54,blend);
  }
  void ResetInput(float dt,bool held){
+  if(online){OnlineReset(dt,held);return;}
   if(resetCool>0){resetCool=Max(0,resetCool-dt);resetHold=0;return;}
   if(!held||countdown>0){resetHold=0;return;}
   resetHold+=dt;
@@ -69,7 +70,7 @@ public partial class Rivals {
  }
  void DriverUI(){
   if(racing){
-   if(ActionButton(42,151,191,42,Retry,T("Заново","Restart")+(hints?"  "+BindName(KeyCode.F5):"")))Race();
+   if(!online&&ActionButton(42,151,191,42,Retry,T("Заново","Restart")+(hints?"  "+BindName(KeyCode.F5):"")))Race();
    if(ActionButton(243,151,212,42,Cross,T("Скасувати","Cancel")+(hints?"  "+BindName(KeyCode.F6):"")))CancelRace();
   }else if(finished){
    float x=1130+475*(1-SmoothStep(0,1,Min(6-resultTime,resultTime)*4));
@@ -115,7 +116,7 @@ public partial class Rivals {
   if(checkpoint<Current.gates)Cue(5,.28f);
  }
  void WorldMotion(){
-  if(!driving||paused||mapOpen||settings)return;
+  if(!driving||!online&&(paused||mapOpen||settings))return;
   if(pulse>0){
    pulse=Max(0,pulse-Time.deltaTime);float u=1-pulse/.62f;
    echo.transform.localScale=new V(1+u*3,1-u,1+u*3);

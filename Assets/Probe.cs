@@ -43,6 +43,9 @@ public partial class Rivals{
   Application.logMessageReceived+=(msg,trace,type)=>{if(type==LogType.Exception)Application.Quit(3);};
   string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../Tests"));
   Directory.CreateDirectory(dir);
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrnetonly")>=0){
+   holding=true;naming=true;typedName="RoadTest";AcceptName();yield return OnlineProbe();Application.Quit();yield break;
+  }
   IEnumerator Shot(string name,int width=1280,Vehicle burningVehicle=null){
    if(burningVehicle==null)yield return new WaitForSecondsRealtime(.32f);
    else for(float age=0;age<.32f;age+=Time.unscaledDeltaTime){
@@ -84,7 +87,7 @@ public partial class Rivals{
   yield return Shot("density");
   Press(498,352);Press(1102,515);Ensure(civilLimit==0&&freeLimit==100,"setting ends");
   Press(1040,762);Ensure(civilLimit==50&&freeLimit==20,"restore counts");Press(531,765);
-  for(int k=0;k<32;k++)Press(1150,562);if(capacity!=30)throw new System.Exception("Maximum");for(int k=0;k<32;k++)Press(820,562);if(capacity!=2)throw new System.Exception("Minimum");capacity=10;Press(953,755);Ensure(video,"graphics");
+  Press(953,562);Ensure(netPage==4,"network profile");netPage=0;Press(953,755);Ensure(video,"graphics");
   Ensure(cameraFollow==50,"default follow");
   Press(507,668);Ensure(cameraFollow==0,"side view");
   Press(1093,668);Ensure(cameraFollow==100,"rear lock");
@@ -289,6 +292,8 @@ public partial class Rivals{
    PutCar(observer,view*Vector3.forward);
    yield return Shot(shut?"raceVerge":"raceGap");
   }
+  ToGarage();netPage=1;yield return Shot("join");netPage=2;yield return Shot("address");netPage=0;
+  yield return OnlineProbe();
   Debug.Log("RR_TEST_PASS");Application.Quit();
  }
 }
