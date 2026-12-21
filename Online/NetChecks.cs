@@ -142,16 +142,19 @@ sealed partial class Host {
   Console.WriteLine($"QUEUE kind={kind} race={race} oncoming={opposing} progress={car.z-15020:F1} clearance={minClear:F2} home={car.x-home-15000:F2}");
   return minClear>0&&car.z>15085&&MathF.Abs(car.x-home-15000)<.25f&&!b.passing;
  }
- public int[] StartField(int n){
+ public Dictionary<int,Vector2> StartField(int n){
   lock(gate){
    var g=games[n];g.close=g.start=Now-.01;
    AdvanceRaces(Now);
-   return ai.Where(b=>b.car.race==n).Select(b=>b.car.id).ToArray();
+   return ai.Where(b=>b.car.race==n).ToDictionary(b=>b.car.id,b=>Pos(b.car));
   }
  }
- public bool Released(int n,int[] field){
+ public bool Released(int n,Dictionary<int,Vector2> field){
   lock(gate)return !games.ContainsKey(n)&&!ai.Any(b=>b.course==n||b.car.race==n)&&
-   field.All(id=>ai.Any(b=>b.car.id==id&&b.start==0&&b.road!=null&&world.roads.Contains(b.road)&&b.car.speed>0));
+   field.All(pair=>ai.Any(b=>b.car.id==pair.Key&&b.start==0&&b.road!=null&&world.roads.Contains(b.road)&&Vector2.Distance(pair.Value,Pos(b.car))>2));
+ }
+ public void PrintField(){
+  lock(gate)foreach(var b in ai)Console.WriteLine($"AI id={b.car.id} pos={Pos(b.car)} speed={b.car.speed} lane={b.lane} goal={b.avoid} limit={b.limit} offset={b.offset} index={b.index}");
  }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
 }
@@ -309,12 +312,14 @@ static class NetChecks {
    await Drive(driver);await Drive(watcher);host.Stage(login.id,1);
    var here=await Until(driver,"jump");await driver.Write(new(){op="create",n=1,epoch=here.epoch});
    var grid=await Until(driver,"jump");await Until(driver,"grid");await Until(watcher,"invite");
-   int[] field=started?host.StartField(1):[];
-   if(started){Check(field.Length>0,"grid populated");driver.Dispose();}
+   Dictionary<int,Vector2> field=started?host.StartField(1):[];
+   if(started){Check(field.Count>0,"grid populated");driver.Dispose();}
    else await driver.Write(new(){op="cancel",epoch=grid.epoch});
    await Until(watcher,"revoke",m=>m.n==1);
-   await Task.Delay(350);
+   // Staggered rows can wait for the car ahead before pulling out.
+   for(int k=0;k<55&&!host.Released(1,field);k++)await Task.Delay(100);
    var frame=await Until(watcher,"frame",m=>m.stamp>0);
+   if(!host.Released(1,field))host.PrintField();
    Check(host.Released(1,field),started?"last disconnect releases live field to streets":"last cancellation before grid cancels invitations without spawning");
    host.Stop();await running;
   }
