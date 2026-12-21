@@ -84,7 +84,18 @@ sealed partial class Host {
    if(!Solid(centre+Right(f)*line))continue;
    gap=s;speed=0;break;
   }
-  if(gap==float.MaxValue)return;
+  if(gap==float.MaxValue){
+   // Do not jump straight back to racing acceleration before the rear
+   // axle has cleared a nearby blocker or while merging after a pass.
+   if(Abs(b.offset-line)>.16f||Abs(b.laneAngle)>.06f){
+    foreach(var o in traffic){
+     if(o.ahead< -5||o.ahead>30||o.speed>3||Abs(o.side-b.offset)>o.radius+1.15f)continue;
+     b.limit=Min(b.limit,Max(4,(o.ahead-2)*.65f));
+    }
+    if(!b.passing)b.limit=Min(b.limit,12);
+   }
+   return;
+  }
   float spacing=7.95f+(Abs(c.id)%6)*.15f;
   float braking=c.kind==1?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
