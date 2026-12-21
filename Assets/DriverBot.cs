@@ -91,6 +91,10 @@ public partial class Rivals {
  System.Collections.IEnumerator RunBot(){
   Ensure(journal!=null,"report unavailable");
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrflow")>=0){
+   bots=false;Drive();CheckPassing();CheckSouthRoad();
+   Debug.Log("FLOW_DONE");Application.Quit();yield break;
+  }
   bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
   owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();ToGarage();
   for(int model=0;model<Fleet.Length;model++){
