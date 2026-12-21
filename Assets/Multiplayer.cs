@@ -3,7 +3,6 @@ using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
-using System.Collections.Concurrent;
 using Proc=System.Diagnostics.Process;
 using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
@@ -25,11 +24,6 @@ public partial class Rivals {
  readonly HashSet<int> visibleIds=new HashSet<int>();
  readonly List<int> expiredIds=new List<int>();
  string NetPath=>testing?Path.Combine(Path.GetDirectoryName(Application.dataPath),"TestNetwork"):Path.Combine(Application.persistentDataPath,"Network");
- class Pipe {
-  public Proc process;
-  public ConcurrentQueue<string> queue=new ConcurrentQueue<string>();
-  public volatile bool done;
- }
  Pipe netPipe;
  [Serializable] class LocalSave{
   public RRGarage garage;
@@ -77,14 +71,7 @@ public partial class Rivals {
    info.StandardOutputEncoding=new UTF8Encoding(false);
    proc.Start();
    netPipe=channel;
-   var reader=new System.Threading.Thread(()=>{
-    try{
-     for(string line;(line=proc.StandardOutput.ReadLine())!=null;){
-      if(channel.queue.Count>160||line.Length>2100000)break;
-      channel.queue.Enqueue(line);
-     }
-    }catch(IOException){}finally{channel.done=true;}
-   }){IsBackground=true};reader.Start();
+   channel.Start();
    SendNet(new RRPacket{op=mode,name=driverName,text=mode=="export"?JsonUtility.ToJson(CaptureSave()):hostAddress,pass=netPassword,code=recovery});
    netStatus=T("Очікування…","Waiting…");netPassword=recovery="";
   }catch(Exception ex){netStatus=ex.GetType().Name;CloseLink();}
@@ -92,14 +79,12 @@ public partial class Rivals {
  void SendNet(RRPacket m){
   if(netPipe==null||netPipe.done)return;
   m.epoch=epoch;
-  try{
-   byte[] bytes=Encoding.UTF8.GetBytes(JsonUtility.ToJson(m)+"\n");
-   var stream=netPipe.process.StandardInput.BaseStream;stream.Write(bytes,0,bytes.Length);stream.Flush();
-  }catch{netPipe.done=true;}
+  netPipe.Enqueue(m.op,JsonUtility.ToJson(m)+"\n");
  }
  void CloseLink(){
   var link=netPipe;if(link==null)return;
-  try{if(online)SendNet(new RRPacket{op="bye"});link.process.StandardInput.Close();}catch{}
+  if(online)SendNet(new RRPacket{op="bye"});
+  link.Complete();
   netPipe=null;
   System.Threading.Tasks.Task.Run(()=>{try{if(!link.process.WaitForExit(1800))link.process.Kill();link.process.Dispose();}catch{}});
  }
@@ -116,9 +101,9 @@ public partial class Rivals {
  void NetTick(){
   if(netPipe==null)return;
   try{
-   for(int i=0;i<80&&netPipe!=null&&netPipe.queue.TryDequeue(out var msg);i++)ReceiveNet(JsonUtility.FromJson<RRPacket>(msg));
+   for(int i=0;i<80&&netPipe!=null&&netPipe.Next(out var msg);i++)ReceiveNet(JsonUtility.FromJson<RRPacket>(msg));
   }catch(Exception e){Disconnect("NETWORK / "+e.GetType().Name);return;}
-  if(netPipe!=null&&netPipe.done&&netPipe.queue.IsEmpty){Disconnect(netStatus.Length>0?netStatus:"DISCONNECTED");return;}
+  if(netPipe!=null&&netPipe.Drained){Disconnect(netPipe.error.Length>0?netPipe.error:netStatus.Length>0?netStatus:"DISCONNECTED");return;}
   if(!online)return;
   float now=Time.realtimeSinceStartup;
   if(driving&&now>=cashWrite){cashWrite=now+3;SaveClaim();}
@@ -129,7 +114,8 @@ public partial class Rivals {
   playback.Step(Time.unscaledDeltaTime);
   if(driving){DrawProps();if(!wrecked)ShowNetwork(Time.unscaledDeltaTime);}
   if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
-   sendAt=now+.031f;
+   sendAt+=1f/30;
+   if(sendAt<=now)sendAt=now+1f/30;
    SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
     hp=1-damage,nos=nitro,flag=Clearance(loc)<=.45f,steering=steer*24,boost=boost,braking=brakeLevel>.1f,
     reverse=V.Dot(vel,Q.Euler(0,angle,0)*V.forward)<-.1f,drift=Clamp(slide*1.7f,-32,32)});
@@ -339,7 +325,7 @@ public partial class Rivals {
     float turn=V.SignedAngle(Flat(b.heading),f,V.up)*Deg2Rad;
     steer=Clamp(Atan(2*Fleet[b.type].axle*turn/travel)*Rad2Deg,-33,33);
    }
-   if(Abs(c.steering)>.1f)steer=c.steering;
+   if(Abs(pose.steering)>.1f)steer=pose.steering;
    b.wheelSteer=MoveTowards(b.wheelSteer,steer,Min(dt,.1f)*107);
    bool ruined=c.hp<=0;
    RestoreDents(b,c.wear);
@@ -348,8 +334,8 @@ public partial class Rivals {
     CivilSkid(b,pt,q,skid,skid);
    }
    b.hp=Clamp01(c.hp);b.trackDir=b.heading=f;b.roadSpeed=pose.speed;b.inEvent=c.race>0;
-   b.driftYaw=c.drift;
-   b.Show(pt,q,ruined?0:c.reverse?-pose.speed:pose.speed,b.wheelSteer,dt);
+   b.driftYaw=pose.drift;
+   b.Show(pt,q,ruined?0:pose.reverse?-pose.speed:pose.speed,b.wheelSteer,dt);
    if(ruined)DrawBurn(b,c.burnUntil,playback.cursor,dt);
    if(c.boost&&!ruined&&exhaustGlow&&Flat(pt-loc).sqrMagnitude<160*160)
     for(int side=-1;side<=1;side+=2)Dust(exhaustGlow,pt+q*new V(.64f*side,.27f,-Fleet[b.type].half),q*V.back*3,.32f,C(0x61D4FF,.83f));
