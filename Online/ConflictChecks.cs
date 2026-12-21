@@ -1,0 +1,121 @@
+using static System.MathF;
+using V=System.Numerics.Vector2;
+
+sealed partial class Host {
+ static RRPath TestStreet(float width=5.2f)=>new(){
+  width=width,x=Enumerable.Repeat(15000f,300).ToArray(),
+  z=Enumerable.Range(0,300).Select(i=>15000f+i*4).ToArray()};
+ Bot TestDriver(RRPath road,int kind,float along,float across,float angle,float speed,bool race=false){
+  var b=new Bot{road=road,lane=road.width*.49f,offset=across,index=(int)(along/4)+1,speed=kind==1?15:race?43:23,
+   car=new(){race=race?1:0,id=--serial,kind=kind,x=15000+across,z=15000+along,speed=speed,yaw=angle,hp=kind==1?.51f:1}};
+  ai.Add(b);return b;
+ }
+ static void RequireDrive(bool result,string label){
+  Console.WriteLine((result?"DRIVE_PASS ":"DRIVE_FAIL ")+label);
+  if(!result)throw new Exception(label);
+ }
+ void TestContacts(){
+  var road=TestStreet();
+  foreach(var (label,angle,side,length) in new[]{("head",180f,0f,4.2f),("rear",0f,0f,4.1f),("side",90f,.15f,3.1f)}){
+   ai.Clear();
+   var a=TestDriver(road,2,20,0,0,33);
+   var b=TestDriver(road,2,20+length,side,angle,angle==180?31:0);
+   Collect();var ok=Crash(a.car,b.car,2);
+   float u=a.car.hp,v=b.car.hp;
+   Place(a.car,new(15000,15020));Place(b.car,new(15000+side,15020+length));
+   a.car.speed=30;Crash(a.car,b.car,2.1);
+   RequireDrive(ok&&u<1&&v<1&&u==a.car.hp&&v==b.car.hp&&a.car.wear!=null&&b.car.wear!=null,
+    $"contact {label} hp={u:F3}/{v:F3} single damage");
+  }
+  ai.Clear();
+  var lead=TestDriver(road,2,30,0,0,43);
+  for(int i=1;i<=4;i++)TestDriver(road,1,30+i*3.4f,0,0,0);
+  var field=Collect();
+  for(int i=0;i<30;i++)ResolveCars(field,i/60d);
+  float closest=float.MaxValue;
+  for(int i=1;i<field.Length;i++)closest=Min(closest,field[i].z-field[i-1].z);
+  RequireDrive(lead.car.hp<1&&field[1].hp<.51f&&closest>3.8f,$"five bodies push chain gap={closest:F3}");
+  ai.Clear();
+ }
+ void TestEscape(){
+  var road=TestStreet();
+  foreach(int kind in new[]{1,2}){
+   ai.Clear();var b=TestDriver(road,kind,60,2.5f,0,0);
+   var behind=TestDriver(road,1,54,2.5f,0,12);
+   var others=Collect();
+   RequireDrive(!OrderReverse(b,others,4),"occupied reverse rejected class "+kind);
+   behind.car.parked=true;
+   RequireDrive(OrderReverse(b,others,3),"reverse planned class "+kind);
+   for(int i=0;i<150;i++)DriveBot(b,others,1/60f,i/60d);
+   RequireDrive(b.car.z<15059&&b.response.reverseLock>0&&!b.car.reverse&&b.backUp<=.02f,
+    $"finite reverse, hold-off and return to forward class {kind} pos={b.car.z}");
+   ai.Clear();
+   var follower=TestDriver(road,kind,20,2.54f,0,13);
+   var player=new RRCar{id=1,kind=0,x=15002.54f,z=15072,speed=34,yaw=180};
+   RRCar[] traffic=[follower.car,player];
+   for(int i=0;i<10;i++)DriveBot(follower,traffic,1f/60,i/60d);
+   RequireDrive(follower.response.evade<=0,"no instant evade class "+kind);
+   for(int i=10;i<47;i++)DriveBot(follower,traffic,1f/60,i/60d);
+   RequireDrive(follower.response.evade>0&&follower.car.yaw>0,"visible threat class "+kind);
+   player.x=14997.46f;follower.response.evade=0;
+   for(int i=47;i<130;i++)DriveBot(follower,traffic,1f/60,i/60d);
+   RequireDrive(follower.response.evade<=0,"no evasive move for legal oncoming lane class "+kind);
+  }
+  ai.Clear();
+ }
+ void TestService(){
+  int services=0,total=0;
+  foreach(var station in world.pumps)foreach(int kind in new[]{1,2}){
+   ai.Clear();Street road=streets[world.roads[station.id]];
+   int direction=Sign(station.h);float s=station.w-53*direction;
+   V p=road.At(s,direction,out var along,out _)+Right(along)*(road.path.width*.49f);
+   var b=new Bot{road=road.path,index=road.Segment(s,direction),sign=direction,speed=14,lane=road.path.width*.49f,
+    car=new(){x=p.X,z=p.Y,yaw=Yaw(along),hp=.15f,speed=14,kind=kind,id=--serial}};
+   ai.Add(b);var all=Collect();float closest=999;
+   for(int k=0;k<420;k++){
+    DriveBot(b,all,1f/60,k/60d);
+    closest=Min(closest,V.Distance(Pos(station),Pos(b.car)));
+    if(b.car.hp>.15f)break;
+   }
+   total++;
+   if(b.car.hp>.15f)services++;
+   else Console.WriteLine($"BYPASSED_PUMP road={station.id} kind={kind} d={closest:F2} turning={b.trip.bending} v={b.car.speed:F2}");
+  }
+  ai.Clear();
+  RequireDrive(services==total,$"repair visits {services}/{total}");
+ }
+ void TestShoulder(){
+  ai.Clear();
+  var road=TestStreet();
+  var s=TestDriver(road,2,20,2.54f,0,25,true);
+  for(int i=-2;i<=2;i++)TestDriver(road,1,75,i*2.35f,0,0).car.hp=0;
+  var cars=Collect();
+  int dirt=0;float lateral=0,minDistance=999,minSpeed=999;
+  for(int k=0;k<600;k++){
+   DriveBot(s,cars,1f/60,k/60d);
+   if(s.skill.dirt)dirt++;
+   minSpeed=Min(minSpeed,s.car.speed);lateral=Max(lateral,Abs(s.offset));
+   foreach(var other in cars)if(other!=s.car){
+    var a=Specs(s.car);var b=Specs(other);
+    V d=Pos(s.car)-Pos(other);minDistance=Min(minDistance,d.Length());
+    if(BoxesMeet(d,Dir(s.car.yaw),a.half,a.width,Dir(other.yaw),b.half,b.width))
+     throw new Exception($"Dirt bypass contact k={k} x={s.car.x:F2} z={s.car.z:F2} v={s.car.speed:F2} desired={s.avoid} yaw={s.car.yaw}");
+   }
+   if(s.car.z>15220)break;
+  }
+  RequireDrive(s.car.z>15140&&minSpeed>1&&dirt>0&&!s.skill.dirt&&Abs(s.offset-s.lane)<.55f,
+   $"race shoulder vMin={minSpeed:F2} dirt={dirt} distance={s.car.z-15020:F2} closest={minDistance:F2} side={lateral:F2} lane={s.offset:F2}");
+  ai.Clear();
+ }
+ internal void RunDriving(){
+  TestContacts();TestEscape();TestShoulder();TestService();
+ }
+}
+static partial class NetChecks {
+ public static void ConflictChecks(){
+  Sandbox("Conflict");
+  using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=0,racers=0,emptyServer="always"});
+  host.RunDriving();
+  Console.WriteLine("CONFLICT_PASS");
+ }
+}
