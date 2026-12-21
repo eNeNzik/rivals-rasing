@@ -11,6 +11,8 @@ sealed partial class Host {
   public float laneAngle,planIn,limit,clear,backUp;
   public double retireAfter;
   public V slide;
+  public float tumble,pressure;
+  public double wreckSince;
   public double start;
  }
  readonly List<Bot> ai=new();
@@ -51,7 +53,7 @@ sealed partial class Host {
  }
  Random random=Random.Shared;
  void Spawn(){
-  ai.RemoveAll(b=>b.car.race==0);
+  ai.RemoveAll(b=>b.car.race==0&&b.car.hp>0);
   for(int i=0;i<cfg.civilians+cfg.racers;i++){
    bool civil=i<cfg.civilians;
    var road=world.roads[i<12?i:random.Next(world.roads.Length)];
@@ -88,17 +90,16 @@ sealed partial class Host {
   }
   AdvanceRaces(t);
   // Surplus entrants keep driving until outside every client's view.
-  ai.RemoveAll(b=>b.retireAfter>0&&t>=b.retireAfter&&
+  ai.RemoveAll(b=>b.car.hp>0&&b.retireAfter>0&&t>=b.retireAfter&&
    !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
-  var cars=Cars().ToArray();
+  var cars=Collect();
   // Even at a low server tick rate, no bot can skip the width of a car.
   int steps=TireMotion.Substeps(dt);
   for(int step=0;step<steps;step++){
    double slice=t-(steps-step-1)*dt/steps;
    DebrisStep(dt/steps,slice);
    foreach(var b in ai)DriveBot(b,cars,dt/steps,slice);
-   for(int i=0;i<cars.Length;i++)for(int j=0;j<i;j++)
-    if(V.DistanceSquared(Pos(cars[i]),Pos(cars[j]))<26)Crash(cars[i],cars[j],t);
+   ResolveCars(cars,slice);
   }
   if(t>lastStep+10){lastStep=t;foreach(var k in impacts.Where(x=>x.Value<t).Select(x=>x.Key).ToList())impacts.Remove(k);}
  }

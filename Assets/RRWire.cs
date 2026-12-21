@@ -30,8 +30,10 @@ using System;
 }
 [Serializable] public class RRCar {
  public int id,model,paint,kind,race,ms,door,warp;
- public string name;
- public float x,z,yaw,hp=1,speed;
+ public string name,wear;
+ public double burnUntil;
+ public float x,z,yaw,hp=1,speed,steering,drift;
+ public bool boost,reverse,braking;
  public bool ghost,friend,parked;
 }
 // The pole pivots about (x,z). yaw specifies its fall direction, yaw-spin
@@ -48,10 +50,10 @@ using System;
 }
 [Serializable] public class RRPacket {
  public const int Protocol=4,Map=2,Content=1;
- public string op,text,name,key,proof,pin,pass,version,code;
+ public string op,text,name,key,proof,pin,pass,version,code,wear;
  public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;
- public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse;
- public bool flag,shared,savePosition,friends,admin,listed;
+ public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;
+ public bool flag,shared,savePosition,friends,admin,listed,boost,braking,reverse;
  public double stamp;
  public RRCar[] cars;
  public RRDebris[] props;

@@ -42,7 +42,7 @@ sealed class Permissions {
 }
 sealed class Profile {
  public int id,mask,home,car,paint,level;
- public string key,name,recoveryHash;
+ public string key,name,recoveryHash,wear;
  public float x,z,yaw,hp=1,cash,nos=1;
  public long cooldown;
  public bool onRoad;
@@ -88,7 +88,8 @@ sealed class Peer {
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
  public float credit;
  public readonly Dictionary<int,int> revisions=new();
- public double nextSurvey;
+ public double nextSurvey,recoverUntil,boostUntil,lastStatic=-20;
+ public float contactCap;
  public System.Numerics.Vector2 heading;
  public bool driving,closed;
  public double leaveBy,lastCorrectionLog=-10;
@@ -233,6 +234,7 @@ sealed partial class Host:IDisposable {
   Log($"join #{p.id} {name}");return null;
  }
  void ClearRun(Peer a){
+  a.p.wear=a.car.wear=null;a.car.burnUntil=0;a.car.speed=a.car.drift=a.car.steering=0;a.car.reverse=a.car.boost=a.car.braking=false;
   a.p.onRoad=false;a.p.cash=0;a.p.hp=a.p.nos=1;a.car.parked=true;a.car.race=0;a.driving=false;a.hold=-1;a.shield=0;
  }
  void Leave(Peer a){

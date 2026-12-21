@@ -18,14 +18,16 @@ sealed partial class Host {
  void Jump(Peer a,float x,float z,float yaw,string reason){
   var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
-  p.onRoad=a.driving;
+  p.onRoad=a.driving;a.car.wear=p.wear;
+  a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
+  a.recoverUntil=a.boostUntil=0;
   if(reason!="correction"){a.car.warp++;a.nextSurvey=0;}
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;
   }
   a.Send(new(){op="jump",epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
-    amount=p.cash,n=p.car,text=reason,level=p.level,v=p.paint,race=a.car.race});
+    amount=p.cash,n=p.car,wear=p.wear,text=reason,level=p.level,v=p.paint,race=a.car.race});
  }
  void ResetRoad(Peer a){
   V at=Pos(a.car),forward=Dir(a.car.yaw);
@@ -124,12 +126,17 @@ sealed partial class Host {
  void Move(Peer a,RRPacket m){
   if(m.seq<=a.seq||Waiting(a))return;
   a.seq=m.seq;var p=a.p;
-  if(!float.IsFinite(m.x+m.z+m.yaw+m.speed+m.hp+m.nos)||Abs(m.x)>12000||Abs(m.z)>10000||Abs(m.yaw)>100000)return;
+  if(!float.IsFinite(m.x+m.z+m.yaw+m.speed+m.hp+m.nos+m.steering+m.drift)||m.speed<0||Abs(m.x)>12000||Abs(m.z)>10000||Abs(m.yaw)>100000)return;
   var old=Pos(a.car);V next=new(m.x,m.z);float distance=V.Distance(old,next);
   float dt=(float)System.Math.Clamp(Now-a.lastMove,0,.65);a.lastMove=Now;
   float factor=cfg.antiCheat switch{"strict"=>1.06f,"normal"=>1.22f,"relaxed"=>1.55f,_=>10};
   bool nosAllowed=a.car.race==0||games[a.car.race].rules.allowNitro;
-  float maximum=(world.speed[p.car]*(1+.035f*p.level)+(nosAllowed&&p.nos>.001f?9:0))*factor;
+  // A nitro burst and a verified impact can leave momentum after
+  // consumption has ended. Keep a short, decaying allowance only.
+  if(nosAllowed&&p.nos>.001f&&m.boost)a.boostUntil=Now+1.05;
+  float reserve=nosAllowed?Math.Clamp((float)(a.boostUntil-Now)*10,0,9):0;
+  float maximum=(world.speed[p.car]*(1+.035f*p.level)+(nosAllowed&&p.nos>.001f?9:reserve))*factor;
+  if(a.recoverUntil>Now)maximum=Max(maximum,a.contactCap-Max(0,.6f-(float)(a.recoverUntil-Now))*9);
   // Credit is charged on every accepted displacement. Packet flooding earns no extra metres.
   a.credit=Min(maximum*.65f+3,a.credit+maximum*dt);
   bool exiting=a.shield>Now;
@@ -139,11 +146,21 @@ sealed partial class Host {
   }
   a.credit=Max(0,a.credit-distance);
   if(!exiting&&world.garages.Any(g=>V.DistanceSquared(next,Pos(g))<36)){Jump(a,old.X,old.Y,p.yaw,"correction");return;}
-  p.hp=Math.Clamp(m.hp,0,p.hp);
+  if(!exiting&&m.hp<p.hp-.0001f){
+   // Drivers may report their own scraped paint but never another car's
+   // damage. A matching solid in the accepted sweep supplies the normal.
+   TraceBodyDamage(a,old,next,m);
+  }
+  if(!exiting)p.hp=Math.Clamp(m.hp,0,p.hp);
+  a.car.hp=p.hp;
+  a.car.boost=m.boost&&nosAllowed&&p.nos>.001f;
+  a.car.reverse=m.reverse;a.car.braking=m.braking;
+  a.car.steering=Math.Clamp(m.steering,-38,38);a.car.drift=Math.Clamp(m.drift,-60,60);
+
   p.nos=nosAllowed?Math.Clamp(m.nos,0,Min(1,p.nos+dt*.35f)):0;
   a.car.yaw=p.yaw=m.yaw;
   a.car.speed=Math.Clamp(m.speed,0,maximum);
-  a.heading=distance>.01f?Unit(next-old):Dir(m.yaw);
+  a.heading=distance>.01f?Unit(next-old):Dir(m.yaw)*(m.reverse?-1:1);
   next=SweepDriver(a,old,next);
   if(!a.driving)return;
   distance=V.Distance(old,next);
@@ -151,8 +168,8 @@ sealed partial class Host {
    if(distance>.01f)Props(old,next,a.car,Now);
    if(!a.driving)return;
    if(p.hp<=0){Hurt(a,1);return;}
-   if(distance>0&&(a.car.race==0||games[a.car.race].rules.allowRepair)&&world.pumps.Any(o=>!Inside(old,o,1.87f,4.85f)&&Inside(next,o,1.87f,4.85f))){
-    p.hp=1;a.Send(new(){op="repaired"});
+   if(distance>0&&p.hp<1&&(a.car.race==0||games[a.car.race].rules.allowRepair)&&EnteredStation(old,next)){
+    Service(a);
    }
    if(a.car.race!=0)CheckGate(a,old,next);
    else if(m.speed>9&&distance>.001f&&m.flag)p.cash=Min(10000000,p.cash+Min(distance,dt*m.speed*1.3f)*.053f);
@@ -165,6 +182,6 @@ sealed partial class Host {
   if(!contact||a.p.hp<=0)a.Send(new(){op="hit",hp=a.p.hp});
   if(a.p.hp>0)return;
   Log($"wreck #{a.p.id} x={a.p.x:F1} z={a.p.z:F1} lost={a.p.cash:F0} disconnect={RoadOnly}");
-  Cancel(a,false);ClearRun(a);Persist(a);EndTrip(a,"wreck");
+  Wreck(a);Cancel(a,false);ClearRun(a);Persist(a);EndTrip(a,"wreck");
  }
 }

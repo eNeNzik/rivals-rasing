@@ -2,23 +2,65 @@ using static System.MathF;
 using V=System.Numerics.Vector2;
 
 sealed partial class Host {
- // Keep both the committed profile and the public car at the resolved position.
  void Place(RRCar car,V pos){
   car.x=pos.X;car.z=pos.Y;
   if(car.id>0){var p=peers[car.id].p;p.x=pos.X;p.z=pos.Y;}
  }
+ // Match Unity's three circles but allow a narrow margin for differences
+ // between simulation steps. Moving out of an existing overlap is legal.
+ static float Separation(V at,RRPoint o,out V normal){
+  V d=at-Pos(o);
+  if(o.h>0){
+   V g=Dir(o.yaw),r=Right(g);
+   d-=g*Math.Clamp(V.Dot(d,g),-o.h,o.h)+r*Math.Clamp(V.Dot(d,r),-o.w,o.w);
+  }
+  normal=Unit(d);
+  return d.Length()-(o.h>0?0:o.w);
+ }
+ bool WallContact(V before,V point,V f,RRSpec spec,out V normal,out float axle){
+  normal=V.Zero;axle=0;
+  float depth=.93f;
+  foreach(var o in Obstacles(point)){
+   if(!string.IsNullOrEmpty(o.kind))continue;
+   for(int k=-1;k<=1;k++){
+    float ax=k*spec.wheelbase*.5f;
+    float dist=Separation(point+f*ax,o,out var n);
+    if(dist>=depth||V.Dot(point-before,n)>=0||Separation(before+f*ax,o,out _)<=dist)continue;
+    depth=dist;normal=n;axle=ax;
+   }
+  }
+  return normal!=V.Zero;
+ }
  V SweepDriver(Peer driver,V from,V to){
   var car=driver.car;
   if(driver.shield>Now){Place(car,to);return to;}
-  // Test each accepted segment, including the case where several packets
-  // arrive between ticks. A fast car cannot jump an entire vehicle width.
-  int n=Math.Max(1,(int)Ceiling(V.Distance(from,to)/.85f));
+  // Test every accepted segment, including batched movement after TCP loss.
+  int n=Math.Max(1,(int)Ceiling(V.Distance(from,to)/.6f));
+  V prev=from,f=Dir(car.yaw);
   for(int k=1;k<=n;k++){
-   V pt=V.Lerp(from,to,k/(float)n);Place(car,pt);
-   foreach(var other in Cars()){
-    if(other==car||V.DistanceSquared(pt,Pos(other))>=26)continue;
-    if(Crash(car,other,Now))return Pos(car);
+   V pt=V.Lerp(from,to,k/(float)n);
+   if(WallContact(prev,pt,f,Specs(car),out var normal,out float axle)){
+    Place(car,prev);
+    float speed=Max(0,-V.Dot(normal,Velocity(car)));
+    float loss=speed>=3.8f&&Now-driver.lastStatic>.45?TrafficPhysics.ImpactLoss(speed):0;
+    if(loss>0){
+     driver.lastStatic=Now;
+     Stamp(car,normal,axle,Math.Clamp((speed-2)/32,0,1),Max(0,driver.p.hp-loss));
+     Hurt(driver,loss,true);
+    }
+    if(driver.driving)ResolveDriver(driver,normal,speed*1.13f,speed,Now);
+    return prev;
    }
+   Place(car,pt);
+   foreach(var a in peers.Values){
+    if(a==driver||!a.driving||V.DistanceSquared(pt,Pos(a.car))>=36)continue;
+    if(Crash(car,a.car,Now))return Pos(car);
+   }
+   foreach(var b in ai){
+    if(V.DistanceSquared(pt,Pos(b.car))>=36)continue;
+    if(Crash(car,b.car,Now))return Pos(car);
+   }
+   prev=pt;
   }
   return to;
  }
@@ -27,16 +69,37 @@ sealed partial class Host {
    V heading=peers[c.id].heading;
    return (heading.LengthSquared()>.5f?heading:Dir(c.yaw))*c.speed;
   }
-  return Dir(c.yaw)*c.speed+ai.First(x=>x.car==c).slide;
+  var bot=OwnerOf(c);
+  return Dir(c.yaw)*(c.reverse?-c.speed:c.speed)+(bot?.slide??V.Zero);
  }
- bool Protected(RRCar c)=>c.id>0&&(peers[c.id].shield>Now||Waiting(peers[c.id]))||c.id<0&&c.race!=0&&games[c.race].start>Now;
+ bool Protected(RRCar c)=>c.id>0&&(peers[c.id].shield>Now||Waiting(peers[c.id]))||
+    c.id<0&&c.race!=0&&games.TryGetValue(c.race,out var game)&&game.start>Now;
+ void ResolveDriver(Peer user,V normal,float impulse,float closing,double t){
+  var c=user.car;
+  V result=Velocity(c)+normal*impulse;
+  c.speed=Min(110,result.Length());user.heading=Unit(result);
+  user.recoverUntil=t+.8;user.contactCap=Math.Clamp(c.speed+7,10,115);
+  // Discard old predicted positions in flight. The client immediately
+  // applies this physical pose; only its visual offset is eased out.
+  user.epoch++;user.credit=Max(2,Min(10,c.speed*.13f+1));user.lastMove=t;
+  user.Send(new(){op="hit",flag=true,epoch=user.epoch,hp=c.hp,x=normal.X,z=normal.Y,
+    contactX=c.x,contactZ=c.z,impulse=impulse,speed=closing,wear=c.wear});
+ }
+ void Nudge(RRCar car,V step){
+  V p=Pos(car),f=Dir(car.yaw);
+  if(!WallContact(p,p+step,f,Specs(car),out var n,out _))Place(car,p+step);
+  else{
+   V slide=step-n*Min(0,V.Dot(n,step));
+   if(!WallContact(p,p+slide,f,Specs(car),out _,out _))Place(car,p+slide);
+  }
+ }
  bool Crash(RRCar a,RRCar b,double t){
   if(a.parked||b.parked||!Collision(a,b))return false;
   V delta=Pos(a)-Pos(b),f=Dir(a.yaw),g=Dir(b.yaw);
+  var sa=Specs(a);var sb=Specs(b);
   float depth=float.MaxValue;V normal=default;
-  // Separating axis of the two oriented footprints, including side contacts.
   foreach(V axis in (ReadOnlySpan<V>)[f,g,Right(f),Right(g)]){
-   float reach=2.16f*(Abs(V.Dot(axis,f))+Abs(V.Dot(axis,g)))+.96f*(Abs(V.Dot(axis,Right(f)))+Abs(V.Dot(axis,Right(g))));
+   float reach=Extent(f,sa.half,sa.width,axis)+Extent(g,sb.half,sb.width,axis);
    float gap=V.Dot(delta,axis),penetration=reach-Abs(gap);
    if(penetration<=0)return false;
    if(penetration<depth){depth=penetration;normal=gap<0?-axis:axis;}
@@ -45,43 +108,67 @@ sealed partial class Host {
   if(shieldA&&shieldB)return false;
   V va=Velocity(a),vb=Velocity(b);
   float speed=Max(0,V.Dot(vb-va,normal));
-  float share=shieldA?0:shieldB?1:.5f;
-  Place(a,Pos(a)+normal*((depth+.056f)*share));
-  Place(b,Pos(b)-normal*((depth+.056f)*(1-share)));
-  // Only damage has a cooldown. Positions and velocity must be resolved
-  // again on every contact, even if a car is still pressing the throttle.
+  bool deadA=a.hp<=0,deadB=b.hp<=0;
+  float share=shieldA?0:shieldB?1:deadA==deadB?.5f:deadA?.64f:.36f;
+  V push=normal*(depth+.045f),start=Pos(a),other=Pos(b);
+  if(!shieldA)Nudge(a,push*share);
+  if(!shieldB)Nudge(b,-push*(1-share));
+  // If a car is pinned by a wall, give the free car the unspent offset.
+  float remainder=depth+.02f-V.Dot(Pos(a)-start-Pos(b)+other,normal);
+  if(remainder>.01f){
+   if(!shieldA&&Pos(a)!=start)Nudge(a,normal*remainder);
+   else if(!shieldB)Nudge(b,-normal*remainder);
+  }
   var key=(Math.Min(a.id,b.id),Math.Max(a.id,b.id));
   bool fresh=speed>2&&impacts.GetValueOrDefault(key)<=t;
-  if(fresh)impacts[key]=t+.55;
+  if(fresh||impacts.ContainsKey(key))impacts[key]=t+.55;
   bool hurt=a.kind!=0||b.kind!=0||(a.race==0&&b.race==0?cfg.damageFree:a.race==b.race?cfg.damageSame:a.race==0||b.race==0?cfg.damageMixed:cfg.damageCross);
-  bool ram=a.kind!=1&&b.kind!=1&&V.Dot(f,g)>-.68f&&a.race!=0&&a.race==b.race&&games[a.race].rules.allowRamming;
-  void Hit(RRCar c,V n,V velocity,bool protectedOther){
-   bool attacker=ram&&V.Dot(Dir(c.yaw),n)<-.6f&&c.speed>3;
-   float loss=(hurt||protectedOther)&&!attacker&&fresh?System.Math.Clamp(speed*.009f,.035f,.45f):0;
+  float frontA=-V.Dot(f,normal),frontB=V.Dot(g,normal);
+  bool head=V.Dot(f,g)<-.68f&&frontA>.43f&&frontB>.43f;
+  bool ram=!deadA&&!deadB&&!head&&a.kind!=1&&b.kind!=1&&a.race!=0&&a.race==b.race&&
+    games.TryGetValue(a.race,out var match)&&match.rules.allowRamming;
+  bool noseA=frontA>.56f&&V.Dot(va,f)>2.4f,noseB=frontB>.56f&&V.Dot(vb,g)>2.4f;
+  float shoveA=-V.Dot(va,normal),shoveB=V.Dot(vb,normal);
+  bool strikeA=ram&&!noseB&&(noseA||Abs(frontA)<.71f&&shoveA>Max(1.05f,shoveB));
+  bool strikeB=ram&&!noseA&&(noseB||Abs(frontB)<.71f&&shoveB>Max(1.05f,shoveA));
+  void Hit(RRCar c,V n,V velocity,bool protectedOther,bool strike,bool dead){
+   float loss=0;
+   if((hurt||protectedOther)&&!strike&&fresh&&!dead){
+    loss=c.id>0?TrafficPhysics.ImpactLoss(speed):Min(1,(.1f+speed*.022f)*(c.kind==1?1.28f:1));
+    if(head)loss+=Math.Clamp((speed-34)/36,0,1)*.64f;
+    var direction=Dir(c.yaw);
+    float half=Specs(c).wheelbase*.5f;
+    float axle=Math.Clamp(V.Dot(c==a?-delta:delta,direction),-half,half);
+    Stamp(c,n,axle,Math.Clamp((speed-2)/32,0,1),Max(0,c.hp-loss));
+   }
    float approach=Max(0,-V.Dot(velocity,n));
-   float impulse=Min(Max(0,speed),Max(speed*(protectedOther?1.04f:.62f),approach*.86f));
+   float impulse=Min(speed*1.05f,Max(speed*(protectedOther?1.04f:head?.63f:.62f),approach*.86f));
    if(c.id>0){
     var user=peers[c.id];
     if(loss>0)Hurt(user,loss,true);
     if(!user.driving)return;
-    V result=velocity+n*impulse;
-    c.speed=result.Length();user.heading=Unit(result);
-    // Reject movement still in flight from before the impact.
-    user.epoch++;user.credit=2;user.lastMove=t;
-    user.Send(new(){op="hit",flag=true,epoch=user.epoch,hp=c.hp,x=n.X,z=n.Y,
-      contactX=c.x,contactZ=c.z,impulse=impulse,speed=fresh?speed:0});
+    ResolveDriver(user,n,impulse,fresh?speed:0,t);
    }else{
-    var bot=ai.First(x=>x.car==c);
+    var bot=OwnerOf(c);
     c.hp=Max(0,c.hp-loss);
+    if(c.hp<=0){
+     WriteOff(bot,t);
+     V motion=velocity*(dead?1:.52f)+n*(impulse*(speed<2.5f?1:.5f));
+     if(speed<2.5f)bot.pressure=.09f;
+     bot.slide=Unit(motion)*Min(motion.Length(),15.5f);
+     bot.tumble=Math.Clamp(bot.tumble+V.Dot(Right(c==a?delta:-delta),n)*impulse*2.5f,-72,72);
+     return;
+    }
     V result=velocity+n*impulse;
     var heading=Dir(c.yaw);
-    c.speed=c.hp>0?System.Math.Clamp(V.Dot(result,heading),0,bot.speed):0;
+    c.speed=Math.Clamp(V.Dot(result,heading),0,bot.speed);
     V slide=result-heading*c.speed;
-    bot.slide=Unit(slide)*Min(slide.Length(),12);
+    bot.slide=Unit(slide)*Min(slide.Length(),c.kind==1?8:12);
+    bot.planIn=0;
    }
   }
-  if(!shieldA)Hit(a,normal,va,shieldB);
-  if(!shieldB)Hit(b,-normal,vb,shieldA);
+  if(!shieldA)Hit(a,normal,va,shieldB,strikeA,deadA);
+  if(!shieldB)Hit(b,-normal,vb,shieldA,strikeB,deadB);
   if(fresh&&(a.id>0||b.id>0))
    Log($"contact #{a.id} kind={a.kind} #{b.id} kind={b.kind} closing={speed:F1} hp={a.hp:F2}/{b.hp:F2} x={a.x:F1} z={a.z:F1}");
   return true;

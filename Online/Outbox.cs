@@ -65,6 +65,13 @@ sealed class FrameBatch {
   w.WriteNumber("model",c.model);w.WriteNumber("hp",c.hp);
   if(c.paint!=0)w.WriteNumber("paint",c.paint);
   if(c.race!=0)w.WriteNumber("race",c.race);
+  if(c.wear!=null)w.WriteString("wear",c.wear);
+  if(c.burnUntil>0)w.WriteNumber("burnUntil",c.burnUntil);
+  if(c.boost)w.WriteBoolean("boost",true);
+  if(c.braking)w.WriteBoolean("braking",true);
+  if(c.reverse)w.WriteBoolean("reverse",true);
+  if(Math.Abs(c.steering)>.1f)w.WriteNumber("steering",MathF.Round(c.steering,1));
+  if(Math.Abs(c.drift)>.1f)w.WriteNumber("drift",MathF.Round(c.drift,1));
   if(c.warp!=0)w.WriteNumber("warp",c.warp);
   if(c.ms!=0)w.WriteNumber("ms",c.ms);
   if(c.door!=0)w.WriteNumber("door",c.door);

@@ -73,8 +73,8 @@ sealed partial class Host {
  void DriveBot(Bot b,RRCar[] cars,float dt,double t){
   RRCar c=b.car;V p=Pos(c);
   if(t<b.start)return;
+  if(c.hp<=0){CoastWreck(b,dt,t);return;}
   V drift=b.slide*dt;b.slide*=Max(0,1-3.8f*dt);
-  if(c.hp<=0){c.x+=drift.X;c.z+=drift.Y;c.speed=0;return;}
   AdvancePath(b,p);
   bool racing=c.race!=0,civil=c.kind==1;
   V centre=Ahead(b,p,0,out var along);
@@ -133,7 +133,9 @@ sealed partial class Host {
   b.stuck=0;c.yaw=yaw;
   if(b.passing)b.clear-=V.Dot(next-p,along);
   Props(p,next,c,t);Place(c,next);
-  if(c.hp<1&&(!racing||games[c.race].rules.allowRepair)&&world.pumps.Any(o=>Inside(next,o,1.87f,4.85f)))c.hp=civil?.51f:1;
+  if(c.hp>0&&c.hp<(civil?.51f:1)&&(!racing||games.TryGetValue(c.race,out var match)&&match.rules.allowRepair)&&EnteredStation(p,next)){
+   c.hp=civil?.51f:1;c.wear=null;
+  }
  }
  bool CanBack(RRCar c,RRCar[] cars,V q){
   if(Solid(q)||Solid(q-Dir(c.yaw)*2))return false;

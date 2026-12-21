@@ -11,7 +11,7 @@ sealed partial class Host {
   traffic.Clear();
   preview[0]=p-Right(along)*b.offset;
   int count=0;
-  foreach(var o in cars){
+  foreach(var o in Neighbours(cars,p,275)){
    if(o==b.car||o.parked||!Collision(b.car,o))continue;
    V q=Pos(o),d=q-p;
    float range=d.LengthSquared();
