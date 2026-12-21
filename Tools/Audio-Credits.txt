@@ -1,0 +1,34 @@
+Rivals Racing 0.8.2  |  Звуки та музика
+
+Звуки інтерфейсу
+UiHover (наведення) і UiTap (натискання) синтезовано програмно для Rivals Racing. Гучність цих звуків регулює повзунок інтерфейсу.
+
+Сторонні записи
+CC0 1.0 Universal  https://creativecommons.org/publicdomain/zero/1.0/
+Музика з альбому Waves Of Nostalgia 2 автора HoliznaCC0. Треки конвертовано в Ogg Vorbis, гучність вирівняно, тихі фрагменти на початку й наприкінці скорочено.
+Machines With Feelings  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/machines-with-feelings/
+All The Fight Left  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/all-the-fight-left/
+New Gods  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/new-gods/
+Cyber Anxiety  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/cyber-anxiety/
+Night Life  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/night-life/
+Fires Uptown  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/fires-uptown/
+Street Lights Passing By  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/street-lights-passing-by/
+Internal Panic  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/internal-panic/
+We used To Dance  https://freemusicarchive.org/music/holiznacc0/waves-of-nostalgia-2/we-used-to-dance/
+
+Звуки авто адаптовано із запису Performance Cars від muted.io, CC0  https://muted.io/performance-cars/
+Оригінальний файл https://muted.io/sounds/2020-11-14-performance-cars-pack-preview/performance-cars-pack-preview.mp3
+Для кожного двигуна використано окремий відфільтрований і зациклений фрагмент збірки польових записів. Джерело не вказує точних моделей автомобілів.
+Звук холостого ходу адаптовано з Racing Car Engine Sound Loops автора domasx2, CC0  https://opengameart.org/content/racing-car-engine-sound-loops
+Profile 0  start 10.65s  dominant 60Hz
+Profile 7  start 3.90s  dominant 70Hz
+Profile 5  start 0.45s  dominant 70Hz
+Profile 4  start 2.25s  dominant 70Hz
+Profile 1  start 49.05s  dominant 80Hz
+Profile 2  start 14.10s  dominant 110Hz
+Profile 3  start 44.70s  dominant 110Hz
+Profile 6  start 51.15s  dominant 120Hz
+Profile 8  start 24.75s  dominant 120Hz
+Profile 10  start 42.30s  dominant 140Hz
+Profile 9  start 37.80s  dominant 330Hz
+Profile 11  start 29.25s  dominant 360Hz

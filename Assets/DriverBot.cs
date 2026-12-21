@@ -1,0 +1,126 @@
+#if RR_BOT
+using UnityEngine;
+using static UnityEngine.Mathf;
+using V=UnityEngine.Vector3;
+
+public partial class Rivals {
+ // No checkpoint teleporting. Steering, gas and the simulation timestep are the only driver inputs.
+ bool DriveEvent(int id,bool traffic=false){
+  if(!Open(id)){Record("blocked",meets[id].name);return false;}
+  Begin(id);countdown=0;int cursor=0,lastGate=checkpoint;
+  float lastProgress=0;
+  var path=Current.path;
+  for(int tick=0;tick<17500&&racing;tick++){
+   V target;
+   if(id==0)target=Along(dist[index]+22,1,out _);
+   else{
+    while(cursor<path.Length-2&&(loc-path[cursor+1]).sqrMagnitude<(loc-path[cursor]).sqrMagnitude)cursor++;
+    target=EventPoint(Current.distance[cursor]+19,0,out _);
+   }
+   float err=V.SignedAngle(Quaternion.Euler(0,angle,0)*V.forward,id==0?target-loc:Flat(target-loc),V.up);
+   float speed=id==0?32:Abs(err)<15?30:23;
+   if(traffic&&Abs(err)<6)speed=Min(TopSpeed,37+difficulty*2);
+   Fall(.02f);
+   Sim(.02f,actual<speed?1:0,Clamp(err*(id==0?.084f:.083f),-1,1),false,traffic&&actual>25&&actual<speed-4);
+   if(lastGate!=checkpoint){lastProgress=elapsed;lastGate=checkpoint;}
+   if(racing&&elapsed-lastProgress>38){Record("stuck","no gate in 38s");break;}
+  }
+  bool ok=finished&&passed&&!wrecked;
+  Record(traffic?(ok?"traffic_finish":"traffic_review"):ok?"route_ok":"route_failed",Current.name+" steps="+RoundToInt(elapsed*50));
+  if(racing)racing=false;
+  return ok;
+ }
+ void Stress(){
+  var rng=new System.Random(System.Environment.TickCount);
+  int seed=rng.Next();rng=new System.Random(seed);Random.InitState(seed);Record("stress_seed",seed.ToString());
+  bank=300000;bots=true;freeLimit=0;civilLimit=10;
+  for(int k=0;k<36;k++){
+   SelectCar(k%Fleet.Length);difficulty=(k/12+k)%3;weather=(k/12+k)%4;cameraMode=k%3;
+   traffic=true;Drive();Begin(k%2==0?0:1);countdown=0;
+   var leader=rivals[0];float pace=leader.pace;
+   Ensure(difficulty==0?pace<=TopSpeed*.84f:difficulty==1?pace<TopSpeed:pace>TopSpeed,"AI pace");
+   for(int step=0;step<610&&!wrecked;step++){
+    if(step==130){CancelRace();Ensure(!racing&&rivals.Count==4,"cancel");}
+    if(step==220){Race();countdown=0;}
+    float steer=step<88?0:Sin((step+k*49)*.028f)*.74f;
+    Sim(.02f,step%201<173?1:-1,steer,step%153>135,step%191<84);
+    if(difficulty==0)foreach(var ai in rivals)Ensure(ai.attack<=0,"easy attacks");
+    Ensure(float.IsFinite(actual)&&float.IsFinite(loc.x)&&damage>=0&&damage<=1&&nitro>=0&&nitro<=1,"finite controls");
+   }
+   traffic=false;ToGarage();Ensure(Tune(k%5),"upgrade");
+   int c=k%4+1;Ensure(StyleCar(c,1),"part");float paid=bank;Ensure(StyleCar(c,0)&&StyleCar(c,1)&&bank==paid,"paid twice");
+   bots=false;Drive();
+   var route=routes[rng.Next(35,routes.Count)];var pt=route.path[rng.Next(2,route.path.Length-3)];
+   PutCar(Ground(pt+V.right*37),V.forward);
+   resetCool=resetHold=0;V before=loc;ResetInput(2.98f,true);ResetInput(.02f,false);
+   Ensure(loc==before&&resetHold==0&&resetCool==0,"partial reset");
+   ResetInput(3,true);Ensure(resetCool==5&&Clearance(loc)<0,"reset hold");
+   ResetInput(1,true);Ensure(resetCool==4&&resetHold==0,"cooldown");
+   ToGarage();bots=true;
+  }
+  traffic=true;int finishes=0;
+  for(int mode=0;mode<3;mode++)for(int course=0;course<4;course++){
+   int id=course<2?course:course==2?3:5;
+   difficulty=mode;weather=rng.Next(4);SelectCar(rng.Next(Fleet.Length));Drive();
+   if(DriveEvent(id,true))finishes++;
+   Ensure(!float.IsNaN(actual)&&!float.IsNaN(loc.x),"traffic physics");
+   ToGarage();
+  }
+  traffic=false;Record("traffic_summary","finished="+finishes+"/12");
+  // This scenario keeps finishers in free roam. The zero-limit departure
+  // and the race override have separate checks in CheckPopulation.
+  freeLimit=4;Drive();Begin(1);countdown=0;
+  var fast=rivals[0];fast.travel=Current.Length-.1f;
+  fast.beforeMove=fast.position=fast.body.position=EventPoint(fast.travel,fast.offset,out _);elapsed=20;
+  Sim(.02f,1,0,false,false);Ensure(fast.done&&fast.body.gameObject.activeSelf,"finish AI");
+  var pos=fast.body.position;EndEvent(true);var slow=rivals[1];float d=slow.travel;
+  for(int t=0;t<100;t++)Sim(.02f,1,0,false,false);
+  Ensure(slow.travel>d&&fast.body.position!=pos&&actual>0,"live finish");
+  ToGarage();Record("stress_ok","36 traffic runs / 3 levels / 4 weather / 36 resets / tuning / live finish");
+ }
+ System.Collections.IEnumerator BotSteps(){
+  var run=RunBot();
+  while(true){
+   bool more;
+   try{more=run.MoveNext();}
+   catch(System.Exception ex){Record("bot_failed",ex.Message);Debug.LogException(ex);Application.Quit(2);yield break;}
+   if(!more)yield break;
+   yield return null;
+  }
+ }
+ System.Collections.IEnumerator RunBot(){
+  Ensure(journal!=null,"report unavailable");
+  Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
+  owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();ToGarage();
+  for(int model=0;model<Fleet.Length;model++){
+   completed=0;SelectCar(model);Drive();
+   if(model<2){Record("survey");CheckMap();CheckDamage();Record("survey_ok","4 garages; 6 starts; 7 impacts");}
+   ToGarage();
+   for(int id=0;id<meets.Length;id++){
+    Drive();if(DriveEvent(id))wins++;
+    ToGarage();
+   }
+   yield return null;
+  }
+  Drive();bank=1550;unbanked=730;int prior=completed;
+  for(int j=0;j<5&&!wrecked;j++){
+   impactDelay=0;Impact(37,V.back,V.forward,1.52f,"wreck_probe");CheckWreck();
+  }
+  Ensure(wrecked&&lost==730&&unbanked==0,"wreck accounting");WreckTimer(4.6f);
+  Ensure(!wrecked&&!driving&&damage==0&&bank==1550&&completed==prior,"wreck recovery");
+  Record("wreck_ok");
+  int rounds=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-endurance")>=0?8:1;
+  for(int round=0;round<rounds;round++){
+   System.Array.Clear(tuning,0,tuning.Length);
+   System.Array.Clear(livery,0,livery.Length);
+   System.Array.Clear(extras,0,extras.Length);
+   Record("traffic_round",(round+1)+"/"+rounds);Stress();yield return null;
+  }
+  bool success=wins==meets.Length*Fleet.Length&&logErrors==0;
+  string summary="finished="+wins+"/"+meets.Length*Fleet.Length+" errors="+logErrors;
+  Record(success?"bot_pass":"bot_failed",summary);Debug.Log("BOT_RESULT "+summary);
+  Application.Quit(success?0:1);
+ }
+}
+#endif

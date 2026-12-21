@@ -1,0 +1,280 @@
+using UnityEngine;
+using V=UnityEngine.Vector3;
+using U=UnityEngine.Vector2;
+using Q=UnityEngine.Quaternion;
+using static UnityEngine.Mathf;
+public partial class Rivals{
+ V Destination(int i)=>i<meets.Length?meets[i].path[0]:doors[i-meets.Length];
+ string SiteName(int i)=>i<meets.Length?meets[i].name:depots[i-meets.Length];
+ bool Locked(int i)=>i<meets.Length&&!Open(i);
+ Color Status(int i)=>i>=meets.Length?Mint:i==0?Gold:meets[i].seconds>0?Lilac:Fire;
+ int Glyph(int i)=>i>=meets.Length?Depot:i==0?Flag:meets[i].seconds>0?Watch:Sprint;
+ string Distance(float d)=>d<1000?RoundToInt(d)+T(" м"," m"):(d/1000).ToString("0.0")+T(" км"," km");
+ bool wide;Texture2D region;
+ bool OutsideCity=>loc.x>3210||loc.z>1520||loc.z< -1950;
+ U Map(V p)=>wide?new U(150+(p.x-5000)*.011f,120+p.z*.011f):new U(150+(p.x-1040)*.064f,120+(p.z+210)*.064f);
+ U WorldMap(V p){U q=Map(p);return new U(47+q.x*3.04f,842-q.y*3.04f);}
+ void MakeChart(){
+  wide=true;PlotChart();region=chart;wide=false;PlotChart();
+  if(gps==null)gps=new RoadGuide(this);
+ }
+ void PlotChart(){
+  const int W=1500,H=1200;chart=new Texture2D(W,H,TextureFormat.RGBA32,true);chart.wrapMode=TextureWrapMode.Clamp;
+  var px=new Color32[W*H];
+  Color low=C(0x172B3B),high=C(0x324758),sea=C(0x0A415A),grid=C(0x92CAD8);
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+   float east=(x*.2f-150)/(wide?.011f:.064f)+(wide?5000:1040),north=(y*.2f-120)/(wide?.011f:.064f)-(wide?0:210);
+   float elevation=Height(east,north);
+   Color bg=Color.Lerp(low,high,Clamp01(elevation/225f));
+   if(Repeat(elevation,19)<.67f)bg=Color.Lerp(bg,grid,.13f);
+   if(east<Shore(north))bg=sea;
+   if(Abs(east-Shore(north))<4)bg=Color.Lerp(grid,sea,.4f);
+   if(y%100==0||x%100==0)bg=Color.Lerp(bg,grid,.066f);
+   px[y*W+x]=bg;
+  }
+  for(int pass=0;pass<3;pass++)foreach(var e in edges){
+   if(pass==2&&e.id!=0)continue;
+   U a=Map(e.a)*5,b=Map(e.b)*5;
+   int n=Max(1,CeilToInt((b-a).magnitude*1.4f));
+   int radius=wide?(pass==0?2:1):pass==0?(e.id==0?7:4):e.id==0?4:2;
+   Color32 color=pass==0?Deep:e.id==0?C(0xE0EDF4):C(0x7996A9);
+   for(int i=0;i<=n;i++){
+    U q=U.Lerp(a,b,i/(float)n);
+    if(q.x<radius+1||q.y<radius+1||q.x>=W-radius-1||q.y>=H-radius-1)continue;
+    for(int u=-radius;u<=radius;u++)for(int v=-radius;v<=radius;v++)
+     if(u*u+v*v<=radius*radius)px[W*(RoundToInt(q.y)+v)+RoundToInt(q.x)+u]=color;
+   }
+  }
+  chart.SetPixels32(px);chart.Apply(true,true);
+ }
+ void PlayerMark(U p,float size,bool fixedHeading=false){
+  Icon(Ball,p.x,p.y,size*1.52f,Alpha(Ice,.18f));Icon(Hoop,p.x,p.y,size*1.5f,Alpha(Ice,.65f));
+  Icon(Heading,p.x,p.y,size*1.2f,Deep,fixedHeading?0:angle);Icon(Heading,p.x,p.y,size,White,fixedHeading?0:angle);
+ }
+ void SiteIcon(int i,U p,float d,bool selectedSite=false,bool small=false){
+  Color c=Status(i);
+  if(selectedSite)Icon(Hoop,p.x,p.y,d*1.38f,White);
+  Icon(Ball,p.x,p.y+1,d+5,Deep);
+  Icon(Ball,p.x,p.y,d,c);
+  Icon(Glyph(i),p.x,p.y,d*.68f,Deep);
+  if(Locked(i)||i<meets.Length&&Has(i)){
+   bool locked=Locked(i);float x=p.x+d*.37f,y=p.y-d*.36f;
+   float badge=d*(small?.60f:.53f);
+   Icon(Ball,x,y,badge+2,Deep);Icon(Ball,x,y,badge,locked?C(0x324155):Mint);
+   Icon(locked?LockIcon:Tick,x,y,badge*.76f,locked?White:Deep);
+  }
+ }
+ readonly U[] pinOffset={new U(33,-30),new U(-24,-18),new U(37,-25),new U(0,0),new U(0,0),new U(0,0),new U(62,29),new U(0,0),new U(0,0),new U(0,0)};
+ // Keep the 10 site symbols separated even when the city spans only ~100px.
+ readonly U[] regionOffset={new U(-104,-5),new U(-88,-54),new U(-47,-88),new U(91,66),new U(67,-72),new U(-87,49),new U(-44,87),new U(66,19),new U(9,-94),new U(15,104)};
+ U BadgeAt(int i){
+  if(wide){
+   U origin=WorldMap(V.zero);
+   U point=origin+regionOffset[i];
+   if((point-WorldMap(loc)).sqrMagnitude<34*34)point-=regionOffset[i].normalized*39;
+   return point;
+  }
+  U p=WorldMap(Destination(i))+pinOffset[i],carAt=WorldMap(loc);
+  if(Abs(carAt.y-p.y)<35&&carAt.x>p.x-40&&carAt.x<p.x+SiteName(i).Length*9+58)
+   p.y=carAt.y+(i>=6||i==5?46:-46);
+  return p;
+ }
+ Rect Row(int i)=>new Rect(986,i<6?162+62*i:600+60*(i-6),566,i<6?58:55);
+ Rect SiteRect(int i){
+  U p=BadgeAt(i);float w=SiteName(i).Length*9+24;
+  if(wide)return new Rect(p.x-20,p.y-20,40,40);
+  return new Rect(p.x-18,p.y-14,w+36,29);
+ }
+ void Preview(int i){
+  if(i<0||i>=meets.Length||!draw)return;
+  var pts=meets[i].path;Use(null);GL.Begin(GL.QUADS);
+  for(int k=1;k<pts.Length;k++)Segment(WorldMap(pts[k-1]),WorldMap(pts[k]),5.5f,Status(i));
+  GL.End();
+ }
+ int mapFocus=-1;
+ void Atlas(){
+  Fill(-2000,-2000,6000,6000,Deep);
+  Logo(48,49);RaceText(126,22,331,71,"VALDORIA",45,White);
+  Label(464,34,286,48,T("КАРТА РЕГІОНУ","REGION MAP"),18,Muted,true);
+  if(ActionButton(718,29,268,54,Peak,wide?T("Центр","Centre"):T("Увесь регіон","Whole region")))wide=!wide;
+  int done=0;for(int i=0;i<6;i++)if(Has(i))done++;
+  if(marked>=0&&ActionButton(1025,29,298,54,Cross,T("Зняти мітку","Clear marker")))marked=-1;
+  if(ActionButton(1348,29,204,54,Back,T("Закрити","Close"))){mapFocus=-1;mapOpen=false;return;}
+  Fill(45,110,916,734,Line);Fill(47,112,912,730,White,wide?region:chart);
+  RefreshGuide();
+  int hot=-1;
+  for(int i=0;i<10;i++){
+   U p=BadgeAt(i);
+   if(Row(i).Contains(pointer)||(pointer-p).sqrMagnitude<(wide?400:570)||SiteRect(i).Contains(pointer))hot=i;
+  }
+  if(hot>=0){
+   mapFocus=-1;
+   if(draw){
+    Rect area=Row(hot).Contains(pointer)?Row(hot):SiteRect(hot);
+    if(area.Contains(pointer))Hover(area);
+   }
+  }
+  int preview=hot>=0?hot:mapFocus>=0?mapFocus:marked;
+  if(preview!=marked)Preview(preview);
+  DrawGuide(new Rect(47,112,912,730),false);
+  Fill(66,131,193,37,Ink);Icon(Heading,87,148,20,White);Label(110,130,136,37,T("ВАШЕ АВТО","YOUR CAR"),15,White,true);
+  if(wide){
+   TownLabels();
+   for(int k=0;k<10;k++)Stroke(WorldMap(Destination(k)),BadgeAt(k),k==marked?2.2f:1.35f,k==marked?RouteTint:Alpha(Status(k),.6f));
+  }
+  if(HasGuide){
+   Slab(266,131,225,37,Ink,6);Icon(Pin,288,149,20,RouteTint);
+   Label(309,130,169,38,"GPS   "+Distance(gps.length),18,RouteTint,true);
+  }
+  Compass(new U(889,177),53,53,0);
+  if(!wide){Fill(244,771,695,51,Ink);
+  int[] legend={0,1,2,6};
+  string[] labels={T("Кільце","Circuit"),T("Спринт","Sprint"),T("На час","Time trial"),T("Гараж","Garage")};
+  for(int j=0;j<4;j++){
+   float x=272+j*122;Icon(Glyph(legend[j]),x,796,25,Status(legend[j]));
+   Label(x+19,775,91,42,labels[j],17,White,true);
+  }
+  Icon(LockIcon,767,796,21,Muted);Label(788,774,145,44,T("Заблоковано","Locked"),17,Muted);}
+  Label(988,107,348,50,T("ПОДІЇ","EVENTS"),19,White,true);
+  Label(1336,107,207,50,T("Пройдено  ","Completed  ")+done+" / 6",18,Ice,true,Rt);
+  Label(988,544,300,52,T("ГАРАЖІ","GARAGES"),19,White,true);
+  Label(1240,544,303,52,T("Ремонт і збереження","Repair and bank"),17,Mint,false,Rt);
+  for(int i=0;i<10;i++){
+   bool focus=i==preview;bool locked=Locked(i);bool garage=i>=6;bool finishedEvent=!garage&&Has(i);
+   U pt=BadgeAt(i);Rect field=SiteRect(i);Rect row=Row(i);
+   float y=row.y;bool held=hot==i&&down;Color c=Status(i);
+   if(!wide){
+   if(pt!=WorldMap(Destination(i)))Stroke(WorldMap(Destination(i)),pt,2.6f,c);
+   Fill(field.x,field.y,field.width,field.height,focus?c:Ink);
+   Label(field.x+34,field.y,field.width-39,field.height,SiteName(i),16,focus?Deep:White,true,M);
+   SiteIcon(i,pt,40,focus||marked==i);
+   }else SiteIcon(i,pt,31,focus||marked==i,true);
+   if(held)y+=2;
+   Fill(986,y,566,row.height,held?C(0x42546C):focus?C(0x253B50):C(0x122031));
+   if(focus||marked==i)Slab(986,y,9,row.height,c,3);
+   Icon(Glyph(i),1019,y+28,28,c);
+   Label(1047,y,166,55,SiteName(i),21,White,true);
+   string desc=garage?T("Гараж ","Garage ")+(i-5):locked?Need(i):finishedEvent?T("Пройдено","Complete"):FormatMeet(i);
+   Icon(locked?LockIcon:finishedEvent?Tick:-1,1213,y+28,18,locked?Muted:Mint);
+   Label(locked||finishedEvent?1230:1205,y,locked||finishedEvent?177:202,55,desc,16,locked?Muted:finishedEvent?Mint:c,true);
+   Label(1415,y,91,55,Distance(marked==i&&HasGuide?gps.length:Flat(loc-Destination(i)).magnitude),17,marked==i?RouteTint:White,true,Rt);
+   Icon(marked==i?Pin:Next,1528,y+28,19,focus?White:marked==i?Fire:Muted);
+   if(hot==i&&clicking&&(row.Contains(pressStart)||field.Contains(pressStart)||(pressStart-pt).sqrMagnitude<570)){
+    clicking=false;ChooseSite(i);return;
+   }
+  }
+  if(wide||!OutsideCity)PlayerMark(WorldMap(loc),26);
+  if(hints)Label(49,849,999,43,T("Вибери позначку або рядок, щоб прокласти маршрут.","Choose a marker or a row to plot a route."),17,Muted);
+  if(hints)Label(1097,849,447,43,BindName(KeyCode.Tab)+T("    Закрити карту","    Close map"),16,Muted,true,Rt);
+ }
+ void ChooseSite(int i){
+  if(i<0||i>=meets.Length+doors.Length)return;
+  marked=i;mapOpen=false;mapFocus=-1;ClickSound();RefreshGuide(true);
+ }
+ readonly U[] radarPoints=new U[10];
+ void Compass(U c,float a,float b,float yaw){
+  for(int k=0;k<4;k++){
+   float t=(k*90-yaw)*Deg2Rad;
+   U axis=new U(Sin(t),-Cos(t));
+   U pt=c+axis/Max(Abs(axis.x)/a,Abs(axis.y)/b);
+   Icon(Ball,pt.x,pt.y,25,Ink);
+   Label(pt.x-12,pt.y-12,24,23,k==0?"N":k==1?"E":k==2?"S":"W",15,White,true,M);
+   if(k%2==0){U arrow=pt-axis*19;Icon(Arrow,arrow.x,arrow.y,15,C(0x2AB9FF),90*k-yaw);}
+  }
+ }
+ void Radar(){
+  float x=42,y=609,w=309,h=229;
+  Fill(x-2,y-2,w+4,h+4,Line);Fill(x,y,w,h,Deep);
+  wide=OutsideCity;U p=Map(loc);
+  float ww=wide?19:74,hh=ww*h/w;
+  U center=new U(x+w*.5f,y+h*.5f);
+  float co=Cos(angle*Deg2Rad),si=Sin(angle*Deg2Rad),scale=ww/w;
+  U At(V t){U d=(Map(t)-p)/scale;return center+new U(co*d.x-si*d.y,-si*d.x-co*d.y);}
+  void Corner(float X,float Y){
+   float a=X-center.x,b=Y-center.y;
+   U uv=p+new U(co*a-si*b,-si*a-co*b)*scale;
+   Vertex(new U(uv.x/300,uv.y/240),X,Y);
+  }
+  if(draw){
+   Use(wide?region:chart);GL.Begin(GL.QUADS);GL.Color(White);
+   Corner(x,y);Corner(x+w,y);Corner(x+w,y+h);Corner(x,y+h);GL.End();
+  }
+  DrawGuide(new Rect(x,y,w,h),true);
+  U ClampAt(U q)=>new U(Clamp(q.x,x+33,x+w-33),Clamp(q.y,y+33,y+h-33));
+  U player=ClampAt(At(loc));
+  foreach(var bot in rivals){
+   if(!bot.body.gameObject.activeSelf)continue;
+   U q=At(bot.body.position);if(q!=ClampAt(q))continue;
+   Icon(Ball,q.x,q.y,10,Deep);Icon(Ball,q.x,q.y,7,bot.hp>0?Fire:Muted);
+  }
+  foreach(var bot in commuters){
+   U q=At(bot.body.position);if(q==ClampAt(q))Icon(Ball,q.x,q.y,5,bot.hp>0?White:Muted);
+  }
+  int count=0;
+  bool Clear(U q){
+   if((player-q).sqrMagnitude<38*38||q.x>x+w-50&&q.y<y+48)return false;
+   for(int j=0;j<count;j++)if((radarPoints[j]-q).sqrMagnitude<40*40)return false;
+   return true;
+  }
+  U Place(U q,bool below,Color color){
+   if(!Clear(q)){
+    for(int j=0;j<24;j++){
+     float theta=(j%8*45+45)*Deg2Rad;
+     U candidate=ClampAt(q+new U(Cos(theta),Sin(theta)*(below?1:-1))*(42+26*(j/8)));
+     if(!Clear(candidate))continue;
+     Stroke(q,candidate,2,color);q=candidate;break;
+    }
+   }
+   radarPoints[count++]=q;return q;
+  }
+  if(racing){
+   U q=Place(ClampAt(At(Goal)),false,Ice);Icon(Ball,q.x,q.y,34,Deep);Icon(Ball,q.x,q.y,30,Ice);Icon(Gate,q.x,q.y,21,Deep);
+  }else{
+   for(int i=0;i<10;i++){
+    U raw=At(Destination(i));
+    if((raw.x<x||raw.y<y||raw.x>x+w||raw.y>y+h)&&marked!=i)continue;
+    if(i==marked){
+     U dir=raw-center;
+     float edge=Max(Abs(dir.x)/(w*.5f-33),Abs(dir.y)/(h*.5f-33));
+     if(edge>1)raw=center+dir/edge;
+    }
+    U q=Place(ClampAt(raw),i>=6,Status(i));
+    SiteIcon(i,q,30,i==marked,true);
+   }
+  }
+  PlayerMark(player,23,true);Compass(center,w/2-13,h/2-13,angle);
+  if(!hints&&!racing)return;
+  Fill(x-2,y+h+2,w+4,37,Ink);
+  if(!racing){Pill(x+7,y+h+7,65,25,BindName(KeyCode.Tab),Slate,White);Label(x+83,y+h+1,193,36,T("Карта","Map"),17,White,true);}
+  else Label(x+12,y+h+1,217,36,Current.name,17,Ice,true);
+  Icon(Fold,x+w-21,y+h+20,22,Muted);
+ }
+ void Guide(){
+  if(racing){
+   V delta=Goal-loc;
+   float a=V.SignedAngle(Q.Euler(0,angle,0)*V.forward,Flat(delta),V.up);
+   Slab(678,38,244,64,Ink);Icon(Arrow,722,70,34,Ice,a);
+   RaceText(744,38,145,63,Distance(delta.magnitude),30,White,M);
+   return;
+  }
+  if(marked>=meets.Length&&nearGarage==marked-meets.Length&&Flat(loc-Destination(marked)).sqrMagnitude<12*12)marked=-1;
+  RefreshGuide();
+  int i=nearGarage>=0?nearGarage+6:nearMeet;
+  if(i>=0){
+   Slab(566,37,468,78,Ink);Icon(Glyph(i),611,76,35,Status(i));
+   Label(650,43,264,34,SiteName(i),23,White,true);
+   Label(650,75,271,29,i>=6?T("В’їзд до 15 км/год","Enter below 15 km/h"):Locked(i)?Need(i):hints?T("Зупинись і затисни","Stop and hold"):FormatMeet(i),17,Status(i),true);
+   if(Locked(i))Icon(LockIcon,976,76,25,Muted);
+   else if(hints)Pill(929,54,79,43,i>=6?BindName(KeyCode.G):BindName(KeyCode.W)+" + "+BindName(KeyCode.S),Status(i),Deep);
+   if(siteHold>0)Fill(580,110,432*siteHold/.85f,5,Mint);
+  }
+  if(marked>=0&&i!=marked){
+   V d=Flat((HasGuide?gps.Aim(loc,actual):Destination(marked))-loc);float a=V.SignedAngle(Q.Euler(0,angle,0)*V.forward,d,V.up);
+   float top=i>=0?126:37;
+   Slab(589,top,422,56,Ink);
+   Icon(Arrow,625,top+28,28,HasGuide?RouteTint:Status(marked),a);
+   Label(661,top,186,55,SiteName(marked),22,White,true);
+   Label(850,top,123,55,Distance(HasGuide?gps.length:d.magnitude),21,HasGuide?RouteTint:Status(marked),true,Rt);
+  }
+ }
+}

@@ -1,0 +1,91 @@
+using UnityEngine;
+using System.Collections.Generic;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using static UnityEngine.Mathf;
+public partial class Rivals {
+ class Prop {
+  public Transform t; public V basePos,dir;public Q rest;public float time,fall,arc;
+  public FallenBody debris;
+ }
+ Dictionary<string,Mesh> kits=new Dictionary<string,Mesh>();
+ Dictionary<int,Prop> loose=new Dictionary<int,Prop>();
+ HashSet<int> broken=new HashSet<int>();
+ List<Prop> falling=new List<Prop>();
+ Mesh Prefab(string key){
+  if(kits.TryGetValue(key,out Mesh old))return old;
+  var v=new List<V>();var tr=new List<int>();var colors=new List<Color>();
+  var shapes=new List<V[]>();
+  void Piece(string hex,V a,V b,float d,bool round=true,float depth=0){
+   var m=round?pipe:cube;var q=Q.FromToRotation(V.up,b-a);
+   int start=v.Count;var matrix=Matrix4x4.TRS((a+b)*.5f,q,new V(d,(a-b).magnitude,depth==0?d:depth));
+   ColorUtility.TryParseHtmlString("#"+hex,out var c);
+   var points=m.vertices;
+   for(int j=0;j<points.Length;j++){points[j]=matrix.MultiplyPoint3x4(points[j]);v.Add(points[j]);colors.Add(c);}
+   shapes.Add(points);
+   foreach(var i in m.triangles)tr.Add(i+start);
+  }
+  V U(float h)=>V.up*h;
+  if(key=="lamp"||key=="citylamp"){
+   float h=key=="lamp"?8.7f:6.5f;
+   Piece("323D45",U(-.18f),U(1.14f),.42f);Piece("939DA3",U(1),U(h),.194f);Piece("E89F31",U(.82f),U(.99f),.442f);
+   V last=U(h);
+   for(int j=1;j<=5;j++){
+    V b=U(h+.94f*Sin(j*.31416f))+V.forward*(1-Cos(j*.31416f))*1.45f;
+    Piece("637585",last,b,.154f);last=b;
+   }
+   last+=V.forward*.45f;
+   Piece("293743",last-U(.08f),last+U(.08f),.52f,false,1.48f);
+   Piece("FFF3D6",last-U(.15f),last-U(.08f),.41f,false,1.2f);
+  }else if(key=="marker"){
+   Piece("F9F9E7",U(-.12f),U(.92f),.18f,false);
+   Piece("282D36",U(.66f),U(.99f),.2f,false);
+   Piece("FF9B1D",U(.75f),U(.9f),.219f,false);
+  }else{
+   Piece("798994",U(-.15f),U(2.38f),.134f);
+   Piece("1E2832",U(1.72f),U(2.89f),1.22f,false,.13f);
+   for(int i=-1;i<=1;i+=2)Piece("FFBD2A",new V(-.36f,2.32f+i*.451f,.013f),new V(.26f,2.32f,.013f),.19f,false,.17f);
+  }
+  Mesh mesh=new Mesh{vertices=v.ToArray(),triangles=tr.ToArray(),colors=colors.ToArray()};
+  mesh.RecalculateNormals();kits[key]=mesh;fallenKits[key]=shapes.ToArray();return mesh;
+ }
+ void Roadside(string key,V at,V dir,float radius){
+  if(Clearance(at)<radius+.18f||Reserved(at))return;
+  V p=Ground(at,-.1f);int id=barriers.Count;
+  Block(p,key,radius);if(id==barriers.Count)return;
+  var o=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));o.layer=9;
+  o.transform.SetParent(root,false);Q yaw=Q.LookRotation(Flat(dir));o.transform.SetPositionAndRotation(p,yaw);
+  o.GetComponent<MeshFilter>().sharedMesh=Prefab(key);o.GetComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");
+  loose[id]=new Prop{t=o.transform,basePos=p,rest=yaw};
+ }
+ bool Topple(int id,V normal){
+  if(!loose.TryGetValue(id,out var prop)||broken.Contains(id))return false;
+  float speed=vel.magnitude;
+  bool heavy=barriers[id].kind.EndsWith("lamp");
+  if(speed<(heavy?3.8f:1.2f))return false;
+  broken.Add(id);Record("topple",barriers[id].kind);
+  prop.time=0;prop.dir=(vel.normalized-normal*.28f).normalized;
+  prop.fall=heavy?1.06f:.65f;prop.arc=heavy?.4f:Min(2,speed*.063f);
+  RegisterFallen(prop,barriers[id].kind);
+  falling.Add(prop);vel*=heavy?.79f:.95f;shake=heavy?.088f:.04f;
+  if(heavy)Impact(speed*.42f,normal,Q.Euler(0,angle,0)*V.forward,1.4f,"lamp");
+  return true;
+ }
+ void Fall(float dt){
+  for(int i=falling.Count-1;i>=0;i--){
+   var p=falling[i];p.time+=dt;float u=Clamp01(p.time/p.fall);
+   V axis=V.Cross(V.up,p.dir);
+   V ground=Ground(p.basePos+p.dir*(u*(2-u)*p.arc*2.8f));
+   float slope=V.SignedAngle(V.up,V.ProjectOnPlane(p.dir,Up(ground)),axis);
+   float angle=Min(1,u*u*1.7f)*slope-Abs(Sin(Max(0,u-.7669f)*27))*(1-u)*42;
+   p.t.SetPositionAndRotation(ground+V.up*(.11f+p.arc*4*u*(1-u)),Q.AngleAxis(angle,axis)*p.rest);
+   p.debris.Project(p.t.localToWorldMatrix);
+   if(u==1)falling.RemoveAt(i);
+  }
+ }
+ void RestoreProps(){
+  foreach(int i in broken){var p=loose[i];p.t.SetPositionAndRotation(p.basePos,p.rest);p.debris=null;}
+  ClearFallen();
+  broken.Clear();falling.Clear();
+ }
+}
