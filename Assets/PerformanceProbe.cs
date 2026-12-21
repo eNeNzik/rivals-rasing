@@ -14,7 +14,7 @@ public partial class Rivals {
   public long beginUtc,endUtc,rss,managed,nativeAndManaged,graphicsEstimate;
  }
  // The same drive and number of rendered frames on every build. Count
- // wall frames, including CPU stalls and presentation, excluding setup.
+ // wall frames including CPU stalls and GPU completion, without swapchain or setup.
  IEnumerator MeasureClient(){
   holding=true;naming=false;Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
   const int n=600;
@@ -33,9 +33,22 @@ public partial class Rivals {
    for(int j=0;j<700&&commuters.Count<civilLimit;j++)SpawnTraffic();
    Ensure(rivals.Count==freeLimit&&commuters.Count==civilLimit,"benchmark population");
    actual=27;vel=Forward(120)*27;
-   for(int k=0;k<90;k++)yield return null;
+   // RR_VERIFY disables the normal camera so hidden windows need an explicit render.
+   int rendered=0;
+   void Count(Camera c){if(c==cam)rendered++;}
+   Camera.onPostRender+=Count;
+   cam.enabled=false;
+   frame=RenderTexture.GetTemporary(1280,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,Mathf.Max(1,QualitySettings.antiAliasing));
+   cam.targetTexture=frame;
+   var readback=new Texture2D(8,8,TextureFormat.RGB24,false);
+   void Drain(){
+    var prev=RenderTexture.active;
+    RenderTexture.active=frame;readback.ReadPixels(new Rect(636,356,8,8),0,0,false);RenderTexture.active=prev;
+   }
+   for(int k=0;k<90;k++){cam.Render();yield return null;}
+   Drain();rendered=0;
    var result=new FrameReport{frames=n,preset=quality,weather=weather,cars=rivals.Count+commuters.Count,
-    seed=seed,width=Screen.width,height=Screen.height,gcMarkersMs=collector!=null&&collector.isValid?0:-1};
+    seed=seed,width=frame.width,height=frame.height,gcMarkersMs=collector!=null&&collector.isValid?0:-1};
    proc.Refresh();double core=proc.TotalProcessorTime.TotalSeconds;
    int gc=GC.CollectionCount(0);
    result.beginUtc=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -49,7 +62,8 @@ public partial class Rivals {
     if(wrecked)throw new Exception("Benchmark driver wrecked");
     Ensure(float.IsFinite(loc.x+loc.z+actual),"benchmark finite");
     logic+=BenchTimer.GetTimestamp()-before;
-    yield return null;
+    cam.Render();yield return null;
+    if(i==n-1)Drain();
     long stamp=BenchTimer.GetTimestamp();
     times[i]=(stamp-previous)*1000f/BenchTimer.Frequency;previous=stamp;
     if(result.gcMarkersMs>=0)result.gcMarkersMs+=collector.elapsedNanoseconds/1e6;
@@ -65,6 +79,9 @@ public partial class Rivals {
    result.meanSimMs=logic*1000d/BenchTimer.Frequency/n;
    Array.Sort(times);result.low1=1000/times.Skip(n-n/100).Average();
    result.p95Ms=times[n*95/100-1];result.p99Ms=times[n*99/100-1];result.maxMs=times[n-1];
+   Ensure(rendered==n,"offscreen camera render count");
+   Camera.onPostRender-=Count;cam.targetTexture=null;
+   RenderTexture.ReleaseTemporary(frame);frame=null;Destroy(readback);
    Debug.Log("RR_FRAME "+JsonUtility.ToJson(result));
    ToGarage();yield return null;
   }

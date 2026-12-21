@@ -34,3 +34,5 @@ Thumbs.db
 *.keystore
 *.pfx
 *.p12
+
+/QA[0-9]*/
