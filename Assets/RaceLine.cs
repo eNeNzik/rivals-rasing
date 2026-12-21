@@ -9,7 +9,7 @@ public partial class Rivals {
  // An interval of unusable car-centre positions at the predicted meeting
  // point. All drivers read the same pre-movement traffic snapshot.
  struct RaceBlock {
-  public float side,radius,room,forward,encounter;
+  public float side,radius,room,forward,encounter,following;
  }
  RaceBlock[] raceBlocks=new RaceBlock[48];
 
@@ -77,7 +77,16 @@ public partial class Rivals {
    float encounter=Max(0,Min(Max(0,d),probe*eta));
    if(encounter>ahead)continue;
    if(count==raceBlocks.Length)System.Array.Resize(ref raceBlocks,count*2);
-   raceBlocks[count++]=new RaceBlock{side=side,radius=radius,room=room,forward=forward,encounter=encounter};
+   // A faster moving racer clearing the same verge is a leader, not
+   // another parked wreck. A safe following line must keep braking room
+   // while crossing, and must not let a speed floor override that room.
+   float followLimit=0;
+   if(a!=car&&Contesting(a)&&a.passing&&facing>.88f&&forward>9&&room>3.3f&&
+      Abs(a.laneGoal)>edge&&a.laneGoal*b.offset>0&&Abs(across)<8.5f){
+    float freeRoom=room-2.6f;
+    followLimit=Min(Sqrt(forward*forward+27*freeRoom),forward+freeRoom*.96f);
+   }
+   raceBlocks[count++]=new RaceBlock{side=side,radius=radius,room=room,forward=forward,encounter=encounter,following=followLimit};
    if(d<40)b.closeTraffic=true;
    if(d<=0)continue;
    bool inPath=Abs(side-b.offset)<radius;
@@ -103,14 +112,18 @@ public partial class Rivals {
   // Restrict the nearest group only. Cars alongside also constrain the
   // sweep to the chosen gap, so the driver cannot jump across a neighbour.
   float horizon=first<999?first+Max(13,probe*.46f):12;
-  float best=999,choice=b.offset;
+  float best=999,choice=b.offset,following=999;
   void TryLine(float lane,bool verge){
-   float space=1.05f;
+   float space=1.05f,maxFollow=999;
    for(int k=0;k<count;k++){
     ref RaceBlock o=ref raceBlocks[k];
     if(o.encounter>horizon)continue;
     float margin=Abs(lane-o.side)-o.radius;
-    if(margin<-.001f)return;
+    if(margin<-.001f){
+     if(!verge||o.following<=0||lane*o.side<=0)return;
+     maxFollow=Min(maxFollow,o.following);
+     continue;
+    }
     if(o.room<.65f&&Abs(b.offset-o.side)>=o.radius-.08f&&
        (lane-o.side)*(b.offset-o.side)<0)return;
     space=Min(space,margin);
@@ -119,7 +132,7 @@ public partial class Rivals {
    if(b.passing)cost+=Min(2.3f,Abs(lane-b.laneGoal)*.72f);
    if(cost>=best)return;
    if((verge||b.onDirt)&&!OpenVerge(b,lane,Min(horizon,Max(10,first))))return;
-   best=cost;choice=lane;
+   best=cost;choice=lane;following=maxFollow;
   }
   TryLine(home,false);
   if(first==999&&best<999){
@@ -166,6 +179,7 @@ public partial class Rivals {
    float roll=Clamp(first/seconds,4,cruise);
    b.speedLimit=Max(limit,roll);
   }
+  b.speedLimit=Min(b.speedLimit,following);
  }
 
  float DirtDrive(Vehicle b,float goal,ref float speed,float dt){
