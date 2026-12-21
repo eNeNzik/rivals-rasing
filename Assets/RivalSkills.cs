@@ -41,30 +41,25 @@ public partial class Rivals{
   }
  }
  float BoostAI(Vehicle b,float dt,float corner,float speed){
-  b.nosDelay=Max(0,b.nosDelay-dt);
-  float turn=speed>16&&b.stagger<=0&&b.attack<=0&&!b.passing&&b.escapeTime<=0&&b.mergeTime<=0&&Abs(b.laneAngle)<.055f?Sign(corner)*InverseLerp(6,24,Abs(corner)):0;
-  b.driftYaw=MoveTowards(b.driftYaw,turn*17,dt*41);
+  bool aligned=b.attack<=0&&!b.passing&&b.escapeTime<=0&&b.mergeTime<=0&&Abs(b.laneAngle)<.055f;
+  if(TrafficPhysics.Expert(dt,speed,corner,b.type,elapsed,Current.Length-b.travel,aligned,b.stagger>0,true,
+    ref b.driftYaw,ref b.fuel,ref b.burst,ref b.nosDelay,ref b.extraSpeed))
+   Record("bot_nitro",Fleet[b.type].model);
   if(Abs(b.driftYaw)>4){
    if(!b.sliding)Record("bot_drift",Fleet[b.type].model);
-   b.sliding=true;b.fuel=Min(1,b.fuel+.11f*dt);
+   b.sliding=true;
    if(smoke&&Random.value<dt*32&&(loc-b.body.position).sqrMagnitude<110*110){
     var tail=b.body.rotation*Q.Inverse(b.correction);
     for(int s=-1;s<=1;s+=2)Dust(smoke,b.body.position+tail*new V(.8f*s,.18f,-1.26f),V.up*.46f,.56f,C(0xAEB4BD,.39f));
    }
   }else b.sliding=false;
-  if(speed<20||Abs(corner)>8||b.stagger>0)b.burst=0;
-  else if(b.fuel>.21f&&b.burst<=0&&b.nosDelay<=0&&elapsed>6+2*b.type%7&&Current.Length-b.travel>50){
-   b.burst=1.36f;b.nosDelay=9.8f+.62f*b.type;Record("bot_nitro",Fleet[b.type].model);
-  }
   if(b.burst>0){
-   b.burst=Max(0,b.burst-dt);b.fuel=Max(0,b.fuel-dt*.15f);
    if(exhaustGlow&&(loc-b.body.position).sqrMagnitude<160*160)
     for(int s=-1;s<=1;s+=2){
      Q q=b.body.rotation*Q.Inverse(b.correction);
      Dust(exhaustGlow,b.body.position+q*new V(.64f*s,.27f,-Fleet[b.type].half),q*V.back*3,.32f,C(0x61D4FF,.83f));
     }
   }
-  b.extraSpeed=MoveTowards(b.extraSpeed,b.burst>0?6.9f:0,dt*12);
   return speed+b.extraSpeed;
  }
  void NitroInput(bool held,float gas,float forward,float dt){

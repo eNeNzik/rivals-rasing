@@ -35,6 +35,29 @@ internal static class TrafficPhysics {
   float decel=contest?24:civil?11:14;
   return MoveTowards(current,wanted,(wanted<current?decel:accel)*dt);
  }
+ public static float RacePace(int difficulty,int slot,float topSpeed){
+  int i=slot%4;
+  return difficulty>0?topSpeed*(difficulty==1?.84f+i*.037f:1.025f+i*.041f):
+   (29.5f+i*1.75f)*(1+Max(0,topSpeed-48)*.014f);
+ }
+ // The same resource, eligibility and cooldown in a solo and a network race.
+ // Returns true only on ignition so presentation can emit its sound once.
+ public static bool Expert(float dt,float speed,float corner,int model,float elapsed,float left,
+   bool aligned,bool staggered,bool allowed,ref float drift,ref float fuel,ref float burst,
+   ref float delay,ref float extra){
+  delay=Max(0,delay-dt);
+  float turn=speed>16&&aligned&&!staggered?Sign(corner)*Clamp((Abs(corner)-6)/18,0,1):0;
+  drift=MoveTowards(drift,turn*17,dt*41);
+  if(Abs(drift)>4)fuel=Min(1,fuel+.11f*dt);
+  bool start=false;
+  if(!allowed||speed<20||Abs(corner)>8||staggered)burst=0;
+  else if(fuel>.21f&&burst<=0&&delay<=0&&elapsed>6+2*model%7&&left>50){
+   burst=1.36f;delay=9.8f+.62f*model;start=true;
+  }
+  if(burst>0){burst=Max(0,burst-dt);fuel=Max(0,fuel-dt*.15f);}
+  extra=MoveTowards(extra,burst>0?6.9f:0,dt*12);
+  return start;
+ }
  public static float ImpactLoss(float speed){
   float s=Clamp((speed-2)/32,0,1);
   return .02f+.12f*s+.27f*s*s;

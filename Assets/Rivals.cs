@@ -193,10 +193,9 @@ public partial class Rivals : MonoBehaviour {
   if(Current.seconds>0||testing&&!bots)return;
   for(int i=0;i<4;i++){
    var b=Make((i+selected*2)%Min(Fleet.Length,Max(4,selected+2)),(i+2)%paints.Length);rivals.Add(b);
-   b.inEvent=true;b.travel=i<2?9:18;b.lane=(i%2==0?-1:1)*(i<2?4.97f:1.85f);b.pace=29.5f+i*1.75f;
+   b.inEvent=true;b.travel=i<2?9:18;b.lane=(i%2==0?-1:1)*(i<2?4.97f:1.85f);b.pace=TrafficPhysics.RacePace(difficulty,i,TopSpeed);
    if(active!=0)b.lane=(i%2==0?-1:1)*2.2f;
-   b.offset=b.lane;b.think=.7f+i*.47f;b.pace*=1+Max(0,TopSpeed-48)*.014f;
-   if(difficulty>0)b.pace=TopSpeed*(difficulty==1?.84f+i*.037f:1.025f+i*.041f);
+   b.offset=b.lane;b.think=.7f+i*.47f;
    b.Show(EventPoint(b.travel,b.lane,out var yaw),yaw,0,0);
    b.trackDir=Flat(yaw*V.forward).normalized;b.beforeMove=b.position;b.laneGoal=b.lane;
   }

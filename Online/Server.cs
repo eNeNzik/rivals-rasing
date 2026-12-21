@@ -121,13 +121,13 @@ sealed partial class Host:IDisposable {
  }
  public Host(Options settings=null){
   cfg=settings??Wire.Read("server.json",new Options());
-  if(cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
+  if(cfg.difficulty is <0 or >2||cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
     cfg.antiCheat is not ("off" or "relaxed" or "normal" or "strict")||cfg.civilians is <0 or >200||cfg.racers is <0 or >100)throw new InvalidDataException("server.json");
   world=JsonSerializer.Deserialize<RRWorld>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valdoria.json")),Wire.Json);
   rules=Wire.Read("races.json",world.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
   foreach(var m in world.courses){
    if(!rules.TryGetValue(m.title,out var r))rules[m.title]=r=new();
-   if(r.minPlayers<1||r.maxPlayers<r.minPlayers||r.maxParticipants<r.minPlayers||r.maxBots<0||r.invitationTime<3||r.startCountdown<1||r.rewardMultiplier is <0 or >100)throw new InvalidDataException("races.json "+m.title);
+   if(r.botDifficulty is <0 or >2||r.minPlayers<1||r.maxPlayers<r.minPlayers||r.maxParticipants<r.minPlayers||r.maxBots<0||r.invitationTime<3||r.startCountdown<1||r.rewardMultiplier is <0 or >100)throw new InvalidDataException("races.json "+m.title);
   }
   perms=Wire.Read("permissions.json",new Permissions());
   store=new();

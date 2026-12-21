@@ -94,7 +94,7 @@ sealed partial class Host {
   float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
   RRCar leader=null;bool trackBlock=false;
   foreach(var o in traffic){
-   if(o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
+   if(o.car==b.skill.target||o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
    // A crossing car that has cleared the lane by arrival is not a queue.
    if(o.ahead>9&&Abs(V.Dot(o.velocity,Right(along)))>2.5f&&Abs(V.Dot(o.front,along))<.64f){
     float dt=Math.Clamp(o.ahead/Max(3,c.speed),.15f,2);

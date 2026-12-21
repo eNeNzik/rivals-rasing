@@ -74,6 +74,7 @@ sealed partial class Host {
   if(ReverseStep(b,cars,dt,t))return;
   b.planIn-=dt;
   if(b.planIn<=0){
+   if(racing)PickOpponent(b,cars,p,along,t);
    PlanLane(b,cars,p,along);
    EscapeHeadOn(b,along);
    Deadlock(b,cars);
@@ -83,6 +84,10 @@ sealed partial class Host {
   }
   float goal=b.response.evade>0?b.response.evadeTarget:b.passing?b.avoid:b.response.service;
   float wanted=Min(Min(b.limit,b.speed),b.approach.speedLimit);
+  TechniqueStep(b,along,p,dt,t,ref goal,ref wanted);
+  var spec=Specs(c);
+  float wear=1-Math.Clamp(c.hp/(civil?.51f:1),0,1);
+  wanted=Min(wanted,(racing?Max(spec.speed,b.speed):b.speed)*(1-.17f*wear)+(c.boost?9:0));
   var j=b.trip;
   if(j.next!=null)wanted=Min(wanted,Sqrt(j.cornerLimit*j.cornerLimit+11*Max(0,j.remaining)));
   // Look around the bend before entering it. Average several metres of
@@ -94,25 +99,32 @@ sealed partial class Host {
   V axis=Unit(Ahead(b,p,j.bending?.8f:2+c.speed*.18f,out _)-centre);
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
-  if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
   c.braking=wanted<c.speed-.6f;
-  c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt);
+  float yaw;V next;
+  if(racing&&Abs(lateral)>b.road.width+.45f){
+   next=DirtStep(b,p,dt,goal,wanted,out yaw);
+  }else{
+   b.skill.dirt=false;
+   if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
+   c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt*(wanted>c.speed?1-.18f*wear:1));
 
-  float offset=lateral;
-  float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,
-    !b.passing&&Abs(goal-lateral)>1,racing&&b.passing);
-  V travel=axis*forward+Right(axis)*(offset-lateral);
-  float yaw=c.yaw;
-  if(c.speed>.001f){
-   float wheelbase=Specs(c).wheelbase;
-   float cap=Min(TrafficPhysics.YawRate(civil),c.speed*Tan(.69f)*180/(PI*wheelbase))*dt;
-   float delta=Turn(Yaw(travel),yaw);
-   yaw+=System.Math.Clamp(delta*(1-Exp(-38*dt)),-cap,cap);
+   float offset=lateral;
+   float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,
+     !b.passing&&Abs(goal-lateral)>1,racing&&b.passing);
+   V travel=axis*forward+Right(axis)*(offset-lateral);
+   yaw=c.yaw;
+   if(c.speed>.001f){
+    float wheelbase=spec.wheelbase;
+    float cap=Min(TrafficPhysics.YawRate(civil),c.speed*Tan(.69f)*180/(PI*wheelbase))*dt;
+    float delta=Turn(Yaw(travel),yaw);
+    yaw+=System.Math.Clamp(delta*(1-Exp(-38*dt)),-cap,cap);
+   }
+   // Integrate in the direction of the body, including on sharp bends.
+   // Only an actual collision can impart sideways motion.
+   c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))*180/PI,-38,38);
+   next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt);
   }
-  // Integrate in the direction of the body, including on sharp bends.
-  // Only an actual collision can impart sideways motion.
-  c.steering=c.speed<.1f?0:Math.Clamp(Atan(Specs(c).wheelbase*(yaw-c.yaw)*PI/(180*dt*c.speed))*180/PI,-38,38);
-  V next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt)+drift;
+  next+=drift;
   if(WallContact(p,next,Dir(yaw),Specs(c),out _,out _)){
    b.stuck+=dt;c.speed=0;
    if(b.stuck>.35f){

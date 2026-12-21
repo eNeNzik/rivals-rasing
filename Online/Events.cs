@@ -100,11 +100,12 @@ sealed partial class Host {
     if(g.players.Count==0||g.players.Count<r.minPlayers){End(g.id);continue;}
     int count=r.fillWithBots?Min(r.maxBots,r.maxParticipants-g.players.Count):0;
     int slot=0;
+    float top=g.players.Select(id=>peers[id].p).Average(p=>world.speed[p.car]*(1+.035f*p.level));
     for(int j=0;j<count;j++){
      while(g.players.Any(id=>Vdist(peers[id],Grid(route,slot).pos)<3))slot++;
      var (pos,yaw)=Grid(route,slot++);
-     ai.Add(new(){road=route,course=g.id,index=1,start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=30+9*r.botDifficulty+1.5f*(j%4),
-      car=new(){race=g.id,id=--serial,kind=2,model=j%12,name="Apex"+(-serial),x=pos.X,z=pos.Y,yaw=yaw}});
+     ai.Add(new(){road=route,course=g.id,index=1,start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
+      car=new(){race=g.id,id=--serial,kind=2,model=j%world.racers.Length,name="Apex"+(-serial),x=pos.X,z=pos.Y,yaw=yaw}});
     }
    }
    if(now>g.start+(route.deadline>0?route.deadline:900)||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);

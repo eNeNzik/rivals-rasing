@@ -3,6 +3,7 @@ using V=System.Numerics.Vector2;
 using static System.MathF;
 sealed partial class Host {
  sealed class Bot {
+  public readonly Technique skill=new();
   public readonly Journey trip=new();
   public readonly Approach approach=new();
   public readonly Reflex response=new();
