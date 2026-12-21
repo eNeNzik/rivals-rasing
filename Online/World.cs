@@ -5,6 +5,7 @@ sealed partial class Host {
  sealed class Bot {
   public readonly Journey trip=new();
   public readonly Approach approach=new();
+  public readonly Reflex response=new();
   public RRCar car=new();
   public RRPath road;
   public int index,sign=1,course;

@@ -14,6 +14,13 @@ sealed partial class Host {
    origin=prior=Pos(b.car);road=b.road;yaw=b.car.yaw;angles=new float[6*hz];
   }
  }
+ internal void FocusTest(){
+  ai.Clear();serial=0;
+  bool success=MixedQueue(false)&MixedQueue(true);
+  foreach(int kind in new[]{1,2})success&=CheckQueue(kind,false)&CheckQueue(kind,true);
+  success&=CheckQueue(2,false,true);
+  if(!success)throw new Exception("Blocked queue");
+ }
  internal void StreetTest(int seed,int seconds,int trace){
   SeedTraffic(seed);
   int hz=cfg.tickRate,stalls=0,pass=0,changes=0,waits=0,swings=0,teleports=0,loops=0;
@@ -71,7 +78,9 @@ static partial class NetChecks {
   int civ=Argument(args,"--civil",50,0,200),racers=Argument(args,"--racers",20,0,100);
   if(civ+racers==0)throw new ArgumentException("Use --bench for empty test");
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=civ,racers=racers,tickRate=tick,emptyServer="always"});
-  host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300));
+  if(args.Contains("--focus")){
+   host.FocusTest();
+  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300));
   Console.WriteLine("STREET_PASS");
  }
 }

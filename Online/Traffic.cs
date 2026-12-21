@@ -2,98 +2,108 @@ using static System.MathF;
 using V=System.Numerics.Vector2;
 
 sealed partial class Host {
- // Road-space coordinates keep a vehicle on the outside of a curve from
- // appearing to block the inside lane. Scratch data belongs to one host tick.
- readonly record struct Block(float ahead,float side,float radius,float speed,bool wreck);
+ // Project into the actual road including the planned bend. Each sightline
+ // ends at a crest or a solid obstruction, even if an empty lane extends on.
+ readonly record struct Block(float ahead,float side,float radius,float reach,float speed,
+   bool wreck,RRCar car,V pos,V front,V velocity,RRSpec size);
  readonly List<Block> traffic=new();
- readonly V[] preview=new V[72];
+ readonly V[] preview=new V[73];
+ readonly float[] heights=new float[73];
+ int projected;
  void LookAhead(Bot b,V p,V along,RRCar[] cars){
-  traffic.Clear();
-  preview[0]=p-Right(along)*b.offset;
-  int count=0;
-  foreach(var o in Neighbours(cars,p,275)){
+  traffic.Clear();projected=0;
+  preview[0]=Ahead(b,0,out _,out heights[0]);
+  var size=Specs(b.car);
+  float look=Math.Clamp(118+b.car.speed*3.2f,118,275);
+  foreach(var o in Neighbours(cars,p,look)){
    if(o==b.car||o.parked||!Collision(b.car,o))continue;
    V q=Pos(o),d=q-p;
    float range=d.LengthSquared();
-   if(range>275*275||range>625&&V.Dot(d,along)<-20)continue;
-   int needed=System.Math.Clamp((int)(Sqrt(range)*.31f)+3,1,preview.Length-1);
-   while(count<needed){count++;preview[count]=Ahead(b,p,count*4,out _);}
+   if(range>look*look||range>625&&V.Dot(d,along)<-20)continue;
+   int needed=Math.Clamp((int)(Sqrt(range)*.31f)+3,1,preview.Length-1);
+   while(projected<needed){
+    projected++;
+    preview[projected]=Ahead(b,projected*4,out _,out heights[projected]);
+   }
    float best=float.MaxValue,dist=0,lane=0;
    V direction=along;
    for(int j=0;j<needed;j++){
     V segment=preview[j+1]-preview[j];
-    float u=System.Math.Clamp(V.Dot(q-preview[j],segment)/Max(.01f,segment.LengthSquared()),j==0?-6:0,1);
+    float u=Math.Clamp(V.Dot(q-preview[j],segment)/Max(.01f,segment.LengthSquared()),j==0?-6:0,1);
     V delta=q-(preview[j]+segment*u);
     if(delta.LengthSquared()>=best)continue;
     best=delta.LengthSquared();direction=Unit(segment);dist=4*(j+u);lane=V.Dot(delta,Right(direction));
    }
-   if(best>Pow(b.road.width+6,2))continue;
-   V other=Dir(o.yaw);
-   float cos=V.Dot(other,direction),sin=V.Dot(other,Right(direction));
-   float radius=.96f*Abs(cos)+2.16f*Abs(sin)+1.14f;
-   traffic.Add(new(dist,lane,radius,cos*o.speed,o.hp<=0));
+   if(best>Pow(b.road.width+7,2))continue;
+   if(dist>23&&OutsideView(p,d,dist))continue;
+   V other=Dir(o.yaw),v=other*(o.reverse?-o.speed:o.speed);
+   if(o.id>0&&peers.TryGetValue(o.id,out var a)&&a.heading.LengthSquared()>.5f)v=a.heading*o.speed;
+   if(o.id<0&&botsById.TryGetValue(o.id,out var who)&&who.car==o)v+=who.slide;
+   var box=Specs(o);
+   float radius=Extent(other,box.half,box.width,Right(direction))+size.width;
+   float reach=Extent(other,box.half,box.width,direction)+size.half;
+   traffic.Add(new(dist,lane,radius,reach,V.Dot(v,direction),o.hp<=0,o,q,other,v,box));
   }
  }
- bool RoadClear(Bot b,float lane,float length){
-  // Check both the pull-out and the return, including the guard rail.
-  for(float s=1;s<=length+1;s+=1.6f){
-   V centre=Ahead(b,Pos(b.car),s,out var f);
-   float amount=System.Math.Clamp(s/6,0,1)*System.Math.Clamp((length+1-s)/6,0,1);
-   float x=s<length*.5f?b.offset:b.lane;
-   if(Solid(centre+Right(f)*(x+(lane-x)*amount)))return false;
+ bool OutsideView(V p,V d,float dist){
+  int n=Math.Min(projected,(int)(dist/4));
+  float h=heights[n]-heights[0];
+  for(int i=2;i<n;i+=2){
+   float u=i/(float)n;
+   if(heights[i]>heights[0]+h*u+1.45f)return true;
+   V sight=p+u*d;
+   if(V.DistanceSquared(sight,preview[i])>6*6&&Solid(sight))return true;
   }
-  return true;
+  return false;
  }
- bool OpenLine(Bot b,float lane,float length,float seconds){
+ bool OpenLine(Bot b,float lane,float length,float seconds,float gap){
   foreach(var o in traffic){
-   if(o.ahead< -6||o.ahead>length+7+Max(0,-o.speed)*seconds)continue;
-   if(Abs(o.side-lane)<o.radius+.17f)return false;
-   // A clear destination is not enough if another car is alongside or
-   // if the return path crosses a neighbouring queue.
-   if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6)return false;
+   if(o.ahead< -6&&o.speed<=b.car.speed||o.ahead>length+7+Max(0,-o.speed)*seconds)continue;
+   // Never count on the oncoming vehicle stopping for us.
+   if(o.speed< -1&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
+   if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+.12f)return false;
+   if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6)return false;
    if((lane-o.side)*(b.lane-o.side)<0&&Abs(o.ahead-length)<6)return false;
   }
-  // Two queued cars should not both take the same opening in one tick.
-  foreach(var other in ai){
-   if(other==b||other.road!=b.road||other.car.hp<=0||!Collision(b.car,other.car))continue;
-   bool merging=Abs(other.lane-other.offset)>1.1f;
-   if(!other.passing&&!merging)continue;
-   V d=Pos(other.car)-Pos(b.car);
-   if(d.LengthSquared()>24*24||V.Dot(d,Dir(b.car.yaw))< -6)continue;
-   // Different outbound lines can still need the very same merge slot.
-   // Keep a following car in line until the first car has some headway.
-   if(b.sign==other.sign&&Abs(b.lane-other.lane)<2.6f)return false;
-   float target=other.passing?other.avoid:other.lane;
-   if(Abs(lane-target*b.sign*other.sign)<2.55f)return false;
-  }
-  return RoadClear(b,lane,length);
+  return Corridor(b,lane,length,seconds,gap,false);
  }
  void PlanLane(Bot b,RRCar[] cars,V p,V along){
-  RRCar c=b.car;bool racing=c.race!=0;
+  RRCar c=b.car;bool racing=c.race!=0,civil=c.kind==1;
+  var r=b.response;var spec=Specs(c);
   LookAhead(b,p,along,cars);
   b.limit=b.speed;
   if(b.passing&&b.clear<=0){
    bool mergeFree=true;
-   foreach(var o in traffic)if(o.ahead> -5.8f&&o.ahead<8&&Abs(o.side-b.lane)<o.radius+.3f)mergeFree=false;
-   if(mergeFree)b.passing=false;
+   foreach(var o in traffic){
+    float at=o.ahead+Math.Clamp((o.speed-c.speed)*.72f,-6,12);
+    if(Min(o.ahead,at)<8&&Max(o.ahead,at)> -6&&Abs(o.side-b.lane)<o.radius+.3f)mergeFree=false;
+   }
+   if(mergeFree){b.passing=false;r.mergeWait=0;}
+   else r.mergeWait+=.1f;
   }
   float line=b.passing?b.avoid:b.lane;
-  float gap=float.MaxValue,speed=0;
-  float range=Max(23,c.speed*1.45f+c.speed*c.speed/(racing?48:22));
+  float gap=float.MaxValue,speed=0,reach=spec.half+1.5f;
+  float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
+  RRCar leader=null;bool trackBlock=false;
   foreach(var o in traffic){
-   if(o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+.15f)continue;
-   gap=o.ahead;speed=o.speed;
+   if(o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+(racing?.09f:.27f))continue;
+   // A crossing car that has cleared the lane by arrival is not a queue.
+   if(o.ahead>9&&Abs(V.Dot(o.velocity,Right(along)))>2.5f&&Abs(V.Dot(o.front,along))<.64f){
+    float dt=Math.Clamp(o.ahead/Max(3,c.speed),.15f,2);
+    if(Abs(o.side-line+V.Dot(o.velocity,Right(along))*dt)>o.radius+1.6f)continue;
+   }
+   gap=o.ahead;speed=o.speed;reach=o.reach;leader=o.car;
   }
-  // Sample solid scenery too. A roadside obstacle must not pin a car
-  // forever just because there is no other moving vehicle ahead.
-  for(float s=2;s<Min(gap,Min(60,range));s+=1.6f){
-   V centre=Ahead(b,p,s,out var f);
-   if(!Solid(centre+Right(f)*line))continue;
-   gap=s;speed=0;break;
+  for(float s=2;s<Min(gap,Min(75,range));s+=2.2f){
+   V center=Ahead(b,p,s,out var f);
+   if(!StaticBlock(b,center+Right(f)*line,f))continue;
+   gap=s+spec.half;reach=spec.half+.55f;speed=0;trackBlock=true;leader=null;break;
   }
+  int observed=leader?.id??(trackBlock?int.MinValue:0);
+  if(r.leader!=observed){r.leader=observed;r.react=0;}
+  else r.react+=racing?.055f:.1f;
   if(gap==float.MaxValue){
-   // Do not jump straight back to racing acceleration before the rear
-   // axle has cleared a nearby blocker or while merging after a pass.
+   // Wait for the rear axle to clear a stopped car before accelerating.
    if(Abs(b.offset-line)>.16f||Abs(b.laneAngle)>.06f){
     foreach(var o in traffic){
      if(o.ahead< -5||o.ahead>30||o.speed>3||Abs(o.side-b.offset)>o.radius+1.15f)continue;
@@ -103,15 +113,20 @@ sealed partial class Host {
    }
    return;
   }
-  float spacing=7.95f+(Abs(c.id)%6)*.15f;
-  float braking=c.kind==1?9:racing?20:12;
+  bool waiting=leader!=null&&botsById.TryGetValue(leader.id,out var ahead)&&ahead.car==leader&&
+    (ahead.approach.speedLimit<4||ahead.approach.node>=0&&ahead.approach.toGate<24);
+  float spacing=Max(reach+1.2f,(racing?5.8f:civil?7.95f:7.71f)+r.cautious*.84f);
+  if(waiting)spacing=reach+1.15f+r.cautious*.79f;
+  float braking=civil?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
-  if(b.trip.bending||b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4)return;
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
+  if(b.trip.bending&&r.frustration<3)return;
+  if(!racing&&(waiting&&r.stopped<5||b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4))return;
   if(b.passing&&gap>12&&b.clear+6<gap)return;
-  // Find a merge slot beyond the entire stationary group. Extend the
-  // distance until a full car fits, independent of packet/list ordering.
+  if(r.react<((racing?.10f:civil?.27f:.18f)+r.cautious*.14f)&&gap>reach+1.35f)return;
+  if(r.checking>r.now)return;
+  r.checking=r.now+(racing?.11f:.2f+r.cautious*.12f);
   float last=gap;
   for(bool extend=true;extend&&last<100;){
    extend=false;
@@ -121,28 +136,35 @@ sealed partial class Host {
    }
   }
   if(last>=100)return;
+  if(!racing&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
+  if(!racing&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
+    r.stopped<(r.fromMiddle?1.2f:4.6f+r.cautious))return;
   float length=last+7+Max(9,c.speed*1.25f);
-  float seconds=TrafficPhysics.PassingTime(c.kind==1,c.speed,length,b.speed);
-  float edge=b.road.width-1.2f;
-  // Prefer the closest free strip on the same half of the road, then
-  // consider the other half. Only competitors may attempt a dirt bypass.
+  float seconds=TrafficPhysics.PassingTime(civil,c.speed,length,b.speed);
+  float edge=b.road.width-spec.width-.28f;
+  NearbyReservations(b,p);
   float choice=0,best=float.MaxValue;
   void Try(float candidate){
    float shift=Abs(candidate-b.offset);
-   if(Abs(candidate-line)<2.8f)return;
+   if(Abs(candidate-line)<(racing?2.05f:2.76f))return;
    float cost=shift+.28f*Abs(candidate-b.lane)+(candidate*b.lane<0?2:0);
-   if(cost>=best||!OpenLine(b,candidate,length,seconds))return;
+   if(cost>=best||!OpenLine(b,candidate,length,seconds,gap))return;
    best=cost;choice=candidate;
   }
   foreach(int side in (ReadOnlySpan<int>)[-1,1]){
-   Try(System.Math.Clamp(line+side*3.5f,-edge,edge));
+   Try(Math.Clamp(line+side*3.65f,-edge,edge));
    Try(side*edge);
    Try(side*b.road.width*.49f);
+   if(racing){Try(Math.Clamp(line+side*2.55f,-edge,edge));Try(side*.2f);}
   }
-  if(best==float.MaxValue&&racing){Try(b.road.width+1.6f);Try(-b.road.width-1.6f);}
+  if(best==float.MaxValue&&racing){
+   Try(b.road.width+1.6f);Try(-b.road.width-1.6f);
+   Try(b.road.width+3.6f);Try(-b.road.width-3.6f);
+  }
   if(best==float.MaxValue)return;
-  if(gap<7.35f&&c.speed<.5f&&CanBack(c,cars,p-Dir(c.yaw)*.1f))b.backUp=8.15f-gap;
+  if(gap<7.35f&&c.speed<.5f&&r.reverseLock<=0&&CanBack(c,cars,p-Dir(c.yaw)*.1f))b.backUp=8.15f-gap;
   if(gap<6.45f&&b.backUp<=0)return;
+  Corridor(b,choice,length,seconds,gap,true);
   b.passing=true;b.avoid=choice;b.clear=last+6.3f;
   if(speed>1)b.clear+=speed*Min(seconds,4);
   b.limit=Min(b.speed,Max(3.6f,(gap-3)*.68f));

@@ -66,6 +66,7 @@ sealed partial class Host {
   if(c.hp<=0){CoastWreck(b,dt,t);return;}
   V drift=b.slide*dt;b.slide*=Max(0,1-3.8f*dt);
   Navigate(b,p);
+  ObserveDelay(b,dt,t);
   bool racing=c.race!=0,civil=c.kind==1;
   V centre=Ahead(b,p,0,out var along);
   float lateral=V.Dot(p-centre,Right(along));
