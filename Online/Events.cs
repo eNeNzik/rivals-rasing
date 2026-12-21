@@ -18,6 +18,7 @@ sealed partial class Host {
   if(Vdist(a,Point(path,0))>27||a.car.speed>2||(Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED / STOP AT START");return;}
   var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown,rules=opts};
   Join(a,id,true);
+  if(games[id].players.Count==0){games.Remove(id);return;}
   Log($"race create route={id} player=#{a.p.id}");
   foreach(var u in peers.Values.Where(x=>x.driving&&x.car.race==0&&!x.invited.Contains(id))){
    u.invited.Add(id);
@@ -40,19 +41,53 @@ sealed partial class Host {
   Jump(a,pt.X,pt.Y,yaw,"grid");
   a.Send(new(){op="grid",n=n,rank=g.players.Count,sec=(float)(g.start-Now),flag=g.rules.allowNitro});
  }
- void Cancel(Peer a,bool notify){
+ void Cancel(Peer a,bool notify,bool finished=false){
   if(a.car.race==0)return;
-  games[a.car.race].players.Remove(a.p.id);
+  int n=a.car.race;
   a.car.race=0;a.hold=-1;
   if(notify){Log($"race cancel player=#{a.p.id}");a.Send(new(){op="cancel"});}
-  // The race and all remaining entries live independently of the host.
+  if(!games.TryGetValue(n,out var g))return;
+  g.players.Remove(a.p.id);
+  // A normal finish keeps the field running. A withdrawal by the last
+  // human must close even an invitation whose grid has not been filled.
+  if(g.players.Count==0&&(!finished||!g.sealedGrid))End(n);
+ }
+ void RevokeInvites(int n){
+  foreach(var a in peers.Values){
+   if(!a.invited.Remove(n))continue;
+   if(a.invitedAt==n)a.inviteHold=-1;
+   a.Send(new(){op="revoke",n=n});
+  }
  }
  void End(int n){
-  var g=games[n];
-  foreach(var id in g.players.ToArray())Cancel(peers[id],true);
-  foreach(var a in peers.Values)a.invited.Remove(n);
-  ai.RemoveAll(b=>b.course==n);
-  available[n]=Now+g.rules.entryCooldown;games.Remove(n);
+  if(!games.Remove(n,out var g))return;
+  foreach(var id in g.players)Cancel(peers[id],true);
+  RevokeInvites(n);
+  int released=0;
+  foreach(var b in ai)if(b.course==n){FreeDrive(b);released++;}
+  Log($"race close route={n} released={released}");
+  available[n]=Now+g.rules.entryCooldown;
+ }
+ void FreeDrive(Bot b){
+  var car=b.car;
+  b.course=car.race=0;b.start=0;b.retireAfter=Now+30;
+  b.speed=21+(-car.id%9);b.passing=false;b.planIn=0;b.stuck=0;
+  if(car.hp<=0)return;
+  // Match the closest directed street, including the two staggered grid
+  // rows behind the start. Leave identity, position, speed and damage intact.
+  Vector2 p=Pos(car),forward=Dir(car.yaw);
+  float best=float.MaxValue;
+  foreach(var r in world.roads)for(int j=1;j<r.x.Length;j++){
+   Vector2 start=Point(r,j-1),span=Point(r,j)-start;
+   float length=span.LengthSquared();if(length<.001f)continue;
+   var pt=start+span*Clamp(Vector2.Dot(p-start,span)/length,0,1);
+   float distance=Vector2.DistanceSquared(pt,p);if(distance>=best)continue;
+   float align=Vector2.Dot(Unit(span),forward);
+   float cost=distance+48*(1-Abs(align));
+   if(cost>=best)continue;
+   best=cost;b.road=r;b.sign=align<0?-1:1;b.index=align<0?j-1:j;
+   b.lane=r.width*.49f;b.offset=Vector2.Dot(p-pt,Right(Unit(span)*b.sign));
+  }
  }
  void AdvanceRaces(double now){
   foreach(var g in games.Values.ToArray()){
@@ -60,9 +95,9 @@ sealed partial class Host {
    var route=world.courses[g.id-1];
    if(!g.sealedGrid){
     g.sealedGrid=true;
-    foreach(var u in peers.Values)u.invited.Remove(g.id);
+    RevokeInvites(g.id);
     var r=g.rules;
-    if(g.players.Count<r.minPlayers&&g.players.Count!=0){End(g.id);continue;}
+    if(g.players.Count==0||g.players.Count<r.minPlayers){End(g.id);continue;}
     int count=r.fillWithBots?Min(r.maxBots,r.maxParticipants-g.players.Count):0;
     int slot=0;
     for(int j=0;j<count;j++){
@@ -86,7 +121,7 @@ sealed partial class Host {
   a.p.cash+=award;
   Log($"race finish route={g.id} player=#{a.p.id} rank={rank} earned={award}");
   if(cfg.sharedMap)store.mask|=1<<(g.id-1);else a.p.mask|=1<<(g.id-1);
-  Cancel(a,false);Persist(a);
+  Cancel(a,false,true);Persist(a);
   a.Send(new(){op="finish",n=g.id,rank=rank,amount=award,mask=Mask(a),sec=(float)(Now-g.start)});
  }
  void RaceUpdate(Peer a,Race g,double t){

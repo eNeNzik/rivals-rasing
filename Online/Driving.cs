@@ -19,6 +19,7 @@ sealed partial class Host {
   var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
   p.onRoad=a.driving;
+  if(reason!="correction")a.car.warp++;
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;

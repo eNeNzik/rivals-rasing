@@ -32,10 +32,7 @@ public partial class Rivals {
  // Time for the front to clear the obstacle, including a launch from
  // rest, plus the time for the rear to leave the opposing lane.
  static float PassingTime(Vehicle b,float distance,float cruise){
-  float cap=Max(3,Min(cruise,10)),v=Clamp(b.roadSpeed,0,cap);
-  float accel=b.civil?3.4f:5.4f;
-  float ramp=Min((cap-v)/accel,(Sqrt(v*v+2*accel*distance)-v)/accel);
-  return ramp+Max(0,distance-ramp*(v+accel*ramp*.5f))/cap+2.15f;
+  return TrafficPhysics.PassingTime(b.civil,b.roadSpeed,distance,cruise);
  }
  bool OppositeOpen(Vehicle b,int lead,float home,float otherLane,float room,float cruise,float leaderSpeed){
   // Include the vehicle length, a merge gap and the distance travelled

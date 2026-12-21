@@ -4,8 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version>0.9.1</Version>
+    <Version>0.9.2</Version>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Assets/RRWire.cs" Link="RRWire.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Assets/RRWire.cs" Link="RRWire.cs" />
+    <Compile Include="../Assets/TrafficPhysics.cs" Link="TrafficPhysics.cs" />
+  </ItemGroup>
   <ItemGroup><PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" /></ItemGroup>
 </Project>

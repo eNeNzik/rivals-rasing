@@ -347,7 +347,9 @@ public partial class Rivals : MonoBehaviour {
   }else if(cameraMode==1){
    t.position=loc+q*new V(-.36f,selected==0?1.19f:1.09f,1.23f);t.rotation=q*Q.Euler(4,0,0);cam.fieldOfView=71;
   }else{
-   ChaseCamera(paused||mapOpen||settings?0:Min(.075f,Time.deltaTime));
+   // Online menus leave the car rolling. The chase height and aim must
+   // continue to follow it on slopes, even when controls are captured.
+   ChaseCamera(ChaseStep(Time.deltaTime,Time.unscaledDeltaTime));
   }
  }
 }

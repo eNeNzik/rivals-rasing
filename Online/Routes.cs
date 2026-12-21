@@ -48,7 +48,7 @@ sealed partial class Host {
    }else{
     b.sign=-b.sign;b.index+=b.sign;
    }
-   b.lane=b.road.width*.49f;b.passUntil=0;
+   b.lane=b.road.width*.49f;b.passing=false;b.planIn=0;
    return;
   }
  }
@@ -56,7 +56,7 @@ sealed partial class Host {
   var road=b.road;int i=b.index;
   V edge=Point(road,i),start=Point(road,i-b.sign);
   along=Unit(edge-start);
-  float remaining=System.Math.Clamp(V.Dot(edge-p,along),0,V.Distance(start,edge));
+  float remaining=Max(0,V.Dot(edge-p,along));
   while(distance>remaining){
    distance-=remaining;i+=b.sign;
    if(i<0||i>=road.x.Length)return edge+along*distance;
@@ -65,82 +65,83 @@ sealed partial class Host {
   return edge-along*(remaining-distance);
  }
  static float Turn(float target,float actual)=>(float)System.Math.IEEERemainder(target-actual,360);
- static bool LaneOpen(Bot b,RRCar[] cars,V forward,V side,V p,float shift,float distance){
-  foreach(var other in cars){
-   if(other==b.car||other.ghost||other.parked)continue;
-   V d=Pos(other)-p;
-   if(Abs(V.Dot(d,side)-shift)>2.35f)continue;
-   float ahead=V.Dot(d,forward);
-   float closing=Max(0,-V.Dot(Dir(other.yaw),forward)*other.speed);
-   if(ahead>-6&&ahead<distance+9+closing*1.65f)return false;
-  }
-  return true;
+ static bool SolidAt(V q,IEnumerable<RRPoint> objects){
+  foreach(var o in objects)if(string.IsNullOrEmpty(o.kind)&&Touches(q,o,1.02f))return true;
+  return false;
  }
+ bool Solid(V q)=>SolidAt(q,Obstacles(q));
  void DriveBot(Bot b,RRCar[] cars,float dt,double t){
   RRCar c=b.car;V p=Pos(c);
   if(t<b.start)return;
   V drift=b.slide*dt;b.slide*=Max(0,1-3.8f*dt);
   if(c.hp<=0){c.x+=drift.X;c.z+=drift.Y;c.speed=0;return;}
   AdvancePath(b,p);
-  var road=b.road;
-  V edge=Point(road,b.index),along=Unit(edge-Point(road,b.index-b.sign)),side=Right(along);
-  float lateral=V.Dot(p-edge,side);
-  bool racing=c.race!=0;
-  float wanted=b.speed,closest=float.MaxValue;
-  RRCar obstacle=null;
-  foreach(var o in cars){
-   if(o==c||!Collision(c,o)||o.parked)continue;
-   V diff=Pos(o)-p;
-   float d=V.Dot(diff,along);
-   if(d<=0||d>Min(64,Max(11,c.speed*1.5f))||d>=closest||Abs(V.Dot(diff,side))>2.24f)continue;
-   closest=d;obstacle=o;
+  bool racing=c.race!=0,civil=c.kind==1;
+  V centre=Ahead(b,p,0,out var along);
+  float lateral=V.Dot(p-centre,Right(along));
+  b.offset=lateral;
+  b.planIn-=dt;
+  if(b.planIn<=0){
+   PlanLane(b,cars,p,along);
+   b.planIn=racing?.055f:.10f;
   }
-  if(obstacle!=null){
-   float other=V.Dot(Dir(obstacle.yaw),along)*obstacle.speed;
-   float across=-Sign(b.lane)*Min(road.width-1.2f,3f);
-   if(t>=b.passUntil&&(racing||other<2)){
-    if(LaneOpen(b,cars,along,side,p,across-lateral,closest)){
-     b.avoid=across;b.passUntil=t+System.Math.Clamp((closest+6)/Max(8,c.speed),1,2.6);
-    }else if(racing){
-     float verge=Sign(b.lane)*(road.width+1.45f);
-     if(LaneOpen(b,cars,along,side,p,verge-lateral,closest)){b.avoid=verge;b.passUntil=t+1.6;}
-    }
+  float goal=b.passing?b.avoid:b.lane;
+  float wanted=Min(b.limit,b.speed);
+  // Look around the bend before entering it. Average several metres of
+  // centreline so a segment boundary cannot yank the steering wheel.
+  float lead=System.Math.Clamp(5+c.speed*.61f,6,30);
+  Ahead(b,p,lead,out var tangent);
+  float bend=Abs(Turn(Yaw(tangent),Yaw(along)))*PI/180;
+  if(bend>.025f)wanted=Min(wanted,Max(4,Sqrt(lead*(racing?15:civil?6.5f:8.4f)/bend)));
+  V axis=Unit(Ahead(b,p,2+c.speed*.18f,out _)-centre);
+  float error=Turn(Yaw(axis),c.yaw);
+  if(Abs(error)>50)wanted=Min(wanted,4.1f);
+  if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
+  c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt);
+
+  // A car boxed in at walking speed needs a little room to turn out.
+  // Reverse only while the space behind it is still free.
+  if(b.backUp>0){
+   V back=p-Dir(c.yaw)*Min(b.backUp,dt*2.3f);
+   c.speed=0;
+   if(CanBack(c,cars,back)){
+    b.backUp-=V.Distance(back,p);Place(c,back);return;
    }
-   if(t>=b.passUntil||closest<7)
-    wanted=Min(wanted,Max(0,(closest-5.8f)*1.8f+Max(0,other)));
+   b.backUp=0;
   }
-  float goal=t<b.passUntil?b.avoid:b.lane;
-  b.offset+=System.Math.Clamp(goal-b.offset,-4.8f*dt,4.8f*dt);
-  if(Abs(lateral)>road.width)wanted*=.62f;
-  // Aim down the next few segments. Steer more slowly as speed rises and
-  // brake before sharp bends so a missed point cannot become an orbit.
-  float lead=System.Math.Clamp(5+c.speed*.53f,5,25);
-  V focus=Ahead(b,p,lead,out var tangent)+Right(tangent)*b.offset;
-  float error=Turn(Yaw(focus-p),c.yaw);
-  float bend=Abs(Turn(Yaw(tangent),Yaw(along)));
-  float rate=System.Math.Clamp(104-c.speed*1.15f,54,104);
-  if(bend>12)wanted=Min(wanted,Max(5,lead*rate/(bend*1.55f)));
-  if(Abs(error)>26)wanted=Min(wanted,Max(2,lead*rate/(Abs(error)*1.65f)));
-  if(Abs(error)>80)wanted=Min(wanted,1.6f);
-  c.speed+=System.Math.Clamp(wanted-c.speed,-21*dt,8*dt);
-  c.yaw+=System.Math.Clamp(error,-rate*dt,rate*dt);
-  var next=p+Dir(c.yaw)*c.speed*dt+drift;
-  bool Solid(V q){
-   foreach(var o in Obstacles(q))if(string.IsNullOrEmpty(o.kind)&&Touches(q,o,.95f))return true;
-   return false;
+  float offset=lateral;
+  float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,
+    !b.passing&&Abs(goal-lateral)>1,racing&&b.passing);
+  V travel=axis*forward+Right(axis)*(offset-lateral);
+  float yaw=c.yaw;
+  if(c.speed>.001f){
+   float cap=Min(TrafficPhysics.YawRate(civil),c.speed*180/(PI*3.45f))*dt;
+   float delta=Turn(Yaw(travel),yaw);
+   yaw+=System.Math.Clamp(delta*(1-Exp(-38*dt)),-cap,cap);
   }
+  // Integrate in the direction of the body, including on sharp bends.
+  // Only an actual collision can impart sideways motion.
+  V next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt)+drift;
   if(Solid(next)){
    b.stuck+=dt;c.speed=0;
-   if(b.stuck>.28f&&t>=b.passUntil){
-    b.avoid=lateral>0?-1:1;b.passUntil=t+2;
+   if(b.stuck>.35f){
+    if(CanBack(c,cars,p-Dir(c.yaw)*.1f))b.backUp=3.5f;
+    b.planIn=0;b.stuck=0;
    }
-   // Ease away from the verge without changing lanes every simulation step.
-   var back=p-Dir(c.yaw)*dt*1.8f;
-   if(b.stuck>.45f&&!Solid(back)){c.x=back.X;c.z=back.Y;}
    return;
   }
-  b.stuck=0;
-  Props(p,next,c);c.x=next.X;c.z=next.Y;
-  if(c.hp<1&&world.pumps.Any(o=>Inside(next,o,1.87f,4.85f)))c.hp=c.kind==1?.51f:1;
+  b.stuck=0;c.yaw=yaw;
+  if(b.passing)b.clear-=V.Dot(next-p,along);
+  Props(p,next,c);Place(c,next);
+  if(c.hp<1&&(!racing||games[c.race].rules.allowRepair)&&world.pumps.Any(o=>Inside(next,o,1.87f,4.85f)))c.hp=civil?.51f:1;
+ }
+ bool CanBack(RRCar c,RRCar[] cars,V q){
+  if(Solid(q)||Solid(q-Dir(c.yaw)*2))return false;
+  foreach(var o in cars){
+   if(o==c||o.parked||!Collision(c,o))continue;
+   var d=Pos(o)-q;
+   if(V.Dot(d,Dir(c.yaw))<0&&d.LengthSquared()<5.1f*5.1f)return false;
+  }
+  return true;
  }
 }

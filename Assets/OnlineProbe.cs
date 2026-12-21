@@ -2,6 +2,19 @@
 using UnityEngine;
 using System.Collections;
 public partial class Rivals {
+ void CheckMenuCamera(){
+  cameraMode=0;
+  foreach(var menu in new[]{"pause","settings","map"}){
+   paused=menu=="pause";settings=menu=="settings";mapOpen=menu=="map";
+   chaseReady=false;ChasePose(.016f,out var eye,out _);
+   float expected=viewY,target=eyeAim;
+   viewY+=3;eyeAim-=3;
+   for(int i=0;i<42;i++)ChasePose(ChaseStep(0,1f/60),out _,out _);
+   Ensure(Mathf.Abs(viewY-expected)<.02f&&Mathf.Abs(eyeAim-target)<.02f,"online camera "+menu);
+  }
+  paused=settings=mapOpen=false;
+  Debug.Log("NET_MENU_CAMERA_PASS");
+ }
  IEnumerator OnlineProbe(){
   var args=System.Environment.GetCommandLineArgs();
   int ix=System.Array.IndexOf(args,"-rrnet");if(ix<0)yield break;
@@ -27,6 +40,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
+  CheckMenuCamera();
   int prior=epoch;end=Time.realtimeSinceStartup+6;
   while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;

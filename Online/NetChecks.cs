@@ -104,6 +104,55 @@ sealed partial class Host {
     car=new(){id=--serial,kind=kind,x=-904,z=0,yaw=0,hp=1}});
   }
  }
+ public bool CheckQueue(int kind,bool opposing,bool race=false){
+  RRPath r=new(){x=Enumerable.Repeat(15000f,101).ToArray(),
+    z=Enumerable.Range(0,101).Select(i=>15000f+i*4).ToArray(),width=opposing?5:8};
+  float home=r.width*.49f;
+  var car=new RRCar{kind=kind,id=-100,x=15000+home,z=15020,race=race?7:0};
+  var b=new Bot{car=car,index=6,road=r,lane=home,offset=home,speed=kind==1?18:28};
+  RRCar[] cars=[car,new(){x=car.x,z=15028,hp=0,yaw=90,kind=2,id=-101},
+    new(){x=car.x,z=15036,kind=1,id=-102},new(){x=car.x,z=15044,kind=2,id=-103},
+    new(){x=15000-home,z=15124,yaw=180,speed=16,kind=1,id=-104,parked=!opposing}];
+  float minClear=100;
+  for(int i=0;i<1200;i++){
+   if(opposing&&i<150){
+    cars[4].z-=16f/60;
+    DriveBot(b,cars,1f/60,i/60.0);
+    if(car.speed!=0||car.yaw!=0||b.passing||car.z!=15020)throw new Exception("unsafe oncoming pass");
+    continue;
+   }
+   cars[4].parked=true;
+   float prev=car.yaw;
+   DriveBot(b,cars,1f/60,i/60.0);
+   if(MathF.Abs(Turn(car.yaw,prev))>1.46f)throw new Exception("steering jerk");
+   for(int k=1;k<=3;k++){
+    var other=cars[k];var d=Pos(other)-Pos(car);
+    if(MathF.Abs(d.Y)>5)continue;
+    float margin=float.MinValue;
+    Vector2 f=Dir(car.yaw),g=Dir(other.yaw);
+    foreach(var axis in (ReadOnlySpan<Vector2>)[f,g,Right(f),Right(g)]){
+     float reach=2.16f*(MathF.Abs(Vector2.Dot(axis,f))+MathF.Abs(Vector2.Dot(axis,g)))+
+       .96f*(MathF.Abs(Vector2.Dot(axis,Right(f)))+MathF.Abs(Vector2.Dot(axis,Right(g))));
+     margin=MathF.Max(margin,MathF.Abs(Vector2.Dot(d,axis))-reach);
+    }
+    minClear=MathF.Min(minClear,margin);
+   }
+   if(car.z>15085)break;
+  }
+  Console.WriteLine($"QUEUE kind={kind} race={race} oncoming={opposing} progress={car.z-15020:F1} clearance={minClear:F2} home={car.x-home-15000:F2}");
+  return minClear>0&&car.z>15085&&MathF.Abs(car.x-home-15000)<.25f&&!b.passing;
+ }
+ public int[] StartField(int n){
+  lock(gate){
+   var g=games[n];g.close=g.start=Now-.01;
+   AdvanceRaces(Now);
+   return ai.Where(b=>b.car.race==n).Select(b=>b.car.id).ToArray();
+  }
+ }
+ public bool Released(int n,int[] field){
+  lock(gate)return !games.ContainsKey(n)&&!ai.Any(b=>b.course==n||b.car.race==n)&&
+   field.All(id=>ai.Any(b=>b.car.id==id&&b.start==0&&b.road!=null&&world.roads.Contains(b.road)&&b.car.speed>0));
+ }
  public bool Running(int n){lock(gate)return games.ContainsKey(n);}
 }
 static class NetChecks {
@@ -132,6 +181,11 @@ static class NetChecks {
   var vault=new Vault();var vault2=new Vault();
   int first;
   using(var host=new Host(opt)){
+   foreach(int kind in new[]{1,2}){
+    Check(host.CheckQueue(kind,false),"pass sideways wreck and two stopped vehicles, class "+kind);
+    Check(host.CheckQueue(kind,true),"wait for oncoming lane, then pass from rest, class "+kind);
+   }
+   Check(host.CheckQueue(2,false,true),"race pass from rest");
    Check(host.CheckTurns(),"missed target, both directions, both bot classes and every Valdoria road");
    var running=host.Run();
    var (a,w)=await Join(host,vault);
@@ -246,6 +300,23 @@ static class NetChecks {
    var receipt=await Until(u,"garage");
    Check(receipt.flag&&receipt.n==0,"non-deposit return exits hybrid without saving position");
    u.Dispose();host.Stop();await running;
+  }
+  opt.racers=opt.civilians=0;
+  foreach(bool started in new[]{false,true}){
+   using var host=new Host(opt);var running=host.Run();
+   var (driver,login)=await Join(host,new(),7);var (watcher,watch)=await Join(host,new(),8);
+   using var observer=watcher;using var entrant=driver;
+   await Drive(driver);await Drive(watcher);host.Stage(login.id,1);
+   var here=await Until(driver,"jump");await driver.Write(new(){op="create",n=1,epoch=here.epoch});
+   var grid=await Until(driver,"jump");await Until(driver,"grid");await Until(watcher,"invite");
+   int[] field=started?host.StartField(1):[];
+   if(started){Check(field.Length>0,"grid populated");driver.Dispose();}
+   else await driver.Write(new(){op="cancel",epoch=grid.epoch});
+   await Until(watcher,"revoke",m=>m.n==1);
+   await Task.Delay(350);
+   var frame=await Until(watcher,"frame",m=>m.stamp>0);
+   Check(host.Released(1,field),started?"last disconnect releases live field to streets":"last cancellation before grid cancels invitations without spawning");
+   host.Stop();await running;
   }
   using(var test=new Host(opt))Check(test.CheckRoadMotion(),"20s per direction on every road without circling");
   string log=File.ReadAllText("logs/server.log");

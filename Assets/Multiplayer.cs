@@ -216,6 +216,7 @@ public partial class Rivals {
     damage=Max(damage,Clamp01(1-p.hp));CheckWreck();break;
    case "repaired":if(driving&&!wrecked){Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
+   case "revoke":if(invitation?.n==p.n){invitation=null;inviteHold=0;}break;
    case "invite":if(p.n>=1&&p.n<=6&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
    case "grid":if(p.n<1||p.n>6)return;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
    case "race":

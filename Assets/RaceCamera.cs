@@ -74,6 +74,10 @@ public partial class Rivals {
   cameraPos=p+V.up*shake*Sin(Time.time*89);
   cameraRotation=Q.LookRotation(Flat(loc)+V.up*eyeAim+f*5.7f-p,V.up);
  }
+ float ChaseStep(float scaled,float real){
+  if(online)return Min(.075f,real);
+  return paused||mapOpen||settings?0:Min(.075f,scaled);
+ }
  void ChaseCamera(float dt){
   ChasePose(dt,out V p,out Q rotation);
   cam.transform.SetPositionAndRotation(p,rotation);

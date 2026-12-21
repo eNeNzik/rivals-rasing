@@ -7,7 +7,9 @@ sealed partial class Host {
   public RRPath road;
   public int index,sign=1,course;
   public float lane,speed,offset,avoid,stuck;
-  public double passUntil;
+  public bool passing;
+  public float laneAngle,planIn,limit,clear,backUp;
+  public double retireAfter;
   public V slide;
   public double start;
  }
@@ -86,6 +88,9 @@ sealed partial class Host {
    a.car.ghost=cfg.blockProtection&&a.car.race==0&&t-a.stationary>cfg.blockingSeconds;
   }
   AdvanceRaces(t);
+  // Surplus entrants keep driving until outside every client's view.
+  ai.RemoveAll(b=>b.retireAfter>0&&t>=b.retireAfter&&
+   !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
   var cars=Cars().ToArray();
   // Even at a low server tick rate, no bot can skip the width of a car.
   int steps=Math.Max(1,(int)Ceiling(dt*60));
@@ -112,7 +117,7 @@ sealed partial class Host {
     }
     list.Add(c);
    }
-   a.Send(new(){op="frame",cars=list.ToArray(),mask=Mask(a),cool=Cool(a),amount=a.p.cash,hp=a.p.hp,weather=cfg.weather,admin=CanAdmin(a)});
+   a.Send(new(){op="frame",stamp=t,cars=list.ToArray(),mask=Mask(a),cool=Cool(a),amount=a.p.cash,hp=a.p.hp,weather=cfg.weather,admin=CanAdmin(a)});
    if(a.car.race>0)RaceUpdate(a,games[a.car.race],t);
   }
  }

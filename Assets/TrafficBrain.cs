@@ -77,9 +77,7 @@ public partial class Rivals {
   // progressively once a queue clears, including on a racing line.
   float permit=b.cornering?ArcSpeed(b,dt):GateSpeed(b,dt);
   float wanted=Min(Min(speed,b.speedLimit),permit);
-  float accel=contest?16:b.civil?3.4f:5.4f;
-  float decel=contest?24:b.civil?11:14;
-  float next=MoveTowards(b.roadSpeed,wanted,(wanted<b.roadSpeed?decel:accel)*dt);
+  float next=TrafficPhysics.AdvanceSpeed(b.roadSpeed,wanted,b.civil,contest,dt);
   if(contest&&Clearance(b.position)>.45f)speed=wanted; // DirtDrive integrates both pedals.
   else speed=b.roadSpeed=contest?next:Min(next,wanted+(wanted<.12f?0:1.45f));
   if(b.escapeTime>0||b.passing||b.cornering||b.mergeTime>0)target=b.laneGoal;
