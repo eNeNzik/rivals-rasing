@@ -17,7 +17,7 @@ public partial class Rivals{
  U Map(V p)=>wide?new U(150+(p.x-5000)*.011f,120+p.z*.011f):new U(150+(p.x-1040)*.064f,120+(p.z+210)*.064f);
  U WorldMap(V p){if(!wide)return new U(503+(p.x-loc.x)*.195f,477-(p.z-loc.z)*.195f);U q=Map(p);return new U(47+q.x*3.04f,842-q.y*3.04f);}
  void MakeChart(){
-  radarPoints=new U[Sites];wide=true;PlotChart();region=chart;wide=false;PlotChart();
+  radarPoints=new U[Sites];stationDots=new U[stations.Count];wide=true;PlotChart();region=chart;wide=false;PlotChart();
   if(gps==null)gps=new RoadGuide(this);
  }
  void PlotChart(){
@@ -161,8 +161,9 @@ public partial class Rivals{
   }
   if(StationPins(hot))return;
   Compass(new U(889,177),53,53,0);
-  Slab(63,771,167,51,Ink,6);Icon(Plus,88,796,24,Ice);
-  Label(105,774,122,44,T("АЗС · Ремонт","Fuel · Repair"),16,White,true);
+  float legendX=wide?764:63;
+  Slab(legendX,771,167,51,Ink,6);Icon(Plus,legendX+25,796,24,Ice);
+  Label(legendX+42,774,122,44,T("АЗС · Ремонт","Fuel · Repair"),16,White,true);
   if(!wide){Fill(244,771,695,51,Ink);
   int[] legend={0,1,2,6};
   string[] labels={T("Кільце","Circuit"),T("Спринт","Sprint"),T("На час","Time trial"),T("Гараж","Garage")};
@@ -195,7 +196,7 @@ public partial class Rivals{
    Label(locked||finishedEvent?1230:1205,y,locked||finishedEvent?177:202,55,desc,16,locked?Muted:finishedEvent?Mint:c,true);
    Label(1415,y,91,55,Distance(marked==i&&HasGuide?gps.length:Flat(loc-Destination(i)).magnitude),17,marked==i?RouteTint:White,true,Rt);
    Icon(marked==i?Pin:Next,1528,y+28,19,focus?White:marked==i?Fire:Muted);
-   if(hot==i&&clicking&&(row.Contains(pressStart)||field.Contains(pressStart)||(pressStart-pt).sqrMagnitude<570)){
+   if(hot==i&&clicking&&(row.Contains(pressStart)||OnChart(pt)&&(field.Contains(pressStart)||(pressStart-pt).sqrMagnitude<570))){
     clicking=false;ChooseSite(i);return;
    }
   }
@@ -203,15 +204,38 @@ public partial class Rivals{
   if(hints)Label(49,849,999,43,T("Вибери позначку або рядок, щоб прокласти маршрут.","Choose a marker or a row to plot a route."),17,Muted);
   if(hints)Label(1097,849,447,43,BindName(KeyCode.Tab)+T("    Закрити карту","    Close map"),16,Muted,true,Rt);
  }
+ // Keep an exact leader line when a repair pin would cover a label,
+ // player, or another hit area. The click pass uses the same placement.
+ U[] stationDots;
+ bool StationRoom(U p,int placed){
+  if(!OnChart(p)||p.y>748||p.x>800&&p.y<251||p.y<190&&p.x<505||
+     (p-WorldMap(loc)).sqrMagnitude<39*39)return false;
+  for(int i=0;i<placed;i++)if((p-stationDots[i]).sqrMagnitude<32*32)return false;
+  int pad=wide?13:19;
+  Rect area=new Rect(p.x-pad,p.y-pad,2*pad,2*pad);
+  for(int i=0;i<FuelStart;i++)if(OnChart(BadgeAt(i))&&area.Overlaps(SiteRect(i)))return false;
+  if(wide)for(int i=0;i<suburbs.Length;i++){
+   U at=WorldMap(suburbs[i]);
+   if(area.Overlaps(new Rect(at.x-53+(i==0?12:0),at.y-13,106,26)))return false;
+  }
+  return true;
+ }
  bool StationPins(int hot){
-  int hover=-1;
+  int hover=-1,placed=0;
   for(int i=FuelStart;i<Sites;i++){
-   U p=WorldMap(Destination(i));
+   U origin=WorldMap(Destination(i)),p=origin;
    if(!OnChart(p))continue;
-   if((p-WorldMap(loc)).sqrMagnitude<29*29){
-    U offset=p-new U(0,34);Stroke(p,offset,1.3f,Ice);p=offset;
+   float d=wide?20:28;
+   if(!StationRoom(p,placed)){
+    for(int j=0;j<48;j++){
+     float angle=(j%8)*45*Deg2Rad;
+     U next=origin+new U(Sin(angle),Cos(angle))*(24+j/8*14);
+     if(!StationRoom(next,placed))continue;
+     p=next;break;
+    }
+    Stroke(origin,p,1.65f,Ice);Icon(Ball,origin.x,origin.y,4,Ice);
    }
-   float d=wide?17:27;
+   stationDots[placed++]=p;
    bool over=hot<0&&(pointer-p).sqrMagnitude<(d*.5f+4)*(d*.5f+4);
    SiteIcon(i,p,d,i==marked||over,true);
    if(!over)continue;

@@ -92,7 +92,7 @@ public partial class Rivals {
   Ensure(journal!=null,"report unavailable");
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrservice")>=0){
-   bots=false;Drive();CheckStations();CheckQueueLaunch();CheckDuel();Drive();CheckCoastalQueue();Debug.Log("SERVICE_DONE");Application.Quit();yield break;
+   bots=false;Drive();CheckStations();CheckQueueLaunch();CheckDuel();Drive();CheckCoastalQueue();CheckAllEntries();Debug.Log("SERVICE_DONE");Application.Quit();yield break;
   }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrflow")>=0){
    bots=false;Drive();CheckPassing();

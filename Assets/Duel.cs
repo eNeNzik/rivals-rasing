@@ -49,7 +49,7 @@ public partial class Rivals{
   b.cool=.72f;b.attack=0;
   float amount=loss>=0?Clamp01(loss):Clamp01(.1f+speed*.022f);
   b.hp=Max(0,b.hp-amount*(b.civil?1.28f:1));b.stagger=.6f+amount;
-  b.push=Clamp(V.Dot(normal,V.Cross(V.up,dir))*2.8f,-2.5f,2.5f)*(b.civil?.5f:1);
+  b.push=Clamp(V.Dot(normal,V.Cross(V.up,dir))*2.8f,-2.5f,2.5f)*(b.civil?.5f:.68f);
   b.heading=dir;
   var nose=V.Dot(dir,normal);
   Dent(b,ref b.bent,ref b.original,normal,dir,Abs(nose)>.5f?-Sign(nose)*Fleet[b.type].axle:0,Clamp01(speed/19),1-b.hp);
@@ -156,6 +156,7 @@ public partial class Rivals{
   p=YieldToDriver(b,p,ref smooth,f,dt);
   p=WorldMove(b,p,smooth,dt);
   V moved=Flat(p-b.position)/Max(dt,.001f);
+  if(b.stagger>.12f)CivilSkid(b,p,smooth,InverseLerp(.12f,.72f,b.stagger+dt),InverseLerp(.12f,.72f,b.stagger));
   b.Show(p,smooth,moved.magnitude,b.wheelSteer,dt);
   delta=Flat(loc-p);
   if(delta.sqrMagnitude<40)ContactBot(b,delta,f,r,Flat(smooth*V.forward).normalized,moved);

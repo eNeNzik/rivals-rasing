@@ -45,6 +45,19 @@ public partial class Rivals {
   Debug.Log("STATION_PASS player=true civil=true racer=true race=true");
   Record("station_pass","both NPC types, race pass-through and no double repair");
  }
+ void CheckAllEntries(){
+  int passedEntries=0;
+  foreach(var a in stations)foreach(bool civil in new[]{true,false}){
+   EmptyStreet();PutCar(Ground(a.point-a.forward*72),a.forward);
+   var b=StopDriver(a,civil,50);b.hp=MaxBody(b)*.35f;
+   for(int i=0;i<300&&b.hp<MaxBody(b);i++){TrafficFixtureStep(.025f);ServiceBot(b);}
+   if(b.hp==MaxBody(b))passedEntries++;
+   else Debug.Log($"SERVICE_MISS road={a.road} civil={civil} pos={b.position} d={V.Dot(b.position-a.point,a.forward)} offset={b.offset} hp={b.hp}");
+  }
+  EmptyStreet();ResetAt(80);
+  Debug.Log($"SERVICE_ENTRIES {passedEntries}/{stations.Count*2}");
+  Ensure(passedEntries==stations.Count*2,"station drive through");
+ }
  void CheckQueueLaunch(){
   foreach(bool civil in new[]{true,false}){
    EmptyStreet();PutCar(Ground(XZ(705,-1190)),V.right);

@@ -117,13 +117,13 @@ public partial class Rivals{
   mapOpen=true;Press(1100,56);Ensure(mapOpen&&marked<0,"Clear marker");Press(1400,58);Ensure(!mapOpen,"Close map");
   holding=true;CheckNavigation();ChooseSite(7);yield return Shot("gps");mapOpen=true;wide=false;yield return Shot("route");mapOpen=false;marked=-1;holding=false;
   holding=true;EmptyStreet();var pump=stations[0];
-  PutCar(Ground(pump.point-pump.forward*26,.04f),pump.forward);chaseReady=false;tipTime=0;
-  var near=StopDriver(pump,false,16);near.hp=.36f;
+  PutCar(Ground(pump.point-pump.forward*20-pump.right*2.8f,.04f),pump.forward);chaseReady=false;tipTime=0;FindSites();
+  var near=StopDriver(pump,false,11);near.hp=.36f;
   StopDriver(pump,false,-19);
   yield return Shot("station");EmptyStreet();PutCar(Ground(pump.point-pump.forward*450),pump.forward);
   mapOpen=true;wide=false;Press(845,47);Ensure(wide&&mapAll,"full map choice");Press(588,47);
   Ensure(!wide&&!mapAll&&WorldMap(loc)==new Vector2(503,477),"center on player");
-  var dot=WorldMap(pump.point);Press(dot.x,dot.y);Ensure(!mapOpen&&marked==FuelStart&&HasGuide,"fuel station GPS");
+  StationPins(-1);var dot=stationDots[0];Press(dot.x,dot.y);Ensure(!mapOpen&&marked==FuelStart&&HasGuide,"fuel station GPS");
   mapOpen=true;wide=false;yield return Shot("fuelRoute");mapOpen=false;marked=-1;ResetAt(0);holding=false;
   paused=true;yield return Shot("pause");Press(650,406);Ensure(!paused,"Resume");
   CheckDuel();Drive();
