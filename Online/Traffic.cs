@@ -57,6 +57,13 @@ sealed partial class Host {
   return false;
  }
  bool OpenLine(Bot b,float lane,float length,float seconds,float gap){
+  // A leader already committed to this same merge slot takes priority.
+  // The guard remains until it is aligned even if its predicted ETA slipped.
+  foreach(var other in nearbyClaims){
+   if(other.road!=b.road||other.sign!=b.sign||Abs(b.lane-other.lane)>2.6f)continue;
+   V delta=Pos(other.car)-Pos(b.car);
+   if(V.Dot(delta,Dir(b.car.yaw))> -6&&delta.LengthSquared()<28*28)return false;
+  }
   foreach(var o in traffic){
    if(o.ahead< -6&&o.speed<=b.car.speed||o.ahead>length+7+Max(0,-o.speed)*seconds)continue;
    // Never count on the oncoming vehicle stopping for us.
@@ -76,7 +83,7 @@ sealed partial class Host {
    bool mergeFree=true;
    foreach(var o in traffic){
     float at=o.ahead+Math.Clamp((o.speed-c.speed)*.72f,-6,12);
-    if(Min(o.ahead,at)<8&&Max(o.ahead,at)> -6&&Abs(o.side-b.lane)<o.radius+.3f)mergeFree=false;
+    if(Min(o.ahead,at)<10&&Max(o.ahead,at)> -9&&Abs(o.side-b.lane)<o.radius+.5f)mergeFree=false;
    }
    if(mergeFree){b.passing=false;r.mergeWait=0;}
    else r.mergeWait+=.1f;
@@ -102,6 +109,11 @@ sealed partial class Host {
   int observed=leader?.id??(trackBlock?int.MinValue:0);
   if(r.leader!=observed){r.leader=observed;r.react=0;}
   else r.react+=racing?.055f:.1f;
+  if(b.passing&&r.reservation.until-r.now<1.2){
+   // A delayed manoeuvre keeps the lane reserved until the car is back.
+   float remaining=Max(13,b.clear+12);
+   Corridor(b,b.avoid,remaining,TrafficPhysics.PassingTime(civil,c.speed,remaining,b.speed),9,true);
+  }
   if(gap==float.MaxValue){
    // Wait for the rear axle to clear a stopped car before accelerating.
    if(Abs(b.offset-line)>.16f||Abs(b.laneAngle)>.06f){
@@ -117,6 +129,7 @@ sealed partial class Host {
     (ahead.approach.speedLimit<4||ahead.approach.node>=0&&ahead.approach.toGate<24);
   float spacing=Max(reach+1.2f,(racing?5.8f:civil?7.95f:7.71f)+r.cautious*.84f);
   if(waiting)spacing=reach+1.15f+r.cautious*.79f;
+  if(speed<.15f&&c.speed<.3f&&gap<=8.2f)spacing=Max(spacing,gap);
   float braking=civil?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));

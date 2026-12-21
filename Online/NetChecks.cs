@@ -161,7 +161,7 @@ sealed partial class Host {
    if(opposing&&i<150){
     cars[4].z-=16f/60;
     DriveBot(b,cars,1f/60,i/60.0);
-    if(car.speed!=0||car.yaw!=0||b.passing||car.z!=15020)throw new Exception("unsafe oncoming pass");
+    if(car.speed!=0||car.yaw!=0||b.passing||car.z!=15020)throw new Exception($"unsafe oncoming pass i={i} v={car.speed:F3} yaw={car.yaw:F3} passing={b.passing} claim={b.avoid:F3}");
     continue;
    }
    cars[4].parked=true;
