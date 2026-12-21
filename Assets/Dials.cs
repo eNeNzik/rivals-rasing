@@ -47,5 +47,5 @@ public partial class Rivals{
   if(mapOpen&&mapFocus>=0&&pointer==previousPointer)pointer=new Vector2(-1,-1);else previousPointer=pointer;
   down=Input.GetMouseButton(0);if(Input.GetMouseButtonDown(0))pressStart=pointer; if(Input.GetMouseButtonUp(0)&&(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked||online||netPage>0)){clicking=true;DrawUI();clicking=false;}
  }
- void OnDestroy(){CloseLink();Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
+ void OnDestroy(){SaveClaim();CloseLink();Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
 }

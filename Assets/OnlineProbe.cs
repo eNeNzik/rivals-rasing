@@ -32,11 +32,25 @@ public partial class Rivals {
   }
   Ensure(epoch>prior&&resetCool>0,"R cooldown "+epoch+" "+resetCool);
   Debug.Log("NET_UI_RESPAWN "+Vector3.Distance(loc,doors[0]));
-  RequestGarage(true);end=Time.realtimeSinceStartup+4;
+  // Drive out and back along the lane to earn CR through the normal protocol.
+  Vector3 origin=loc,forward=Quaternion.Euler(0,angle,0)*Vector3.forward;
+  float travel=0;
+  while(online&&travel<26){
+   float step=Mathf.Min(26-travel,Mathf.Min(.05f,Time.unscaledDeltaTime)*12);
+   travel+=step;actual=12;loc=origin+forward*Mathf.Min(travel,26-travel);
+   validCash+=step*.053f;NetTick();yield return null;
+  }
+  actual=0;end=Time.realtimeSinceStartup+.5f;
+  while(online&&Time.realtimeSinceStartup<end){NetTick();yield return null;}
+  float earned=Mathf.Round(unbanked);float startBank=bank;
+  Ensure(earned>0,"CR from driving");
+  EnterDepot(true);end=Time.realtimeSinceStartup+4;
   while(online&&netPark&&Time.realtimeSinceStartup<end){NetTick();yield return null;}
   Ensure(!driving&&!netPark&&online!=hybrid&&netStatus=="","bank and park "+netStatus);
+  Ensure(bank==startBank+earned,"exact deposit "+earned+" CR");
+  Debug.Log("NET_UI_BANK "+earned+" CR connected="+online);
   if(online)Disconnect();
-  Ensure(completed==solo&&bank==before,"solo save isolation");
+  Ensure(completed==solo&&bank==before+(hybrid?earned:0),"solo save isolation");
   Debug.Log("NET_UI_PASS");
  }
 }

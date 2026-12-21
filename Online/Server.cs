@@ -107,6 +107,12 @@ sealed partial class Host:IDisposable {
  volatile bool stop;
  string secret,salt;
  public int Port=>((IPEndPoint)server.LocalEndpoint).Port;
+ public static void InitFiles(){
+  var cfg=Wire.Read("server.json",new Options());
+  var geo=JsonSerializer.Deserialize<RRWorld>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valdoria.json")),Wire.Json);
+  Wire.Read("races.json",geo.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
+  Wire.Read("permissions.json",new Permissions());
+ }
  public Host(Options settings=null){
   cfg=settings??Wire.Read("server.json",new Options());
   if(cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||

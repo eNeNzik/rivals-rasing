@@ -11,6 +11,7 @@ using static UnityEngine.Mathf;
 
 public partial class Rivals {
  bool online,localGarage,netAdmin,netFriends,netMap,netWaiting,noBoost,netPark,netHold,netClosing;
+ bool banking;
  float sendAt,pingAt,inviteHold,inviteEnd,resetAgain,netFade,netWait,netFadeIn,netLast;
  int userId,epoch,serialNet,sequence,onlineCount,netCapacity,ping,netField,netPage;
  string hostAddress="127.0.0.1:7777",netPassword="",recovery="",netStatus="",netTitle="",netPin="",typing="",inputText="";
@@ -104,6 +105,7 @@ public partial class Rivals {
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=netClosing=false;
+  banking=false;
   if(!online)return;
   remote.Clear();netProps.Clear();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
   unbanked=0;ToGarage();RestoreSave(offline,false);offline=null;online=false;LightSetup();Save();Record("offline");
@@ -139,6 +141,7 @@ public partial class Rivals {
    if(p.op=="imported"&&!online)RestoreSave(JsonUtility.FromJson<LocalSave>(p.text),true);return;
   }
   if(p.op=="welcome"&&!online){
+   if(string.IsNullOrEmpty(p.pin)||p.pin.Length!=64){Disconnect("SERVER ID");return;}
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=p.name;userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
@@ -155,7 +158,7 @@ public partial class Rivals {
    case "frame":
     netCars=p.cars??Array.Empty<RRCar>();completed=p.mask&63;netAdmin=p.admin;
     if(weather!=p.weather){weather=Clamp(p.weather,0,3);LightSetup();}
-    if(driving&&!wrecked){unbanked=Clamp(p.amount,0,10000000);resetCool=Clamp(p.cool,0,5);}
+    if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
    case "prop":
     if(p.props!=null)foreach(var item in p.props){
@@ -164,14 +167,18 @@ public partial class Rivals {
     }break;
    case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
    case "garage":
-    if(!netPark)break;
+    if(!netPark||!driving)break;
     home=Clamp(p.home,0,3);netPark=false;unbanked=0;
     if(localGarage){
-     offline.garage=CaptureSave().garage;offline.garage.bank+=Clamp(p.n,0,FloorToInt(validCash));
+     offline.garage=CaptureSave().garage;offline.garage.bank=Min(1000000000,offline.garage.bank+(banking?Clamp(p.n,0,RoundToInt(validCash)):0));
      bank=offline.garage.bank;offline.home=home;
     }else SetGarage(p.garage);
     remote.Clear();ToGarage();garageReveal=.23f;validCash=0;SaveClaim();
-    if(localGarage&&!canResume&&p.flag)Disconnect();else PersistHybrid();
+    if(localGarage){
+     PersistHybrid();
+     if(banking&&!canResume)Disconnect();
+    }
+    banking=false;
     break;
    case "jump":
     if(p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
@@ -207,7 +214,7 @@ public partial class Rivals {
  string ClaimKey=>"rrTrip."+netPin+"."+userId;
  void SaveClaim(){
 #if !RR_VERIFY && !RR_BOT
-  if(online&&canResume&&localGarage){
+  if(online&&canResume&&localGarage&&PlayerPrefs.GetFloat(ClaimKey,-1)!=validCash){
    PlayerPrefs.SetFloat(ClaimKey,Clamp(validCash,0,10000000));PlayerPrefs.Save();
   }
 #endif
@@ -240,7 +247,7 @@ public partial class Rivals {
    CloseDoor();
   }
   if(p.text=="grid"){racing=true;NextGate();Grid(false);netWaiting=true;}
-  if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=p.amount;}
+  if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=validCash;}
   PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
   damage=Clamp01(1-p.hp);nitro=Clamp01(p.nos);
   if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
@@ -251,7 +258,8 @@ public partial class Rivals {
  }
  void SendShop(string action,int k=0,int v=0)=>SendNet(new RRPacket{op="shop",text=action,n=selected,k=k,v=v});
  void RequestGarage(bool bankIt){
-  resetHold=0;netPark=true;netLast=Time.realtimeSinceStartup;
+  if(netPark||!driving||racing)return;
+  banking=bankIt;resetHold=0;netPark=true;netLast=Time.realtimeSinceStartup;
   SendNet(new RRPacket{op="depot",flag=bankIt});
  }
  void OnlineReset(float dt,bool held){

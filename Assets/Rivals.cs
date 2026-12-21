@@ -263,7 +263,7 @@ public partial class Rivals : MonoBehaviour {
    }
    return;
   }
-  if(paused||settings){resetHold=siteHold=0;CoastOnline();motor.volume=0;return;}
+  if(paused||settings){if(online&&paused&&!racing)FindSites();resetHold=siteHold=0;CoastOnline();motor.volume=0;return;}
   float dt=Min(Time.deltaTime,.05f);tipTime-=dt;Fall(dt);if(!racing)FindSites();
   if(finished&&(resultTime-=dt)<=0)finished=false;
   if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(0,0,dt);return;}
