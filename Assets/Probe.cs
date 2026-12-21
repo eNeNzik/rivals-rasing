@@ -7,23 +7,29 @@ public partial class Rivals{
  // A fixed-step replay with a tracking camera, isolated from preferences,
  // for checking the movement of the car against the road markings.
  IEnumerator FilmTraffic(string dir){
-  string folder=Path.Combine(dir,"Flow085");Directory.CreateDirectory(folder);
+  string folder=Path.Combine(dir,"Flow086");Directory.CreateDirectory(folder);
   var rt=RenderTexture.GetTemporary(1280,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
   var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);
   int count=0;float fov=cam.fieldOfView;
-  for(int take=0;take<3;take++){
-   var focus=XZ(2250,0);
-   if(take==0)QueueFixture(focus,3);
-   else{
-    var b=BendFixture(take==1,take==1?1:0);
-    focus=XZ(519,0);
-    for(int k=0;k<190&&b.position.x<504;k++)TrafficFixtureStep(1f/60);
+  for(int take=0;take<2;take++){
+   EmptyStreet();
+   var focus=take==0?XZ(799,-1241):XZ(492,0);
+   Vehicle other;
+   if(take==0){
+    PutCar(Ground(XZ(798.71f,-1238.69f)),Quaternion.Euler(0,261.8f,0)*Vector3.forward);
+    HighwayDriver(823,false,19,-1);
+    other=HighwayDriver(695,true,24,1);
+   }else{
+    TestDriver(462,true,14);
+    other=TestDriver(494,false,0,-1);
+    for(int k=0;k<230;k++)TrafficFixtureStep(1f/60);
    }
-   for(int j=0;j<(take==0?243:150);j++){
+   for(int j=0;j<(take==0?375:285);j++){
     yield return null;
+    if(take==1&&j==45)other.pace=14;
     TrafficFixtureStep(1f/60);TrafficFixtureStep(1f/60);
     Vector3 center=Ground(focus);
-    cam.transform.position=center+(take==0?new Vector3(8,37,-16):take==1?new Vector3(-6,19,-11):new Vector3(10,16,9));
+    cam.transform.position=center+(take==0?new Vector3(3,24,-15):new Vector3(-4,17,10));
     cam.transform.LookAt(center);cam.fieldOfView=54;
     var prev=RenderTexture.active;
     cam.targetTexture=rt;cam.Render();cam.targetTexture=null;
