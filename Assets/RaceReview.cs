@@ -5,6 +5,66 @@ using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 public partial class Rivals {
+ IEnumerator ReviewFormations(){
+  BeginFrameSet("Formations",1440,810,4);
+  SelectCar(0);Drive();EmptyStreet();completed=EventMask;bots=true;
+  float turn=0,speed=0,change=0,margin=-20;
+  int overlaps=0,worldCopy=0,count=0,view=0;
+  var boxes=new TrafficBox[5];
+  V[] before=new V[5];
+  V[] dir=new V[5];
+  const float dt=1/60f;
+  for(int id=0;id<meets.Length;id++){
+   if(meets[id].seconds>0)continue;
+   Begin(id);weather=0;LightSetup();Grid(true);
+   Ensure(rivals.Count==4,"grid slots");
+   count++;
+   for(int j=0;j<4;j++)yield return null;
+   boxes[4]=new TrafficBox{car=car,start=Flat(loc),at=Flat(loc)};
+   boxes[4].Align(Q.Euler(0,angle,0)*V.forward,CarSpec);
+   for(int j=0;j<=315;j++){
+    if(j>0)PullUp(dt);
+    PositionLens();
+    V cameraDir=Flat(cam.transform.forward).normalized;
+    if(BlockedLane(cam.transform.position,cameraDir,.162f,.162f,false)){
+     if(view++<16)Debug.Log($"GRID_LENS course={id} f={j} p={cam.transform.position}");
+    }
+    for(int n=0;n<4;n++){
+     var b=rivals[n];
+     V f=Flat(b.body.rotation*Q.Inverse(b.correction)*V.forward).normalized;
+     V p=b.position;
+     var box=new TrafficBox{car=b,start=Flat(j>0?before[n]:p),at=Flat(p)};
+     box.Align(f,Fleet[b.type]);
+     box.half=2.61f;box.width=1.05f;
+     margin=Max(margin,Clearance(p));
+     if(j>0){
+      speed=Max(speed,Flat(p-before[n]).magnitude/dt);
+      turn=Max(turn,V.Angle(f,dir[n]));
+     }
+     if(WorldContact(box,false,out _)){
+      if(worldCopy++<14)Debug.Log($"GRID_WORLD course={id} f={j} car={n} p={p}");
+     }
+     boxes[n]=box;before[n]=p;dir[n]=f;
+    }
+    for(int i=0;i<4;i++)for(int k=i+1;k<5;k++)
+     if(TrafficOverlap(boxes[i],boxes[k],true,out _,out var depth)){
+      if(overlaps++<16)Debug.Log($"GRID_CLIP course={id} f={j} car={i} with={k} depth={depth} p={before[i]}");
+     }
+    if(j==110||((id<6||id==41||id==30)&&(j==38||j==87||j==171||j==227||j==268||j==301)))ReviewCapture("set"+id+"-"+j,false,true);
+   }
+   while(arrivalTime>0)PullUp(dt);
+   foreach(var b in rivals)Ensure(V.Distance(b.position,EventPoint(b.travel,b.lane,out _))<.012f,"alignment "+id);
+   V eye=cam.transform.position;Q rot=cam.transform.rotation;
+   ChaseCamera(dt);
+   float shift=V.Distance(eye,cam.transform.position);
+   float tilt=Q.Angle(rot,cam.transform.rotation);
+   change=Max(change,shift);
+   Ensure(shift<.05f&&tilt<.15f,"grid camera handoff "+id+" "+shift+" "+tilt);
+   CancelRace();EmptyStreet();yield return null;
+  }
+  Debug.Log($"FORMATION_CHECK count={count} overlaps={overlaps} hits={worldCopy} shift={change:F4} turn={turn:F2} speed={speed:F2} edge={margin:F3} lens={view}");
+  Ensure(count==31&&overlaps==0&&worldCopy==0&&turn<6&&speed<39&&margin<=0,"intro reach");
+ }
  IEnumerator ReviewRace(){
   BeginFrameSet("Stages",1600,900,4);
   SelectCar(0);Drive();EmptyStreet();completed=EventMask;

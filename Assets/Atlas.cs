@@ -197,6 +197,7 @@ public partial class Rivals{
   if(marked>=meets.Length&&nearGarage==marked-meets.Length&&Flat(loc-Destination(marked)).sqrMagnitude<12*12)marked=-1;
   RefreshGuide();
   int i=nearGarage>=0?nearGarage+meets.Length:nearMeet;
+  if(finished&&i==active&&siteHold<=0)i=-1;
   if(i>=0){
    Slab(566,37,468,78,Ink);Icon(Glyph(i),611,76,35,Status(i));
    Label(650,43,264,34,SiteName(i),23,White,true);

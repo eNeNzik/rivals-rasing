@@ -25,36 +25,7 @@ public partial class Rivals {
 #endif
   cameraMode=0;boost=false;resetHold=0;
   if(!cinematic||rivals.Count==0)return;
-  arrivalTime=Arrival;countdown=0;PullUp(0);
- }
- void PullUp(float dt){
-  arrivalTime=Max(0,arrivalTime-dt);float t=Arrival-arrivalTime;
-  for(int i=0;i<rivals.Count;i++){
-   var b=rivals[i];
-   int order=i==3?0:i==2?1:i==1?2:3;
-   float u=Clamp01((t-.32f*order)/3.78f);
-   float d=Lerp(-33-8*order,b.travel,1-Pow(1-u,1.84f));
-   float lane=Lerp(Sign(b.lane)*2.8f,b.lane,SmoothStep(0,1,(d-2)/(b.travel-2)));
-   Q rot;V pt;
-   if(d<0&&active!=0){
-    V f=Flat(Current.path[1]-Current.path[0]).normalized;
-    pt=Ground(Current.path[0]+f*d+V.Cross(V.up,f)*lane,.04f);rot=Incline(pt,f);
-   }else pt=EventPoint(d,lane,out rot);
-   V step=Flat(pt-b.body.position);
-   float turn=step.sqrMagnitude>.00001f&&dt>0?Clamp(V.SignedAngle(rot*V.forward,step,V.up),-24,24):0;
-   b.Show(pt,rot*Q.Euler(0,turn,0),dt>0?step.magnitude/dt:0,turn,dt);
-  }
-  if(arrivalTime<=0)countdown=3;
- }
- void ArrivalCamera(){
-  float t=Arrival-arrivalTime;
-  float sweep=SmoothStep(0,1,t/1.42f)-SmoothStep(0,1,(t-2.73f)/2.52f);
-  float yaw=angle+167*sweep;
-  V p=loc-Q.Euler(0,yaw,0)*V.forward*(7.32f+1.2f*sweep);
-  p.y=Max(Height(p.x,p.z)+1.17f,loc.y+2.69f+1.34f*Sin(t*PI/Arrival));
-  var lens=cam.transform;lens.position=p;
-  lens.LookAt(loc+V.up*.83f+Q.Euler(0,yaw,0)*V.forward*Lerp(5.7f,2,sweep));
-  cam.fieldOfView=54+7*sweep;
+  jetLevel=0;shake=0;arrivalTime=Arrival;countdown=0;AssembleGrid();PullUp(0);
  }
  float CornerOffset(){
   // Follow changes only the chase camera's yaw. The midpoint retains the original 17° swing.
