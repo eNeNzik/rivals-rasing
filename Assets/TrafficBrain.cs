@@ -217,6 +217,8 @@ public partial class Rivals {
     // Once the adjacent lane is clear we can spend this space on the arc.
     bool pullingOut=b.passing&&a.driverId==b.passId;
     float standstill=2.72f+(b.queueGap-1.45f)*.2f;
+    if(a.hp<=0&&b.gate!=null&&b.toGate>0&&b.toGate<42)
+     standstill=Max(standstill,8.3f+1.1f*Abs(V.Dot(o.heading,r))-myHalf-o.half);
     float margin=Lerp(standstill,Max(standstill,gap),InverseLerp(2,10,forward));
     // Leave room for the returning driver's steering arc only during a
     // head-on conflict. Cars in a normal queue still use the shorter gap.

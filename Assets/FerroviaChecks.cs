@@ -13,7 +13,7 @@ public partial class Rivals {
   var queue=new List<Vehicle>();
   int total=0,stuck=0,hits=0;
   float loss=0,maxStep=0;
-  foreach(int trial in new[]{0,1,2,3,4,5}){
+  for(int trial=0;trial<10;trial++){
    EmptyStreet();queue.Clear();
    PutCar(Ground(station,.04f),Quaternion.Euler(0,294.9f,0)*V.forward);
    void File(int path,int sign,float at,int n,bool staticCar=false){
@@ -31,15 +31,16 @@ public partial class Rivals {
      Place(b,e,sign,lane,Ground(p+V.Cross(V.up,dir)*lane,.04f),dir);
      b.roadSpeed=0;b.itinerary=4321*queue.Count+14;ChooseTurn(b);
      if(staticCar){
-      b.hp=0;b.heading=dir;b.drift=V.zero;
+      b.hp=0;b.heading=Quaternion.Euler(0,trial switch{6=>31,7=>-38,8=>65,9=>-74,_=>0},0)*dir;
+      b.Show(b.position,Incline(p,b.heading),0,0);b.drift=V.zero;b.burn=.004f;Burn(b,.01f);
       salvage.Add(b);
      }else{
       queue.Add(b);(civil?commuters:rivals).Add(b);
      }
     }
    }
-   float obstacle=new[]{14.5f,17,12,25,21.5f,10}[trial];
-   File(97,-1,obstacle,1,true);File(97,-1,obstacle+7.68f,10);
+   float obstacle=new[]{14.5f,17,12,25,21.5f,10,14.5f,17,20,13}[trial];
+   File(97,-1,obstacle,1,true);File(97,-1,obstacle+(trial>=6?9.4f:7.68f),10);
    File(41,1,15,6);
    if(trial>0)File(97,1,15.7f,4);
    if(trial>1)File(41,-1,15.3f,4);
@@ -59,9 +60,9 @@ public partial class Rivals {
       if(b.hp<.999f)hits++;
      }
     }
-    if(trial==0&&(k==0||k==170||k==420||k==865||k==1450)){
-     FrameAt(Ground(centre+XZ(-16,19),15),Ground(centre+XZ(8,-1),1),67);
-     ReviewCapture("flows"+k);
+    if((trial==0||trial==6)&&(k==0||k==42||k==98||k==244||k==776||k==1256)){
+     FrameAt(Ground(centre+XZ(-9,24),12),Ground(centre+XZ(20,-3),1),49);
+     ReviewCapture("t"+trial+"flows"+k);
     }
     if(k%200==0)yield return null;
     if(passed.Count==queue.Count)break;
