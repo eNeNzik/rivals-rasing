@@ -75,7 +75,9 @@ internal sealed class TrailBuffer {
   }
   // A late brake or gear change can replace a small prediction that
   // was already displayed. Reconcile from that exact visible pose.
-  bool reconcile=count>1&&cursor>Back(1).time;
+  // With one known position Sample held that position even if the cursor
+  // advanced. Use it as the origin for the very first correction too.
+  bool reconcile=count>0&&cursor>Back(count==1?0:1).time;
   var shown=reconcile?Sample(cursor):default;
   if(count==0)correctionEnd=0;
   warp=car.warp;head=(head+1)%Size;poses[head]=next;count=Math.Min(count+1,Size);
