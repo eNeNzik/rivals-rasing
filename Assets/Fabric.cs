@@ -34,6 +34,10 @@ public partial class Rivals {
     tri.Add(i+2);tri.Add(i+1);tri.Add(i+3);
    }
   }
+  public void Shade(V a,V b,V c,V d){
+   int i=norms.Count-4;
+   norms[i]=a;norms[i+1]=b;norms[i+2]=c;norms[i+3]=d;
+  }
   public void Plane(int mat,int c,V point,V right,V up,float across=1,float rise=1,float seed=0){
    V p=point-(right+up)*.5f;
    Quad(mat,c,p,p+up,p+right,p+right+up,across,rise,seed);

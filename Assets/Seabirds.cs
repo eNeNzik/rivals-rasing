@@ -85,52 +85,84 @@ public partial class Rivals{
   int dark=kind==0?0x373A42:kind==1?0x1D2025:0x47392F;
   int feet=kind==1?0x26272A:0xD99824;
   // An asymmetric loft gives a curved keel, round head and short beak.
-  float[] z={-.267f,-.164f,-.053f,.083f,.153f,.226f,.275f,.301f};
-  float[] r={.024f,.061f,.092f,.096f,.073f,.071f,.054f,.019f};
-  float[] h={.032f,.012f,0,.009f,.056f,.085f,.08f,.071f};
-  V Hull(int i,int k)=>new V(r[i]*Cos(k*PI/6),h[i]+r[i]*Sin(k*PI/6),z[i]);
-  for(int i=0;i<z.Length-1;i++)for(int k=0;k<12;k++)
-   body.Quad(0,k<5&&i<5?back:breast,Hull(i,k),Hull(i,k+1),Hull(i+1,k),Hull(i+1,k+1),1,1);
-  body.Tube(0,feet,new V(0,.072f,.28f),new V(0,.055f,.378f),.022f,.007f,7);
-  for(int s=-1;s<=1;s+=2){
-   var eye=new V(.051f*s,.096f,.261f);
-   body.Tube(0,0x11121B,eye-V.right*s*.004f,eye+V.right*s*.009f,.009f,.009f,7);
-   body.Beam(0,feet,new V(.037f*s,-.051f,-.071f),new V(.041f*s,-.063f,-.241f),.012f,.013f);
+  float[] z={-.291f,-.246f,-.184f,-.097f,-.053f,.042f,.105f,.148f,.178f,.213f,.256f,.276f,.294f,.301f};
+  float[] r={.002f,.029f,.052f,.081f,.091f,.097f,.091f,.074f,.062f,.067f,.063f,.049f,.033f,.017f};
+  float[] h={.028f,.017f,.008f,0,0,.002f,.014f,.039f,.062f,.075f,.079f,.079f,.075f,.072f};
+  V Hull(int i,int k)=>new V(r[i]*Cos(k*PI/9)*.946f,h[i]+r[i]*Sin(k*PI/9),z[i]);
+  V Normal(int i,int k)=>V.Cross(Hull(i,k+1)-Hull(i,k-1),Hull(Min(z.Length-1,i+1),k)-Hull(Max(0,i-1),k)).normalized;
+  for(int i=0;i<z.Length-1;i++)for(int k=0;k<18;k++){
+   bool crown=kind==2&&i>=8&&k<9;
+   int color=crown?0x8E663F:k<8&&i<7?back:breast;
+   if(i>7&&k>=1&&k<4&&kind==1)color=dark;
+   body.Quad(0,color,Hull(i,k),Hull(i,k+1),Hull(i+1,k),Hull(i+1,k+1),1,1);
+   body.Shade(Normal(i,k),Normal(i,k+1),Normal(i+1,k),Normal(i+1,k+1));
   }
-  for(int i=-4;i<=4;i++){
-   V stem=new V(.013f*i,.014f,-.154f);
-   V tip=new V(.026f*i,.031f,-.378f+.003f*i*i);
-   body.Beam(0,i%2==0?back:breast,stem,tip,.039f,.011f);
+  V beak=new V(0,.074f,kind==2?.345f:.363f);
+  body.Tube(0,feet,new V(0,.072f,.276f),beak,.025f,.011f,10);
+  body.Tube(0,kind==1?0x0E1719:kind==2?0x28241E:0xE9B641,beak,beak+new V(0,kind==2?-.029f:-.008f,.018f),.012f,.003f,9);
+  if(kind==0)body.Tube(0,0xBD543E,new V(0,.056f,.341f),new V(0,.06f,.355f),.006f,.004f,8);
+  for(int s=-1;s<=1;s+=2){
+   var eye=new V(.0539f*s,.094f,.252f);
+   body.Tube(0,kind==0?0x9C9756:feet,eye-V.right*s*.003f,eye+V.right*s*.006f,.012f,.009f,12);
+   body.Tube(5,0x0E1415,eye,eye+V.right*s*.008f,.009f,.0068f,12);
+   body.Tube(0,feet,new V(.037f*s,-.053f,-.071f),new V(.041f*s,-.049f,-.227f),.009f,.004f,6);
+  }
+  void Plume(Fabric mesh,V basePoint,V tip,float half,int top,int bottom,int endColor){
+   V axis=tip-basePoint;
+   V across=V.Cross(V.up,axis).normalized;
+   for(int j=0;j<4;j++){
+    float t=j*.25f,u=t+.25f;
+    V P(float f,float span)=>basePoint+axis*f-V.up*(.011f*f*f+.0017f*Abs(span))+across*
+     (half*span*(f<.25f?.83f:f<.74f?1:f<.95f?.85f:.173f));
+    V a=P(t,-1),b=P(t,1),c=P(u,-1),d=P(u,1);
+    mesh.Quad(0,j==3?endColor:top,a,c,b,d,1,1);
+    mesh.Quad(0,j==3?endColor:bottom,b,d,a,c,1,1);
+   }
+  }
+  for(int i=-6;i<=6;i++){
+   V stem=new V(.008f*i,.006f,-.139f);
+   V tip=new V(.0186f*i,.047f-.0013f*i*i,-.376f+.0013f*i*i);
+   Plume(body,stem,tip,.017f,back,breast,kind==0?breast:dark);
   }
   wings[kind,0]=Cast(body,"Flight • keel "+kind);
   for(int sign=-1;sign<=1;sign+=2){
    var arm=new Fabric();var hand=new Fabric();
-   // Two hinged wing sections with overlapping primaries around each wrist.
-   for(int i=0;i<7;i++){
-    float u=i/7f;
-    V a=new V(.339f*u*sign,.025f*Sin(PI*u),.061f+.043f*u);
-    V b=new V(.339f*(u+.14286f)*sign,.025f*Sin(PI*(u+.14286f)),.061f+.043f*(u+.14286f));
-    V edge=a+new V(.034f*sign,-.043f,-.252f+.061f*u);
-    V end=b+new V(.034f*sign,-.043f,-.252f+.061f*(u+.14286f));
-    arm.Quad(0,sign>0?breast:back,a,edge,b,end,1,1);
-    arm.Quad(0,sign>0?back:breast,edge,a,end,b,1,1);
-    arm.Beam(0,back,a,b,.031f,.021f);
-    arm.Beam(0,kind>0?dark:back,edge,end,.056f,.007f);
+   // Loft the leading edge, including the shoulder inside the breast
+   // and a broad overlap below the wrist for the steepest upstroke.
+   V Wing(float u,float v){
+    float t=u*1.143f-.105f;
+    float root=Cos(t*PI*.512f);
+    float f=Sin(PI*v);
+    return new V(.339f*t*sign+v*.017f*sign,.018f*Sin(t*3.442f)+
+     f*.028f*(1-t*.718f)-v*v*.036f,.073f+.031f*t-v*(.259f+.043f*root-.074f*t));
    }
-   // Taper at the outer end. Buzzards fan the separate finger feathers.
-   for(int j=0;j<10;j++){
-    float u=j/9f;
-    V start=new V(.078f*sign*u,0,.101f-.169f*u);
-    float length=kind==2?.438f:.405f;
-    float behind=(kind==0?.172f:kind==2?.044f:.116f)+.19f*u;
-    var tip=new V(sign*length*(1-.37f*u*u),-.026f*(1-u),.101f-behind);
-    if(kind==2)tip.z+=.049f*(1-2*u);
+   for(int i=0;i<12;i++){
+    float u=i/12f,w=(i+1f)/12;
+    for(int j=0;j<4;j++){
+     float a=j*.25f,b=a+.25f;
+     V s=Wing(u,a),t=Wing(w,a),v=Wing(u,b),r=Wing(w,b);
+     int paint=kind>0&&i%3==2?back-0x050503:back;
+     arm.Quad(0,sign>0?paint:breast,s,t,v,r,1,1);
+     arm.Quad(0,sign>0?breast:paint,s,v,t,r,1,1);
+    }
+    arm.Tube(0,back,Wing(u,0),Wing(w,0),.013f,.013f,6,false);
+    Plume(arm,Wing(u,.43f),Wing(u,1)+new V(.016f*sign,-.003f,-.038f),.026f,back,breast,kind>0?dark:back);
+   }
+   // Separate the longer feathers only beyond the hand coverts.
+   for(int j=0;j<13;j++){
+    float u=j/12f;
+    V start=new V(-.047f*sign,-.034f*u*u,.103f-.214f*u);
+    float length=kind==2?.447f:.415f;
+    float behind=(kind==0?.17f:kind==2?.061f:.125f)+.17f*u;
+    var tip=new V(sign*length*(1-.686f*u*u),-.019f+.018f*Sin(u*PI)-.029f*u,.101f-behind+.052f*u*u);
+    if(kind==2){
+     tip.z+=.071f*(1-2*u);
+     tip.x-=sign*(.071f*Cos(u*PI*2)+.023f*Cos(u*PI*4));
+    }
     V axis=tip-start;
-    V across=V.Cross(V.up,axis).normalized*.029f;
-    V v=tip-axis*.26f;
-    hand.Beam(0,j>5?back:dark,v,tip,.039f,.009f);
-    hand.Quad(0,back,start-across,v-across*.74f,start+across,v+across*.74f,1,1);
-    hand.Quad(0,breast,start+across,v+across*.74f,start-across,v-across*.74f,1,1);
+    int c=j<5?dark:kind>0&&j%2==1?back-0x070704:back;
+    Plume(hand,start,tip,.029f,c,kind==0&&j<6?back:breast,j>6?back:dark);
+    Plume(hand,start+V.up*(.0052f+j*.00037f),start+axis*.692f+V.up*.015f,.042f,back,breast,back);
    }
    int n=sign<0?1:3;
    wings[kind,n]=Cast(arm,"Wing • humerus "+kind);

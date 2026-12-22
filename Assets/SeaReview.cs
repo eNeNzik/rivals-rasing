@@ -145,6 +145,8 @@ public partial class Rivals{
     V ahead=rot*V.forward;
     FrameAt(bird+(ahead*1.27f+rot*V.right*1.63f+V.up*.48f)*(kind==2?1.54f:1),bird,38);
     ReviewCapture("wing"+kind+"-"+k);
+    FrameAt(bird+(ahead*1.13f-rot*V.right*1.566f-V.up*1.041f)*(kind==2?1.54f:1),bird,37);
+    ReviewCapture("below"+kind+"-"+k);
    }
    FrameAt(spot+XZ(3,-1),patch.Trace(3,scenicClock),36);
    ReviewCapture("flock"+kind);
