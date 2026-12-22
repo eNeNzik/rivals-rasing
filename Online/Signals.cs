@@ -11,23 +11,40 @@ sealed partial class Host {
    node=id;wait=scan=held=retry=0;open=admitted=turning=inside=false;
   }
  }
+ readonly record struct Throat(Street incoming,int sign);
+ readonly record struct Departure(Bot bot,V centre,Dictionary<Throat,float> room);
  sealed class Crossing {
-  public Bot first,departing;
-  public V centre;
-  public float release;
-  public bool Leaving(){
-   if(departing==null)return false;
-   var c=departing.car;
-   if(c.hp>0&&departing.response.stopped<1.4f&&V.DistanceSquared(centre,Pos(c))<release*release)return true;
-   departing=null;
-   return false;
+  public Bot first;
+  readonly List<Departure> exiting=new(2);
+  public void Reserve(Bot b,V centre,Dictionary<Throat,float> room){
+   var claim=new Departure(b,centre,room);
+   for(int i=0;i<exiting.Count;i++){
+    if(exiting[i].bot!=b)continue;
+    exiting[i]=claim;return;
+   }
+   exiting.Add(claim);
+  }
+  public Bot Blocking(Bot b){
+   var approach=new Throat(b.trip.road,b.sign);
+   foreach(var item in exiting){
+    if(item.bot==b||!item.room.TryGetValue(approach,out float release))continue;
+    if(V.DistanceSquared(item.centre,Pos(item.bot.car))<release*release)return item.bot;
+   }
+   return null;
   }
   public float score;
-  public void Clear(){first=null;score=float.MaxValue;}
+  public void Clear(Dictionary<int,Bot> current){
+   first=null;score=float.MaxValue;
+   for(int i=exiting.Count-1;i>=0;i--){
+    var item=exiting[i];
+    if(!current.TryGetValue(item.bot.car.id,out var alive)||alive!=item.bot||item.bot.car.hp<=0||item.bot.response.stopped>=1.4f||item.bot.car.race!=0||
+       V.DistanceSquared(item.centre,Pos(item.bot.car))>110*110)exiting.RemoveAt(i);
+   }
+  }
  }
  Crossing[] junctions;
  readonly Dictionary<(RRTurn,int),float> stopLines=new();
- readonly Dictionary<(int node,Street road,int sign),float> clearance=new();
+ readonly Dictionary<(int node,Street road,int sign),Dictionary<Throat,float>> clearance=new();
  void IndexSignals(){
   var arms=world.roads.SelectMany(r=>r.options.Select(t=>(road:streets[r],t.node,t.enter))).Distinct().ToLookup(p=>p.node);
   junctions=Enumerable.Range(0,arms.Max(n=>n.Key)+1).Select(_=>new Crossing()).ToArray();
@@ -45,7 +62,7 @@ sealed partial class Host {
      var origin=next.At(arm.enter,side,out var exit,out _);
      if(V.Dot(f,exit)>-.4f||span<6)continue;
      var key=(item.node,next,side);
-     float clear=clearance.GetValueOrDefault(key,8);
+     float clear=8;
      for(float x=5;x<=Min(92,Room(incoming,item.enter,-sign));x+=1.5f){
       V lane=incoming.At(item.enter-sign*x,sign,out var u,out _)+Right(u)*r.width*.49f;
       float s=Math.Clamp(V.Dot(lane-origin,exit),0,span);
@@ -55,7 +72,10 @@ sealed partial class Host {
       if(V.DistanceSquared(lane,across)>15.21f)continue;
       stop=Max(stop,x+8.5f);clear=Max(clear,s+6);
      }
-     clearance[key]=clear;
+     if(clear<10)continue;
+     if(!clearance.TryGetValue(key,out var map))clearance[key]=map=new();
+     var throat=new Throat(incoming,sign);
+     map[throat]=Max(clear,map.GetValueOrDefault(throat));
     }
    }
    foreach(var prev in r.options){
@@ -69,10 +89,11 @@ sealed partial class Host {
   var j=b.trip;
   var output=j.bending?j.next:j.road;
   int side=j.bending?j.direction:b.sign;
-  var clear=clearance.GetValueOrDefault((b.approach.node,output,side),8);
-  if(clear<10)return;
-  gate.departing=b;gate.release=clear;
-  gate.centre=j.bending?output.At(j.exit-side*11,side,out _,out _):j.road.At(j.metres+b.approach.toGate*side,side,out _,out _);
+  if(!clearance.TryGetValue((b.approach.node,output,side),out var room))return;
+  var centre=j.bending?output.At(j.exit-side*11,side,out _,out _):j.road.At(j.metres+b.approach.toGate*side,side,out _,out _);
+  // Only the streets crossed by this exit remain closed. A long acute
+  // merge cannot hold unrelated approaches after the central box clears.
+  gate.Reserve(b,centre,room);
  }
  bool ClearExit(Bot b,RRCar[] cars,float distance,float end){
   b.approach.blockId=0;
@@ -106,7 +127,7 @@ sealed partial class Host {
  // A two-phase selection considers every car from the same tick. Age wins
  // ties; a blocked exit must not monopolise the intersection indefinitely.
  void SignalPass(RRCar[] cars,float dt){
-  foreach(var gate in junctions)gate.Clear();
+  foreach(var gate in junctions)gate.Clear(botsById);
   foreach(var b in ai){
    var a=b.approach;a.speedLimit=float.MaxValue;
    if(b.car.hp<=0||b.car.race!=0||b.road==null){a.Reset(-1);continue;}
@@ -135,7 +156,7 @@ sealed partial class Host {
      a.open=ClearExit(b,cars,from,end);
      a.scan=a.open?.16f:.29f;
     }
-    if(!a.open||a.retry>0||junctions[a.node].Leaving())continue;
+    if(!a.open||a.retry>0||junctions[a.node].Blocking(b)!=null)continue;
    }
    // A vehicle can already be beyond the line on entry from a nearby
    // merge. If it cannot move, it must let the vehicle in front clear.
@@ -151,7 +172,7 @@ sealed partial class Host {
    if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
    bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road;
-   bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&!junctions[a.node].Leaving();
+   bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&junctions[a.node].Blocking(b)==null;
    a.held=ready&&b.car.speed<.25f?a.held+dt:0;
    if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
    a.admitted=ready;
