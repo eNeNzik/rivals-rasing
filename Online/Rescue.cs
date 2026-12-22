@@ -46,6 +46,8 @@ sealed partial class Host {
    if((target-o.side)*sign>o.radius+.23f)continue;
    float aim=Math.Clamp(o.side+sign*(o.radius+.47f),-edge,edge);
    if((aim-o.side)*sign<Min(Abs(side)-.13f,o.radius+.03f))continue;
+   if(StaticBlock(b,p+along*3+Right(along)*(aim-b.offset),along)||
+      StaticBlock(b,p+along*7+Right(along)*(aim-b.offset),along))continue;
    if(!o.wreck&&o.ahead>.7f&&o.speed>1){
     b.limit=Min(b.limit,Max(1,o.speed-4.4f));
    }
@@ -84,7 +86,16 @@ sealed partial class Host {
  }
  bool CanBack(RRCar c,RRCar[] cars,V q){
   var f=Dir(c.yaw);var size=Specs(c);
-  if(SolidCar(q,f,size)||FallenAt(q,f,size.half,size.width))return false;
+  // A spin can push a corner beyond the tyre radius. Allow a car
+  // already touching a guardrail to reverse away from it. Reject new
+  // contacts and any movement deeper into the original obstacle.
+  if(FallenAt(q,f,size.half,size.width))return false;
+  if(SolidCar(q,f,size)){
+   V at=Pos(c);
+   if(WallContact(at,q,f,size,out _,out _,c.level))return false;
+   foreach(var obj in Obstacles(q))if(string.IsNullOrEmpty(obj.kind)&&BodyMeets(q,f,size,obj)&&
+     (!BodyMeets(at,f,size,obj)||Separation(q,obj,out _)<Separation(at,obj,out _)-.0001f))return false;
+  }
   foreach(var o in cars){
    if(o==c||o.parked||!Collision(c,o))continue;
    var delta=Pos(o)-q;

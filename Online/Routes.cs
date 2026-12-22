@@ -177,12 +177,33 @@ sealed partial class Host {
    next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt);
   }
   next+=drift;
-  if(WallContact(p,next,Dir(yaw),Specs(c),out _,out _,c.level)){
-   b.stuck+=dt;c.speed=0;
-   if(b.stuck>.35f){
-    OrderReverse(b,cars,3.5f);
-    b.planIn=0;b.stuck=0;
+  if(WallContact(p,next,Dir(yaw),spec,out var n,out float axle,c.level)){
+   // Resolve only the component into the rail. Killing the tangential
+   // velocity every step used to pin cars to curved roadside barriers.
+   var step=next-p;
+   float into=Max(0,-V.Dot(step,n)),impact=into/dt;
+   if(impact>=3.8f&&t-b.lastWall>.45){
+    b.lastWall=t;c.hp=Max(0,c.hp-TrafficPhysics.ImpactLoss(impact));
+    Stamp(c,n,axle,Math.Clamp((impact-2)/32,0,1),c.hp);
    }
+   b.skill.dirt=false;b.skill.target=null;
+   b.passing=false;b.response.reservation.Release();b.clear=0;b.planIn=0;
+   b.slide-=n*Min(0,V.Dot(n,b.slide));
+   V glide=step+n*into;
+   if(c.hp<=0){b.slide=Unit(glide)*Min(15.5f,glide.Length()/dt*.52f);WriteOff(b,t);return;}
+   float remaining=glide.Length();
+   if(remaining>step.Length()*.45f&&remaining>.0005f){
+    V tangent=glide/remaining;
+    float trim=Min(1.55f,remaining*13.6f);
+    yaw=c.yaw+Math.Clamp(Turn(Yaw(tangent),c.yaw),-trim,trim);
+    next=p+glide*Max(.65f,1-1.35f*dt)+n*Min(.085f,remaining*.24f);
+    if(!WallContact(p,next,Dir(yaw),spec,out _,out _,c.level)){
+     c.speed=Min(c.speed,remaining/dt);c.yaw=yaw;b.stuck=0;b.laneAngle=0;
+     Props(p,next,c,t);Place(c,next);return;
+    }
+   }
+   b.stuck+=dt;c.speed=0;
+   if(b.stuck>.35f){OrderReverse(b,cars,3.5f);b.stuck=0;}
    return;
   }
   b.stuck=0;c.yaw=yaw;

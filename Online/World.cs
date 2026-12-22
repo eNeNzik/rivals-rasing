@@ -19,7 +19,7 @@ sealed partial class Host {
   public double retireAfter;
   public V slide;
   public float tumble,pressure;
-  public double wreckSince;
+  public double wreckSince,lastWall=-1;
   public bool Resting=>car.hp<=0&&car.burnUntil>0&&slide==V.Zero&&tumble==0&&car.speed==0;
   public double start;
  }
