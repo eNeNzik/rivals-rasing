@@ -134,8 +134,42 @@ sealed partial class Host {
    $"race shoulder vMin={minSpeed:F2} dirt={dirt} distance={s.car.z-15020:F2} closest={minDistance:F2} side={lateral:F2} lane={s.offset:F2}");
   ai.Clear();
  }
+ // On the two short blocks just beyond the waterfront a stopped car
+ // marks the exit of the second crossing. The free arm may be used only
+ // after looking through the entire corner. A closed box must stay empty.
+ void TestAlternate(){
+  var road=world.roads[21];
+  var arm=road.options.First(t=>t.target==35);
+  var here=streets[road];var across=streets[world.roads[arm.target]];
+  foreach(bool sealedBox in new[]{true,false})foreach(int kind in new[]{1,2}){
+   ai.Clear();
+   Bot Lane(Street on,float s,int direction,bool wreck){
+    float lane=on.path.width*.49f;
+    var pos=on.At(s,direction,out var f,out _)+Right(f)*lane;
+    var driver=new Bot{car=new(){kind=kind,hp=wreck?0:kind==1?.51f:1,id=--serial,x=pos.X,z=pos.Y,yaw=Yaw(f)},
+      road=on.path,index=on.Segment(s,direction),speed=16,lane=lane,offset=lane,sign=direction};
+    ai.Add(driver);return driver;
+   }
+   var b=Lane(here,arm.enter-24,1,false);
+   Navigate(b,Pos(b.car));
+   b.trip.next=null;b.trip.node=-1;
+   Lane(here,arm.enter+10,1,true);
+   if(sealedBox)foreach(int side in new[]{-1,1})Lane(across,arm.exit+side*12,side,true);
+   float dwell=0,fastest=0;
+   for(int i=0;i<60*19;i++){
+    Tick(1/60f,(i+1)/60d);
+    if(b.car.speed<.1f)dwell+=1/60f;
+    fastest=Max(fastest,b.car.speed);
+    if(b.road==across.path&&Abs(b.trip.metres-arm.exit)>25)break;
+   }
+   bool did=sealedBox?b.road==road&&b.car.speed<.15f&&b.approach.toGate>10:b.road==across.path;
+   RequireDrive(did&&b.car.wear==null&&fastest>2&&dwell>1.2f,
+    $"alternate exit closed={sealedBox} class={kind} road={b.trip.road.id} wait={dwell:F2} pos={Pos(b.car)}");
+  }
+  ai.Clear();
+ }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();
  }
 }
 static partial class NetChecks {
