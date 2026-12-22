@@ -86,8 +86,8 @@ public partial class Rivals{
   Part(alloy,0xAF804D,0,rise+1.387f,0,1.941f,.368f,1.941f);
   Part(alloy,iron,0,rise+3.179f,0,.345f,2.806f,.345f);
   Part(0,0x724936,0,1.713f,2.925f,1.652f,3.141f,.138f);
-  V h=spot+front*3.32f;
-  RegisterLight(-1,h+V.up*5.3f,h+front*.922f,true,true);
+  V sill=spot+front*3.32f;
+  RegisterLight(-1,sill+V.up*5.3f,sill+front*.922f,true,true);
 #endif
   return true;
  }
