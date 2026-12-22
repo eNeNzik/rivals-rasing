@@ -13,7 +13,10 @@ sealed partial class Host {
  // civilian, a wreck or a player from another race always stays a blocker.
  void PickOpponent(Bot b,RRCar[] cars,V p,V along,double t){
   var c=b.car;var s=b.skill;
-  if(c.race==0||!games.TryGetValue(c.race,out var game)||!game.rules.allowRamming||game.rules.botDifficulty==0){
+  // A time trial rewards beating the clock at any position. Don't
+  // give up the racing line to seek contact. Physical hits, overtaking,
+  // Nitro and the host's collision rules still apply as usual.
+  if(c.race==0||b.road.deadline>0||!games.TryGetValue(c.race,out var game)||!game.rules.allowRamming||game.rules.botDifficulty==0){
    s.target=null;return;
   }
   int level=game.rules.botDifficulty;bool hard=level==2;
