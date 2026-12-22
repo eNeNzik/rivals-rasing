@@ -127,6 +127,19 @@ sealed partial class Host {
    else r.mergeWait+=.1f;
   }
   float line=b.passing?b.avoid:b.lane;
+  // When pushed onto the shoulder the nose can point across the lane.
+  // Wait for cars already in it to clear the front corners. Following a
+  // lead car at its full speed is unsafe until aligned behind it.
+  if(!racing&&!b.passing&&!b.trip.bending&&r.pullOutUntil<=r.now&&c.speed<2.5f&&
+     Abs(b.offset-line)>spec.width+1.1f){
+   foreach(var o in traffic){
+    if(o.wreck||Abs(o.side-line)>.1f+o.radius||Abs(o.side-line)+.5f>Abs(b.offset-line))continue;
+    float future=o.ahead+Math.Clamp(o.speed-c.speed,-20,14);
+    if(Min(o.ahead,future)>o.reach+1.4f||Max(o.ahead,future)< -o.reach-1)continue;
+    if(o.speed<.1f&&o.ahead>o.reach+.4f)continue;
+    b.limit=0;return;
+   }
+  }
   float gap=float.MaxValue,speed=0,reach=spec.half+1.5f;
   float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
   RRCar leader=null;bool trackBlock=false;
