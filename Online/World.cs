@@ -114,6 +114,14 @@ sealed partial class Host {
   float local=metre-(slot==0?0:roadEnds[slot-1]);
   return (route,Math.Clamp(streets[route].Segment(local,1),1,route.x.Length-2));
  }
+ bool CrossingSpace(RRPath road,int index,int sign){
+  float at=streets[road].distance[index];
+  foreach(var turn in road.options){
+   float distance=(turn.enter-at)*sign;
+   if(distance>=-16&&distance<stopLines[(turn,sign)]+5)return true;
+  }
+  return false;
+ }
  void Spawn(bool startup=true){
   nextStorage=0;placementRetry=0;nextIsRacer=false;
   int civilians=0,racers=0;
@@ -147,6 +155,9 @@ sealed partial class Host {
     int sign=(index+roadTry)%2==0?1:-1;
     for(int k=0;k<64;k++){
      int at=1+(ix-1+k*7)%(road.x.Length-2);
+     // A new car must not appear inside the extended turning envelope
+     // of another lane. Preserve the old layout for clustered replays.
+     if(!clusteredReplay&&index>=12&&CrossingSpace(road,at,sign))continue;
      V f=Unit(Point(road,at+sign)-Point(road,at));
      V p=Point(road,at)+Right(f)*road.width*.49f;
      if(!Vacant(body,p,f,1.75f,true))continue;
