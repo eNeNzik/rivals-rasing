@@ -12,7 +12,7 @@ public partial class Rivals {
   V crusher=AtPaving(center+XZ(39,18));
   StoneWorks(crusher);
   TipTruck(AtPaving(center+XZ(7,33)),236,false);
-  TipTruck(AtPaving(center+XZ(3,-45)),193,true);
+  TipTruck(AtPaving(center+XZ(8,-66)),193,true);
   TipTruck(AtPaving(center+XZ(54,-4)),319,false);
   Loader(AtPaving(center+XZ(-21,51)),87);
   Loader(AtPaving(center+XZ(58,-37)),137);

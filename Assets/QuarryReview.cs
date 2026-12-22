@@ -15,7 +15,7 @@ public partial class Rivals {
    V side=V.Cross(V.up,(b-a).normalized);
    for(int s=-2;s<=2;s++){
     V q=a+side*(s*1.657f);
-    Ensure(!OccupiedPlot(q,1.148f),$"mine ramp {i} {s} blocked at {q}");
+    if(OccupiedPlot(q,1.148f))Ensure(false,$"mine ramp {i} {s} blocked at {q}");
     samples++;
     float uphill=Abs(SurfaceHeight(q)-SurfaceHeight(b+q-a))/span;
     if(uphill>grade){grade=uphill;worst=i;}
@@ -41,7 +41,7 @@ public partial class Rivals {
    ReviewCapture("cut"+k);
    FrameAt(cen+new V(-20,32,-58),cen+new V(18,0,4),56);
    ReviewCapture("plant"+k);
-   FrameAt(cen+new V(23,3,-55),cen+new V(4,3,-42),39);
+   FrameAt(cen+new V(25,3,-74),cen+new V(8,4,-66),39);
    ReviewCapture("lorry"+k);
    FrameAt(cen+new V(-24,4,33),cen+new V(-16,4,51),44);
    ReviewCapture("loader"+k);
