@@ -137,6 +137,16 @@ sealed partial class Host {
        Abs(b.offset-o.side)>o.radius+4)continue;
     float future=o.ahead+Math.Clamp(o.speed-c.speed,-20,14);
     if(Min(o.ahead,future)>o.reach+1.4f||Max(o.ahead,future)< -o.reach-1)continue;
+    // A vehicle waiting behind our rear axle can block a projection
+    // onto the lane without blocking the actual turn. Only enter ahead
+    // of it if the two bodies have clear longitudinal separation, the
+    // lane car is still, and our nose is already pointing downstream.
+    if(o.ahead< -2.7f&&o.velocity.LengthSquared()<.0225f&&
+       V.Dot(Dir(c.yaw),along)>.3f&&V.Dot(o.front,along)>.6f){
+     float rear=Extent(Dir(c.yaw),spec.half,spec.width,along);
+     float nose=Extent(o.front,o.size.half,o.size.width,along);
+     if(V.Dot(p-o.pos,along)>rear+nose+.14f)continue;
+    }
     if(o.speed<.1f&&o.ahead>o.reach+.4f)continue;
     b.limit=0;return;
    }
