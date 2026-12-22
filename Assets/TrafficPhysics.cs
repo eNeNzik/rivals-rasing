@@ -58,6 +58,21 @@ internal static class TrafficPhysics {
   extra=MoveTowards(extra,burst>0?6.9f:0,dt*12);
   return start;
  }
+ // True positions on both sides of the physics tick. A marker is a
+ // disc. The last one also requires reaching the painted chequered line.
+ public static bool GateSweep(float px,float pz,float x,float z,float cx,float cz,
+    float radius,bool finish,float dx,float dz){
+  float vx=x-px,vz=z-pz,rx=cx-px,rz=cz-pz;
+  float ss=vx*vx+vz*vz;
+  float t=ss>.000001f?Clamp((vx*rx+vz*rz)/ss,0,1):0;
+  float ux=rx-t*vx,uz=rz-t*vz;
+  if(ux*ux+uz*uz>radius*radius)return false;
+  if(!finish)return true;
+  // Allow the front of the car to arrive before its centre, including
+  // low-rate snapshots which land several metres past the stripe.
+  float reach=1.64f*Sqrt(dx*dx+dz*dz);
+  return Min(rx*dx+rz*dz,(cx-x)*dx+(cz-z)*dz)<=reach;
+ }
  public static float ImpactLoss(float speed){
   float s=Clamp((speed-2)/32,0,1);
   return .02f+.12f*s+.27f*s*s;

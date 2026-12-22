@@ -51,6 +51,7 @@ public partial class Rivals {
   foreach(var b in rivals)Opponent(b,dt,f,r,0);
   foreach(var b in commuters)Civilian(dt,b,f,r);
   SeparateTraffic(dt);
+  if(racing){rank=1;ScoreField(MyProgress());}
  }
  void EmptyStreet(){
   cityClock=0;

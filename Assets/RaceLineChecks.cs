@@ -22,6 +22,8 @@ public partial class Rivals {
   return where;
  }
  void GridPosition(Vehicle b,float distance,float lane,float pace){
+  b.nextRing=1;
+  while(b.nextRing<Current.gates&&Current.distance[Current.Gate(b.nextRing)]<distance)b.nextRing++;
   b.travel=distance;b.offset=b.lane=b.laneGoal=lane;b.roadSpeed=b.pace=pace;
   b.Show(EventPoint(distance,lane,out Q q,true),q,0,0);
   b.trackDir=Flat(q*V.forward).normalized;b.beforeMove=b.position;

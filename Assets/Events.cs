@@ -97,15 +97,46 @@ public partial class Rivals {
   V point=Ground(V.Lerp(m.path[a],m.path[b],t)+V.Cross(V.up,dir)*lateral,.035f);
   yaw=Incline(point,dir);return point;
  }
- float MyProgress(){
+ float MyProgress()=>RaceMetres(loc,checkpoint);
+ float RaceMetres(V p,int ring){
   var m=Current;
-  int start=m.Gate(checkpoint-1),end=m.Gate(checkpoint);
-  float min=float.PositiveInfinity,at=0;
-  for(int j=start;j<=end;j++){
-   float d=(loc-m.path[j]).sqrMagnitude;
-   if(d<min){at=m.distance[j];min=d;}
+  int start=m.Gate(ring-1),end=m.Gate(ring);
+  float min=float.PositiveInfinity,at=m.distance[start];
+  for(int j=start;j<end;j++){
+   V segment=m.path[j+1]-m.path[j],from=p-m.path[j];
+   float t=Clamp01(V.Dot(from,segment)/Max(.000001f,segment.sqrMagnitude));
+   float d=(from-segment*t).sqrMagnitude;
+   if(d<min){at=Lerp(m.distance[j],m.distance[j+1],t);min=d;}
   }
   return at;
+ }
+ bool GateReached(int ring,V before,V after,V heading){
+  var m=Current;
+  int k=m.Gate(ring);
+  V p=m.path[k],along=p-m.path[k-1];
+  return TrafficPhysics.GateSweep(before.x,before.z,after.x,after.z,p.x,p.z,
+      m.width[k]+1.35f,ring==m.gates,along.x,along.z)
+    &&!RRGrade.Different(PlaneId(after,heading),PlaneId(p,along));
+ }
+ // Measure the movement left after bumps, world contact and separation.
+ // The lookahead cursor is not eligible to score points.
+ void ScoreField(float driver){
+  if(rivals.Count==0)return;
+  var m=Current;
+  foreach(var b in rivals){
+   if(!b.inEvent)continue;
+   if(b.done){if(racing)rank++;continue;}
+   if(b.hp<=0||b.roam>=0)continue;
+   if(GateReached(b.nextRing,b.beforeMove,b.position,b.trackDir)){
+    b.nextRing++;
+    if(b.nextRing>m.gates){
+     b.done=true;StartCruise(b,b.position,b.trackDir);
+     if(racing)rank++;
+     continue;
+    }
+   }
+   if(racing&&(b.nextRing>checkpoint||b.nextRing==checkpoint&&RaceMetres(b.position,b.nextRing)>driver))rank++;
+  }
  }
  void EndEvent(bool success){
   passed=success;finished=true;resultTime=6;racing=false;Cue(success&&(rank==1||Current.seconds>0)?3:4);finishTime=elapsed;
@@ -119,10 +150,11 @@ public partial class Rivals {
   }else resultNote=T("Час вичерпано","Out of time");
   ChooseDepartures();FindSites();NextGate();Record(success?"finish":"timeout","award="+award);
  }
- void CheckEvent(){
+ void CheckEvent()=>CheckEvent(loc);
+ void CheckEvent(V previous){
   if(!racing)return;
   if(Current.seconds>0&&elapsed>Current.seconds){EndEvent(false);return;}
-  if(Flat(loc-Goal).sqrMagnitude<Pow(Current.width[Current.Gate(checkpoint)]+1.35f,2)&&!RRGrade.Different(PlaneId(loc,Q.Euler(0,angle,0)*V.forward),PlaneId(Goal,Goal-Current.path[Current.Gate(checkpoint)-1]))){
+  if(GateReached(checkpoint,previous,loc,Q.Euler(0,angle,0)*V.forward)){
    PulseGate();
    Record("checkpoint");if(++checkpoint>Current.gates)EndEvent(true);else NextGate();
   }

@@ -194,8 +194,8 @@ sealed partial class Host {
   float length=d.LengthSquared();
   if(length<.00001f)return false;
   float radius=path.Breadth(node)+1.35f;
-  var nearest=before+d*Clamp(Vector2.Dot(d,point-before)/length,0,1);
-  return Vector2.DistanceSquared(point,nearest)<=radius*radius;
+  return TrafficPhysics.GateSweep(before.X,before.Y,after.X,after.Y,point.X,point.Y,
+    radius,number==path.gates.Length-1,delta.X,delta.Y);
  }
  void CheckGate(Peer a,Vector2 before,Vector2 after){
   var g=games[a.car.race];var r=world.courses[g.id-1];

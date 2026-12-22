@@ -61,12 +61,12 @@ public partial class Rivals{
  }
  void Opponent(Vehicle b,float dt,V f,V r,float progress){
   if(b.hp<=0){MoveWreck(b,dt,f,r);return;}
-  b.moveSeconds=dt;if(b.done&&racing)rank++;
+  b.moveSeconds=dt;
   b.cool=Max(0,b.cool-dt);b.stagger=Max(0,b.stagger-dt);b.think-=dt;b.attack=Max(0,b.attack-dt);
   V delta=Flat(loc-b.body.position);
   V dir=Flat(b.body.rotation*Q.Inverse(b.correction)*V.forward).normalized,across=V.Cross(V.up,dir);
   float ahead=V.Dot(delta,dir),side=V.Dot(delta,across);
-  bool competing=Contesting(b);
+  bool competing=racing&&Contesting(b);
   if(!competing||actual<5)b.attack=0;
   b.huntDelay=Max(0,b.huntDelay-dt);
   if(difficulty==2&&competing&&b.stagger<=0&&b.cool<=0&&b.huntDelay<=0&&actual>6&&elapsed>2.6f&&ahead> -4.4f&&ahead<15&&Abs(side)<8.5f&&V.Dot(f,dir)>.67f){
@@ -81,8 +81,7 @@ public partial class Rivals{
    }
   }
   if(delta.sqrMagnitude>22*22)b.attack=0;
-  bool grid=b.roam<0&&!b.done&&b.inEvent;
-  bool competition=grid&&b.inEvent;
+  bool competition=Contesting(b);
   float v=b.pace*(racing&&competition?Clamp01(elapsed/6.7f):1);
   bool expert=difficulty==2&&competition&&racing;
   if(!expert){b.burst=b.driftYaw=b.extraSpeed=0;b.sliding=false;}
@@ -137,11 +136,19 @@ public partial class Rivals{
   float predict=difficulty==2?Clamp(V.Dot(vel,across)*.24f,-1.7f,1.7f):0;
   float target=b.attack>0?b.offset+side+predict:b.opponent!=null?b.offset+duelOffset:b.lane+Sin(b.travel*.012f)*.45f-b.driftYaw*.083f;
   if(competition&&Current.pace!=null)v=Min(v,Current.CornerSpeed(b.travel));
-  PlanTraffic(b,dt,roadWidth,ref target,ref v,competing);
+  PlanTraffic(b,dt,roadWidth,ref target,ref v,competition);
   if(b.escapeTime>0||b.roam>=0&&target>limit)limit=Max(limit,Abs(target));
-  if(competing)limit=Max(roadWidth-Fleet[b.type].width-.09f,Abs(target));
+  if(competition)limit=Max(roadWidth-Fleet[b.type].width-.09f,Abs(target));
   float goal=Clamp(target+b.push,-limit,limit);
-  bool dirt=competing&&LooseRoad(b.position);
+  if(competition){
+   int node=Current.Gate(b.nextRing);
+   float reach=Current.distance[node]-b.travel;
+   if(reach<Max(13,v*1.18f)){
+    float width=Current.width[node]-.1f;
+    goal=Clamp(goal,-width,width);
+   }
+  }
+  bool dirt=competition&&LooseRoad(b.position);
   float travel=dirt?DirtDrive(b,goal,ref v,dt):SteerLane(b,goal,v,dt);
   b.onDirt=dirt;
   b.push=MoveTowards(b.push,0,dt*1.65f);
@@ -149,13 +156,11 @@ public partial class Rivals{
   if(b.roam>=0){
    p=Cruise(b,travel,out rot);
   }else{
-   b.travel+=travel;p=EventPoint(b.travel,b.offset,out rot,competition);
+   b.travel+=travel;
+   if(competition)b.travel=Min(b.travel,Current.distance[Current.Gate(b.nextRing)]);
+   p=EventPoint(b.travel,b.offset,out rot,competition);
    b.trackDir=Flat(rot*V.forward).normalized;
-   if(competition&&b.travel>=Current.Length){
-    b.done=true;StartCruise(b,Current.path[Current.path.Length-1],rot*V.forward);
-   }
   }
-  if(racing&&competition&&b.travel>progress)rank++;
   p=v<=.001f?b.position:V.MoveTowards(b.position,p,dt*(v+3));
   Q smooth=SteeringPose(b,p,rot,dt);
   p=YieldToDriver(b,p,ref smooth,f,dt);

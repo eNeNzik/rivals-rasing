@@ -4,7 +4,7 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 
 public partial class Rivals {
- bool Contesting(Vehicle b)=>racing&&b.inEvent&&!b.done&&!b.civil&&b.hp>0&&b.roam<0;
+ bool Contesting(Vehicle b)=>b.inEvent&&!b.done&&!b.civil&&b.hp>0&&b.roam<0;
 
  // An interval of unusable car-centre positions at the predicted meeting
  // point. All drivers read the same pre-movement traffic snapshot.
@@ -163,7 +163,9 @@ public partial class Rivals {
   for(float x=-edge;x<=edge;x+=.24f)TryLine(x,false);
   TryLine(edge,false);
   if(best==999&&first<999){
-   for(float outwards=.95f;outwards<=5;outwards+=.65f){
+   int node=Current.Gate(b.nextRing);
+   bool closeGate=Current.distance[node]-b.travel<horizon+Max(15,speed*1.1f);
+   for(float outwards=.32f;outwards<=(closeGate?.36f:5);outwards+=.65f){
     TryLine(width+outwards,true);
     TryLine(-width-outwards,true);
    }

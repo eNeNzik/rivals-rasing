@@ -31,6 +31,7 @@ public partial class Rivals : MonoBehaviour {
   public Transform body,plates;public string nick;public NameLines tag;public V position,origin;public float skipped;public bool leaving; public List<Transform> wheels=new List<Transform>();
   public Vehicle opponent;public float nextDuel,huntDelay,burn,flare,fuel=1,burst,nosDelay,driftYaw,extraSpeed;
   public bool charred,sliding,civil;public float passTime,passSide,previousGap;public bool inEvent;public V roadPoint;public V drift,heading; public float tumble;public int roam=-1,node,sign;public float travel,pace,lane,wheelAngle,hp=1,cool,attack,think,stagger,push,offset;
+  public int nextRing=1;
   public int type;public bool done;public Mesh bent;public Vector3[] original; public Q correction; public bool forwardZ;
   public void Show(V p,Q q,float speed,float steer,float dt=-1){
    position=p;body.SetPositionAndRotation(p,q*correction);wheelAngle=Repeat(wheelAngle+(dt<0?Time.deltaTime:dt)*speed*(Rad2Deg/radius),360);
@@ -305,11 +306,12 @@ public partial class Rivals : MonoBehaviour {
   if(CheckWreck())return;
   foreach(var w in salvage)MoveWreck(w,dt,f,r);
   SeparateTraffic(dt);
+  ScoreField(progress);
   for(int i=commuters.Count-1;i>=0;i--)if(commuters[i].hp<=0){salvage.Add(commuters[i]);commuters.RemoveAt(i);}
   actual=vel.magnitude;if(CheckWreck())return;
   ServiceCars(previous);
   SettleRide(Q.Euler(0,angle,0)*V.forward,dt);
-  CheckEvent();MotorSound(speed,gas,dt);
+  CheckEvent(previous);MotorSound(speed,gas,dt);
   ShowOnWheels(longitudinal+(dirt&&gas>0?Max(0,12-speed*.49f)+slip*7:0),steer*24,dt);
  }
  void LateUpdate(){

@@ -157,7 +157,7 @@ public partial class Rivals {
   // This scenario keeps finishers in free roam. The zero-limit departure
   // and the race override have separate checks in CheckPopulation.
   freeLimit=4;Drive();Begin(1);countdown=0;
-  var fast=rivals[0];fast.travel=Current.Length-.1f;
+  var fast=rivals[0];fast.travel=Current.Length-.1f;fast.nextRing=Current.gates;
   fast.beforeMove=fast.position=fast.body.position=EventPoint(fast.travel,fast.offset,out _);elapsed=20;
   Sim(.02f,1,0,false,false);Ensure(fast.done&&fast.body.gameObject.activeSelf,"finish AI");
   var pos=fast.body.position;EndEvent(true);var slow=rivals[1];float d=slow.travel;
