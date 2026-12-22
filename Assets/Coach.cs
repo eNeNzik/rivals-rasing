@@ -48,6 +48,8 @@ public partial class Rivals {
    C(0x2C2F32,0.185f), // Alcantara
    C(0x171A21,0.156f), // Ceramic vents
    C(0x405E77,0.788f), // Crystal
+   C(0x162837,.861f),C(0x0A2030,.478f),C(0x111622,.488f),
+   C(0x935C40,.251f),C(0x374560,.264f),C(0xBD2634,.311f),C(0x163D50,.927f),C(0x252B35,.308f),
   };
   var colors=new Color[64];
   swatches.CopyTo(colors,0);
@@ -62,6 +64,13 @@ public partial class Rivals {
   public bool local;
   public MeshRenderer panels,street,far;
   public Transform steering,left,right;
+  public Arms[] hands;
+  public Transform driver;
+  public float gripAngle;
+  public void VisibleDriver(bool seated,bool throughEyes){
+   if(driver&&driver.gameObject.activeSelf!=(seated&&!throughEyes))driver.gameObject.SetActive(seated&&!throughEyes);
+   if(hands!=null)foreach(var arm in hands)arm.Visible(seated);
+  }
   public Transform[] brakes=new Transform[4];
   public readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
   public float soil,stop,wear,burn,lastSpeed,phase,blade,previous;
@@ -75,7 +84,12 @@ public partial class Rivals {
   }
   public void Motion(Vehicle car,float speed,float steer,float dt){
    Q direction=Q.AngleAxis(steer,V.up);
-   if(steering)steering.localRotation=Q.AngleAxis(-steer*6.35f,new V(0,.326f,1).normalized);
+   float turn=Clamp(-steer*4.32f,-103,103);
+   if(steering&&Mathf.Abs(gripAngle-turn)>.025f){
+    gripAngle=turn;
+    steering.localRotation=Q.AngleAxis(turn,new V(0,.301f,.954f));
+    if(hands!=null)foreach(var arm in hands)arm.Follow(steering);
+   }
    for(int j=0;j<4;j++){
     var caliper=brakes[j];
     if(!caliper)continue;
@@ -125,7 +139,7 @@ public partial class Rivals {
   FixColour(g.tint,"_Bodykit",Coat(4,"232833"));
 #endif
   foreach(var mr in v.body.GetComponentsInChildren<MeshRenderer>()){
-   mr.gameObject.layer=10;
+   mr.gameObject.layer=local?11:10;
    string id=mr.name;
    if(id=="Shell"){
     g.panels=mr;
@@ -148,11 +162,19 @@ public partial class Rivals {
 #endif
   }
   for(int j=0;j<4;j++)g.brakes[j]=v.body.Find("Brake"+v.wheels[j].name.Substring(5));
-  if(local){g.street.enabled=false;g.far.enabled=false;}
+  g.driver=v.body.Find("Occupant");
+#if !RR_BOT
+  if(!v.civil)g.hands=new[]{new Arms(v.body,"L",-1),new Arms(v.body,"R",1)};
+#endif
+  if(local){g.VisibleDriver(false,false);g.street.enabled=false;g.far.enabled=false;}
  }
  void RigTick(){
 #if !RR_BOT
-  if(!driving||car==null||car.rig==null)return;
+  if(car==null||car.rig==null)return;
+  bool first=driving&&cameraMode==1&&exitTimer<=0&&arrivalTime<=0;
+  car.rig.VisibleDriver(driving,first);
+  CabinTick(first);
+  if(!driving)return;
   float dt=Min(.075f,Time.deltaTime);
   var g=car.rig;
   float lit=MoveTowards(g.stop,brakeLevel>.001f?1:0,dt*12);

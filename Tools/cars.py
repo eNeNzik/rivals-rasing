@@ -101,8 +101,11 @@ palette=[
  ('Satin','727886'),('Mirror','95B1CD'),('Amber','FE8C1A'),('Dial','D7FCFF'),
  ('Linen','E1DDC7'),('Defroster','794A34'),('Signal','FCD043'),('Reverse','DEEAF0'),
  ('Glass edge','12171F'),('Aux lamp','F7EEE7'),('Stop','FB0924'),('Coolant','2B91A0'),
- ('Insert','873029'),('Alcantara','2C2F32'),('Ceramic vents','171A21'),('Crystal','405E77')]
-BODY,AERO,BRIGHT,RIM,TYRE,GLASS,CAB,LAMP,TAIL,LENS,GRILL,CHROME,EDGE,TREAD,CARBON,DISC,CAL,LEATHER,LINE,STEEL,SATIN,MIRROR,AMBER,DIAL,PLATE,HEAT,SIGN,WHITE,TINT,FOG,STOP,AQUA,SEAT,SUEDE,VENTS,CRYSTAL=range(len(palette))
+ ('Insert','873029'),('Alcantara','2C2F32'),('Ceramic vents','171A21'),('Crystal','405E77'),
+ ('Back glass','162837'),('Route','0A2030'),('Cluster','111622'),('Hands','925338'),('Cotton','364660'),
+ ('Strap','A61317'),('Visor','153946'),('Jacket','1A2835')]
+BODY,AERO,BRIGHT,RIM,TYRE,GLASS,CAB,LAMP,TAIL,LENS,GRILL,CHROME,EDGE,TREAD,CARBON,DISC,CAL,LEATHER,LINE,STEEL,SATIN,MIRROR,AMBER,DIAL,PLATE,HEAT,SIGN,WHITE,TINT,FOG,STOP,AQUA,SEAT,SUEDE,VENTS,CRYSTAL=range(36)
+REARVIEW,TABLET,CLUSTER,SKIN,DENIM,BELT,VISOR,SUIT=range(36,44)
 O,X,Y,Z=map(V,[(0,0,0),(1,0,0),(0,1,0),(0,0,1)])
 sides=(-1,1)
 def lerp(x,y,t):return x+(y-x)*t
@@ -142,7 +145,7 @@ class Part:
         self.name=name
         self.origin=V(origin)
         self.v=[];self.f=[];self.ids=[];self.hard=[];self.ao=[]
-        self.alias={}
+        self.codes={}
     def vertex(self,p,occlusion=1):
         self.v.append(V(p)-self.origin);self.ao.append(occlusion)
         return len(self.v)-1
@@ -236,6 +239,16 @@ class Part:
             rings.append(ring)
         self.grid(key,rings,loop=True)
         self.cap(key,rings[0][::-1]);self.cap(key,rings[-1])
+    def screen(self,key,centre,w,h,tilt=None):
+        # Film plane on an LCD or a mirror. Its atlas band is independent of
+        # Unity import order or any deformation of the underlying fascia.
+        ids=[]
+        for x,z in ((1,-1),(-1,-1),(-1,1),(1,1)):
+            p=V((x*w*.5,0,z*h*.5))
+            v=self.vertex(centre+(tilt@p if tilt else p))
+            self.codes[v]=((1-x)*.5,(z+1)*.5)
+            ids.append(v)
+        self.face(key,tuple(ids),True)
     def object(self,mats):
         mesh=b.data.meshes.new(self.name)
         mesh.from_pydata(self.v,[],self.f,shade_flat=False)
@@ -251,8 +264,9 @@ class Part:
         stream=array.array('f')
         for ix,m in zip(self.f,self.ids):
             for v in ix:
-                stream.append(m+.25)
-                stream.append(self.ao[v])
+                st=self.codes.get(v)
+                stream.append(m+(.0625+.875*st[0] if st else .25))
+                stream.append(st[1] if st else self.ao[v])
         uv.data.foreach_set('uv',stream)
         obj=b.data.objects.new(self.name,mesh)
         obj.location=self.origin
@@ -697,7 +711,8 @@ class Coach:
                 mirror.ellipse(CAB,pos,size,n(18,7,4),n(8,4,3),tilt)
                 mirror.ellipse(BODY if self.name not in ('R8','M4','Ranger','Delivery') else AERO,pos+V((0,-.013,.012)),(size.x*1.024,size.y*.891,size.z*.902),n(16,8,4),n(8,4,3),tilt)
                 if self.hi:
-                    mirror.ellipse(MIRROR,pos+tilt@(Y*.062),(size.x*.837,.044,size.z*.816),20,6,tilt)
+                    mirror.ellipse(MIRROR,pos+tilt@(Y*.059),(size.x*.859,.04,size.z*.809),20,6,tilt)
+                    mirror.screen(REARVIEW,pos+tilt@(Y*.079),size.x*.69,size.z*.569,tilt)
                     mirror.sweep(WHITE,[pos+tilt@V((k*cos(a)*size.x*.511,sin(a)*size.y*.538,.004)) for a in lin(-1.46,-.18,11)],.0048,5)
             if self.super:
                 y0=.32 if self.name=='R8' else .094
@@ -1230,6 +1245,59 @@ class Coach:
                         w.spindle(GRILL,p,axis,[(-.008,.009),(.001,.009)],8,close=True)
                         w.spindle(CHROME,p,axis,[(.001,.006),(.005,.006)],6,close=True,flat=True)
                     w.sweep(BRIGHT,[pt(2*tau/3,.018,h*.702),pt(pi,.015,h*.702),pt(-2*tau/3,.018,h*.702)],.0024,4)
+    def pilot(self):
+        # Stunt driver. Helmet, shoulder straps and suit form one removable
+        # assembly. The articulated links run along -Y (+Z after export).
+        seat=min(self.peak+.029,self.start+.614)+.55
+        eyes=V((self.w*.386,seat,self.roof-.205))
+        c=eyes+V((0,.044,-.369))
+        actor=self.part('Occupant',eyes)
+        cloth=DENIM if self.civil else SUIT
+        head=eyes+V((0,.028,-.016))
+        actor.ellipse(cloth,c,(.398,.278,.475),14,9,Q(X,-.196))
+        actor.spindle(cloth,head-Z*.174,Z,[(-.072,.109),(.016,.087),(.091,.078)],12,close=True)
+        if self.civil:
+            actor.ellipse(SKIN,head,(.188,.211,.241),14,9)
+            actor.ellipse(CAB,head+V((0,.022,.044)),(.203,.227,.174),15,8)
+            actor.ellipse(EDGE,head+V((0,-.089,.007)),(.181,.034,.048),10,5)
+        else:
+            actor.ellipse(LEATHER,head,(.238,.269,.279),24,12)
+            actor.ellipse(BRIGHT,head+V((0,.009,.056)),(.236,.252,.183),23,10)
+            actor.ellipse(VISOR,head+V((0,-.048,.021)),(.246,.232,.113),24,9)
+            actor.ellipse(EDGE,head+V((0,-.052,-.061)),(.223,.221,.093),21,8)
+            for k in sides:
+                actor.spindle(SATIN,head+Z*.014,k*X,[(.105,.024),(.124,.021)],15,close=True)
+                actor.sweep(BODY,[head+V((k*.049,-.102,.098)),head+V((k*.057,-.052,.136)),head+V((k*.054,.047,.141)),head+V((k*.055,.103,.097))],.007,5)
+                actor.sweep(BELT,[c+V((k*.143,.023,.166)),c+V((k*.114,-.111,.096)),c+V((k*.038,-.157,-.166))],(.024,.006),6,axis=Y)
+        for k in sides:
+            # k > 0 in authoring coordinates is left in the imported mesh.
+            leg=c+V((k*.112,-.09,-.207))
+            actor.sweep(cloth,[leg,leg+V((k*.071,-.296,.037)),leg+V((k*.052,-.656,-.172))],[.078,.072,.055],9,cap=True)
+            label='L' if k>0 else 'R'
+            shoulder=eyes+V((k*.18,.015,-.207))
+            grip=self.handsAt+V((k*.166,0,.036))
+            if self.civil:
+                actor.sweep(cloth,[shoulder,lerp(shoulder,grip,.45)-Z*.154,grip],[.072,.064,.042],10,cap=True)
+                actor.ellipse(SKIN,grip,(.087,.111,.119),9,5)
+                continue
+            # Mesh origin at proximal joint. Scale only the long axis in play.
+            for name,rad,at in [('Sleeve',.067,shoulder),('Cuff',.056,shoulder+V((k*.074,-.121,-.241)))]:
+                link=self.part(name+label,at)
+                link.spindle(cloth,at,-Y,[(-.134,rad*.49),(-.067,rad*.93),(.053,rad*1.13),(.427,rad),(.597,rad*.978),(.67,rad),(.705,rad*1.046),(.816,rad*.922),(.924,rad*.91),(1.,rad*.833),(1.092,rad*.6)],11,close=True)
+                for j,z in enumerate((.292,.36,.767)):
+                    r=rad*(1.084 if z<.6 else 1.015)
+                    link.spindle(EDGE if j!=0 else BODY,at,-Y,[(z,r),(z+.029,r)],11)
+                if name=='Cuff':
+                    link.spindle(TINT,at,-Y,[(.792,rad*.993),(.94,rad*.955),(1.013,rad*.817)],11)
+                    link.spindle(PLATE,at,-Y,[(.824,rad*1.012),(.855,rad*1.001)],11)
+            glove=self.part('Grip'+label,grip)
+            glove.ellipse(CAB,grip+V((k*.014,.013,0)),(.091,.087,.114),14,8)
+            glove.ellipse(EDGE,grip+V((k*.024,.033,.004)),(.064,.048,.089),14,7)
+            glove.sweep(BODY,[grip+V((k*.038,.042,-.03)),grip+V((k*.04,.057,.007)),grip+V((k*.026,.047,.041))],.004,4)
+            for j in range(4):
+                h=(j-1.5)*.021
+                glove.sweep(LEATHER,[grip+V((k*x,y,h)) for x,y in [(.037,.009),(.034,-.021),(.015,-.037),(-.012,-.033),(-.021,-.014)]],[.012,.013,.012,.011,.01],7,cap=True)
+            glove.sweep(CAB,[grip+V((k*x,y,z)) for x,y,z in [(.017,.025,-.017),(-.016,.032,.004),(-.038,.01,.022),(-.031,-.019,.034)]],.014,7,cap=True)
     def inside(self):
         m=self.shell;cw=self.w
         high=self.roof;h=self.h;y0=self.start
@@ -1256,22 +1324,14 @@ class Coach:
             m.ellipse(SUEDE,p(k*cw*.742,.18,dash-.036),(.113,.189,.034),14,5)
         m.grid(SUEDE,[[p(x,t,dash+.027*cos(x*4)-v) for x in lin(-cw*.832,cw*.832,36)] for t,v in [(0,.086),(.152,.021),(.416,.012),(.553,.025),(.596,.044),(.611,.082)]],Z)
         m.ellipse(CAB,p(-sx,.479,dash-.012),(.487,.291,.163),18,7)
-        m.box(TINT,p(-sx,.61,dash-.043),(.38,.034,.155),.012,Q(X,-.126))
-        for j in sides:
-            c=p(-sx+j*.079,.631,dash-.039)
-            m.spindle(EDGE,c,Y,[(-.011,.068),(.012,.065)],30,close=True)
-            m.spindle(TINT,c,Y,[(.012,.061),(.014,.061)],30,close=True)
-            for a in lin(-2.24,2.24,19):
-                radial=V((sin(a),0,cos(a)))
-                m.sweep(DIAL if a<1.5 else CAL,[c+radial*.049+Y*.017,c+radial*.057+Y*.017],.0014,4)
-            m.sweep(TAIL,[c+Y*.02,c+V((-.043,.02,-.006))],.0021,5)
+        m.box(TINT,p(-sx,.611,dash-.022),(.381,.061,.154),.022,Q(X,.11))
+        m.screen(CLUSTER,p(-sx,.645,dash-.021),.341,.129,Q(X,.11))
+        self.handsAt=V((-sx,wy+.137,dash-.069))
+        self.pilot()
         if self.name not in ('Retro','Ranger'):
             q=Q(X,.103)
             m.box(TINT,p(0,.621,dash-.039),(.297,.035,.163),.014,q)
-            m.box(CRYSTAL,p(0,.647,dash-.04),(.258,.006,.138),0,q)
-            for i in range(3):
-                m.box(AQUA,p(-.073,.655,dash-.016-i*.023),(.068+i*.024,.004,.006))
-                for j in range(3):m.box(DIAL if i==j else SATIN,p(.016+j*.033,.657,dash-.025-i*.033),(.022,.002,.016))
+            m.screen(TABLET,p(0,.642,dash-.04),.272,.146,q)
             for k in sides:m.spindle(STEEL,p(.116*k,.634,dash-.189),Y,[(0,.024),(.031,.026)],16,close=True)
         # Wheel pivot uses the same local frame on both sides of FBX import.
         sw=p(-sx,wy-y0+.137,dash-.069)
@@ -1325,11 +1385,10 @@ class Coach:
                 m.box(LEATHER,(x,seat+1.049,min(h,cushion+.546)),(.227,.122,.136),.031,lean)
         m.spindle(CHROME,V((0,seat-.414,cushion)),Z,[(0,.023),(.173,.018)],12,close=True)
         m.ellipse(CAB,(0,seat-.414,cushion+.155),(.063,.066,.082),12,5)
-        if not self.super:
-            p=self.D(lerp(self.start,self.peak,.843),0)
-            m.sweep(CAB,[p,p+V((0,.064,-.069))],.009,6)
-            m.box(CAB,p+V((0,.088,-.077)),(.237,.041,.069),.009)
-            m.box(MIRROR,p+V((0,.109,-.077)),(.213,.006,.053))
+        p=self.D(lerp(self.start,self.peak,.882),0)
+        m.sweep(CAB,[p,p+V((0,.064,-.064))],.009,6)
+        m.box(CAB,p+V((0,.088,-.064)),(.237,.041,.069),.009)
+        m.screen(REARVIEW,p+V((0,.11,-.064)),.218,.057)
         if not self.roadster:
             m.grid(SUEDE,[[self.D(y,u)-Z*.024 for u in lin(-.982,.982,19)] for y in lin(self.peak,self.rear,11)],-Z)
         if self.end<self.a-.13:

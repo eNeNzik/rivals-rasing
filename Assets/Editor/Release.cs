@@ -7,7 +7,7 @@ using System.IO;
 public static class Release {
  static bool CheckParts(GameObject model){
   foreach(string id in new[]{"Shell","Horizon","Street","WheelFL","WheelFR","WheelRL","WheelRR",
-   "BrakeFL","BrakeFR","BrakeRL","BrakeRR","WiperL","WiperR","Handwheel","MirrorL","MirrorR"}){
+   "BrakeFL","BrakeFR","BrakeRL","BrakeRR","WiperL","WiperR","Handwheel","MirrorL","MirrorR","Occupant"}){
    var part=model.transform.Find(id);
    if(part==null||!part.GetComponent<MeshFilter>()||part.GetComponent<MeshFilter>().sharedMesh.vertexCount<4){
     Debug.LogError("Missing moving or detail part "+model.name+" "+id);return false;

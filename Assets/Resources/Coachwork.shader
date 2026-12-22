@@ -24,6 +24,7 @@ Shader "Valdoria/Coachwork" {
    #include "Lighting.cginc"
    #include "AutoLight.cginc"
    #include "../ValdoriaLight.cginc"
+   #include "../Cockpit.cginc"
    UNITY_INSTANCING_BUFFER_START(Fleet)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Basecoat)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Alloy)
@@ -49,6 +50,7 @@ Shader "Valdoria/Coachwork" {
     float4 baseCol:TEXCOORD3;
     float4 state:TEXCOORD4;
     float4 hit:TEXCOORD5;
+    float2 display:TEXCOORD7;
     SHADOW_COORDS(6)
    };
    vf vert(attr v){
@@ -61,6 +63,7 @@ Shader "Valdoria/Coachwork" {
     else if(key==3)swatch.rgb=READ(_Alloy).rgb;
     else if(key==4)swatch.rgb=READ(_Rubber).rgb;
     else if(key==7)swatch.rgb=READ(_LED).rgb;
+    o.display=float2((frac(v.texcoord.x)-.0625)/.875,v.texcoord.y);
     o.baseCol=swatch;
     o.state=READ(_Condition);
     o.hit=READ(_Hit);
@@ -88,6 +91,10 @@ Shader "Valdoria/Coachwork" {
     float3 p=i.local.xyz;
     float3 v=_WorldSpaceCameraPos.xyz-i.world;
     float range=max(.001,length(v));v/=range;
+    if(id>=36&&id<39&&_RRInside>.5&&range<2.4){
+     float3 screen=id==36?rearImage(i.display,p.x):id==37?dashboard(i.display):instrument(i.display);
+     return float4(screen,1);
+    }
     float3 n=normalize(i.n.xyz);
     // Two-sided stamped and recessed details shade from their visible side.
     if(dot(n,v)<0)n=-n;
@@ -98,7 +105,7 @@ Shader "Valdoria/Coachwork" {
     float gloss=i.baseCol.a;
     float coat=id<.5;
     float metallic=(id==2||id==3||id==11||id==15||id==19||id==20||id==21);
-    float glazing=(id==21||id==28||id==35);
+    float glazing=(id==21||id==28||id==35||id==36||id==42);
     float rubber=id==4||id==13;
     float rough=1-gloss;
     float nv=saturate(dot(n,v));
@@ -109,7 +116,7 @@ Shader "Valdoria/Coachwork" {
     float cabin=(id==6||id==17||id==33||id==32);
     float contact=lerp(.48,1,smoothstep(.019,.72,p.y));
     float ao=lerp(1,contact,saturate(coat+.46*(id==1)));
-    ao*=saturate(i.n.w+.021);
+    if(id<36||id>38)ao*=saturate(i.n.w+.021);
     float dirt=0;
     float scuff=0;
     float scar=0;
@@ -173,7 +180,7 @@ Shader "Valdoria/Coachwork" {
       float3 spec=rrSpec(n,v,l,.4,c*.16+.009)*rrSquare(_RRSolar.rgb)*shadow;
       color=pearl*(1-F)+(spec+sheen+sun)*(1-.719*saturate(dirt+scuff+burnt))*1.1;
      }else if(glazing>.5){
-      float strength=id==21?.886:id==35?.22:.105;
+      float strength=id==21||id==36?.856:id==35?.22:.105;
       color=base*.28+rrSquare(reflection)*(strength+fres*.517)+sun;
      }else{
       float3 reflective=rrSquare(reflection)*(F+.022*metallic);

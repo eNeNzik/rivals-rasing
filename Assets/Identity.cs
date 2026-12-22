@@ -114,12 +114,12 @@ public partial class Rivals {
   plateInk.mainTexture=face.material.mainTexture;
   void Mount(){
    Transform plate=Piece(v.plates,"EBF1E9/light",V.zero,new V(.455f,.115f,.014f));
-   plate.gameObject.layer=10;
-   Piece(plate,"2566AD/light",new V(-.458f,0,-.56f),new V(.079f,.986f,.09f)).gameObject.layer=10;
+   plate.gameObject.layer=v.rig.local?11:10;
+   Piece(plate,"2566AD/light",new V(-.458f,0,-.56f),new V(.079f,.986f,.09f)).gameObject.layer=plate.gameObject.layer;
    InkRow(rows.first);
    if(rows.Two)InkRow(rows.second);
    void InkRow(string text){
-    var tag=new GameObject("Driver tag");tag.layer=10;
+    var tag=new GameObject("Driver tag");tag.layer=v.rig.local?11:10;
     var t=tag.transform;t.SetParent(v.plates,false);
     var line=tag.AddComponent<TextMesh>();line.anchor=TextAnchor.MiddleCenter;
     line.font=face;line.fontSize=64;line.fontStyle=FontStyle.Bold;line.richText=false;line.characterSize=charSize;

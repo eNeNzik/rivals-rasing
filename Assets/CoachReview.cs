@@ -29,6 +29,7 @@ public partial class Rivals {
    string name=Fleet[i].asset;
    Debug.Log($"RR_COACH {name} eye={g.fit.eye} shellScale={g.panels.transform.localScale} shellSize={g.panels.bounds.size} rotation={g.panels.transform.localRotation.eulerAngles} radius={g.fit.radius}");
    Ensure(car.wheels.Count==4&&g.left&&g.right&&g.steering,"rig "+name);
+   Ensure(Abs(g.fit.eye.x-g.steering.localPosition.x)<.002f,"steering side "+name);
    Walkaround(car,name);
    if(i==0||i==11||i==10){
     V wheel=car.body.Find("WheelFL").position;
@@ -38,8 +39,14 @@ public partial class Rivals {
    Drive();EmptyStreet();
    yield return SetScene(road[1],Forward(1),0,3);
    cameraMode=1;yield return null;
+   for(int angle=-24;angle<=24;angle+=8){
+    car.Show(car.position,rideRotation,0,angle,.016f);
+    foreach(var arm in g.hands)Ensure(arm.Fitted(g.steering),"arm reach "+name);
+    if(angle==16&&i==0)ReviewCapture(name+"-turn");
+   }
+   car.Show(car.position,rideRotation,0,0,0);
    ReviewCapture(name+"-seat");
-   Walkaround(car,"sun"+name,true);
+   cameraMode=0;yield return null;Walkaround(car,"sun"+name,true);
    if(i==0||i==11){
     weather=3;LightSetup();cameraMode=1;yield return null;
     g.phase=.25f;g.Wipe(true,0,20);
