@@ -2,6 +2,7 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
 using System.Collections;
 public partial class Rivals{
  IEnumerator ReviewShore(){
@@ -117,6 +118,37 @@ public partial class Rivals{
   }
   Ensure(quayside.Count>=3&&slewingCranes>=4&&containers>=58&&hotels>=14,"seaport detail");
   Debug.Log($"PORT_PASS entries={approaches} beacons={beacons} cranes={slewingCranes} warehouses={containers} hotels={hotels}");
+  int poses=0;
+  float clearance=999,peak=0;
+  for(int i=0;i<rookeries.Count;i++){
+   var flock=rookeries[i];
+   for(int k=0;k<213;k++){
+    double t=65536+k*.532884;
+    int id=k%flock.count;
+    flock.Pose(id,t,out V p,out Q q,out float u,out float bend);
+    clearance=Min(clearance,p.y-Max(-.51f,Height(p.x,p.z)));
+    var next=flock.Trace(id,t+.025);
+    peak=Max(peak,(p-next).magnitude*40);
+    Ensure(float.IsFinite(p.y+q.y+u+bend)&&Abs(bend)<58&&Abs(u)<56,"flight state");
+    poses++;
+   }
+  }
+  Debug.Log($"FLYWAYS groups={rookeries.Count} poses={poses} minAltitude={clearance:F2} peak={peak:F1}");
+  Ensure(clearance>3&&peak<32,"avian terrain and trajectory");
+  for(int kind=0;kind<3;kind++){
+   var patch=rookeries.Find(v=>v.species==kind);
+   V spot=patch.center;
+   yield return SetScene(spot+V.right*(kind==0?179:0),V.forward,0,31);
+   for(int k=0;k<4;k++){
+    scenicClock=47.03+k*.112;
+    patch.Pose(2,scenicClock,out V bird,out Q rot,out _,out _);
+    V ahead=rot*V.forward;
+    FrameAt(bird+(ahead*1.27f+rot*V.right*1.63f+V.up*.48f)*(kind==2?1.54f:1),bird,38);
+    ReviewCapture("wing"+kind+"-"+k);
+   }
+   FrameAt(spot+XZ(3,-1),patch.Trace(3,scenicClock),36);
+   ReviewCapture("flock"+kind);
+  }
   Debug.Log($"SEA_PASS fleet={floating} reflected={coastRenders}");
  }
 }

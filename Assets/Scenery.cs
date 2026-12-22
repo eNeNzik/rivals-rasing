@@ -103,7 +103,7 @@ public partial class Rivals{
   Viewpoint();Flush();foreach(var rt in routes)if(rt.id<35)Verge(rt);Flush();Districts();Coast();FuelStops();
   Aerodrome();Quarry();Transit();Villages();Agriculture();Courtyards();
 #if !RR_BOT
-  FlushStreets();
+  FlushStreets();Flyways();
 #endif
   Debug.Log($"CIVIC lots={estates.Count} squares={squares} parking={parkCount} parked={bays}");
   TreeLine();Debug.Log("STATIC_SHAPES "+barriers.Count);

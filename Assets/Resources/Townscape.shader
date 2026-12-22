@@ -276,7 +276,7 @@ Shader "Valdoria/Townscape"{
      glow+=rrSquare(color)*i.uv.w*(.047+dusk*.719);
      gloss=.081;
     }else if(k==48){
-     float a=_RRFoamTime*.6283185+floor(p.z*.038);
+     float a=_RRFoamTime*.6283185+p.z*.038;
      float cone=dot(v.xz,float2(sin(a),cos(a)));
      float flash=pow(saturate(abs(cone)),32);
      glow=float3(1.269,.86,.321)*(.122+3.64*flash)*(.062+dusk);

@@ -414,14 +414,20 @@ def write_land(file,paths,top,depth,levels,slope,flow,gap,spans):
  chunks.append(struct.pack('<i',len(spans)))
  for s in spans:chunks.append(struct.pack('<4i',*s))
  data=b''.join(chunks)
- file.write_bytes(zlib.compress(data,5)[2:-4])
- print('Packed',file.stat().st_size,'raw',len(data),'overlays',len(cells),'bridges',len(spans),'min max',heights.min(),heights.max())
  maxgrade=[]
  for id,p in enumerate(paths):
   h=read(heights,p)
   g=np.abs(np.diff(h))/np.maximum(.001,np.linalg.norm(np.diff(p,axis=0),axis=1))
   maxgrade.append((round(float(g.max())*100,1),id,p[g.argmax()].astype(int).tolist()))
  print('Top grades',sorted(maxgrade,reverse=True)[:12])
+ # Refuse to replace the last good asset with a bank or a stair at a join.
+ if max(maxgrade)[0]>=18 or not np.isfinite(heights).all():
+  raise ValueError('Unsafe road grade or missing terrain sample')
+ compressed=zlib.compress(data,5)[2:-4]
+ temp=file.with_suffix('.part')
+ temp.write_bytes(compressed)
+ temp.replace(file)
+ print('Packed',len(compressed),'raw',len(data),'overlays',len(cells),'bridges',len(spans),'min max',heights.min(),heights.max())
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)

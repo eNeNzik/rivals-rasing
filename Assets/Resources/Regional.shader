@@ -100,6 +100,24 @@ Shader "Valdoria/Regional terrain" {
     float3 soil=lerp(nearView,farView,fade);
     return lerp(baseColor,lerp(tilth,soil,bank),amount);
    }
+   float2 patchSeed(float2 cell){
+    return float2(rrHash(cell),rrHash(cell+134.777));
+   }
+   // The three vertices of each simplex have stable texture translations.
+   // The weights coincide on the common edge, including at negative XZ.
+   float3 shoreGrain(float2 uv){
+    float2 dx=ddx(uv),dy=ddy(uv);
+    float2 tile=float2(uv.x-.57735*uv.y,uv.y*1.1547)*1.308;
+    float2 cell=floor(tile),f=frac(tile);
+    float u=1-f.x-f.y;
+    float2 a=u>0?cell:cell+1;
+    float3 w=u>0?float3(u,f.x,f.y):float3(-u,1-f.y,1-f.x);
+    w*=w;w/=max(.0001,w.x+w.y+w.z);
+    float3 c=tex2Dgrad(_Sand,uv+patchSeed(a),dx,dy).rgb*w.x
+           +tex2Dgrad(_Sand,uv+patchSeed(cell+float2(1,0)),dx,dy).rgb*w.y
+           +tex2Dgrad(_Sand,uv+patchSeed(cell+float2(0,1)),dx,dy).rgb*w.z;
+    return c;
+   }
    float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist,float bank){
     float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ag-.5)*5.79;
     // Drift the material domain on two distant scales. Detail at the tyre
@@ -132,7 +150,7 @@ Shader "Valdoria/Regional terrain" {
     float east=smoothstep(6390,8050,p.x)*smoothstep(620,1810,-p.z)*(1-smoothstep(3720,5620,-p.z));
     float dust=smoothstep(.33,.86,east*.83+.32*macro.g+.16*speck);
     if(dust>.001){
-     float3 mesa=tex2D(_Sand,uv*.156).rgb*lerp(float3(1.22,.88,.616),float3(1.02,.996,.866),broad.a);
+     float3 mesa=shoreGrain(uv*.156)*lerp(float3(1.22,.88,.616),float3(1.02,.996,.866),broad.a);
      mesa=lerp(mesa,tex2D(_Sand,resample.yx*.0431).rgb*float3(1.21,.831,.538),.236+distant*.51);
      grass=lerp(grass,mesa*(.71+.43*macro.a),dust);
     }
@@ -169,7 +187,15 @@ Shader "Valdoria/Regional terrain" {
     }
     float sand=1-smoothstep(-1155,-1116,p.x+sin(p.z*.064)*6+macro.r*9);
     if(sand>.001){
-     float3 strand=tex2D(_Sand,uv*.164).rgb*float3(1.22,1.19,1.12);
+     float3 strand=shoreGrain(uv*.164);
+     float3 flecks=tex2D(_Sand,resample.yx*.0589).rgb;
+     strand=lerp(strand,flecks,.122+.283*macro.r+.242*distant)*float3(1.213,1.19,1.12);
+     strand*=.871+.16*macro.b+.119*broad.g+.068*(speck-.5);
+     float tideMark=smoothstep(.326,.479,p.y+speck*.078-.124*macro.z);
+     strand*=.857+.143*tideMark;
+     float ridges=sin(uv.x*24.91+sin(uv.y*4.14+speck)*.81+speck*4.5);
+     float rippleMask=(1-smoothstep(6,32,dist))*tideMark*smoothstep(.31,.85,macro.y);
+     n=normalize(n+float3(.04,0,.022)*ridges*rippleMask);
      strand*=.66+.34*smoothstep(-.33,.84,p.y+speck*.11);
      float foam=sin(p.z*.22+_Time.y)+.4*sin(p.z*1.3)+sin(_Time.y*1.7);
      float wash=1-smoothstep(.01,.088,abs(p.y+.52+foam*.055));
