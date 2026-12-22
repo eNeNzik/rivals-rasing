@@ -46,8 +46,8 @@ sealed partial class Host {
    int next=b.index+b.sign;
    if(next>=0&&next<road.x.Length){b.index=next;continue;}
    if(b.trip.bending){LeaveCorner(b);return;}
-   if(b.car.race!=0){
-    if(b.AllGates&&games.TryGetValue(b.car.race,out var game))game.finished++;
+   if(b.car.race!=0||b.finishing){
+    if(!b.finishing&&b.AllGates&&games.TryGetValue(b.car.race,out var game))game.finished++;
     // A race can finish midway down a public road. Transfer by actual
     // position and heading so a loop cannot silently repeat forever.
     FreeDrive(b);

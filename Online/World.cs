@@ -14,7 +14,7 @@ sealed partial class Host {
   public bool AllGates=>road.gates!=null&&checkpoint==road.gates.Length;
   public float Breadth=>road.Breadth(index);
   public float lane,speed,offset,avoid,stuck;
-  public bool passing;
+  public bool passing,finishing;
   public float laneAngle,planIn,limit,clear,backUp;
   public double retireAfter;
   public V slide;

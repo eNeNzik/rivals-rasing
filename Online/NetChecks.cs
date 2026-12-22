@@ -204,6 +204,13 @@ sealed partial class Host {
   }
   return minClear>0&&car.z>15085&&MathF.Abs(car.x-home-15000)<.25f&&!b.passing;
  }
+ internal void TestDelay(int course,int seconds){
+  lock(gate)rules[world.courses[course-1].title].entryCooldown=seconds;
+ }
+ internal bool Rollout(int n,Dictionary<int,Vector2> old){
+  lock(gate)return old.Count>0&&!games.ContainsKey(n)&&!available.ContainsKey(n)&&
+   old.All(k=>ai.Any(b=>b.car.id==k.Key&&b.finishing&&b.course==0&&b.car.race==0&&b.road==world.courses[n-1]));
+ }
  public Dictionary<int,Vector2> StartField(int n,bool countdown=false){
   lock(gate){
    var g=games[n];g.close=Now-.01;g.start=countdown?Now+12:g.close;
@@ -331,10 +338,16 @@ static partial class NetChecks {
    Check(field.Count>0&&leave.sec>0&&!host.Running(1),"last human cancels during populated countdown");
    var third=await Start(second.epoch);
    Check(third.epoch>second.epoch,"countdown cancellation also leaves no cooldown");
-   host.StartField(1);
-   await a.Write(new(){op="cancel",epoch=third.epoch});
+   var tail=host.StartField(1);
+   host.FinishFixture(hello.id);await Until(a,"finish");
+   Check(host.Rollout(1,tail),"last human finish releases event while trailing bots keep course");
+   host.Stage(hello.id,1);var here=await Until(a,"jump");
+   var fourth=await Start(here.epoch);
+   Check(fourth.epoch>third.epoch,"fresh defaults allow immediate same-event restart after finish");
+   host.TestDelay(1,30);host.StartField(1);
+   await a.Write(new(){op="cancel",epoch=fourth.epoch});
    await Until(a,"cancel");
-   await a.Write(new(){op="create",n=1,epoch=third.epoch});
+   await a.Write(new(){op="create",n=1,epoch=fourth.epoch});
    var delay=await Until(a,"text");
    Check(delay.text=="EVENT COOLDOWN"&&delay.sec>0&&delay.sec<=30&&!host.Running(1),"live withdrawal retains configured cooldown");
    Console.WriteLine("REENTRY_PASS");

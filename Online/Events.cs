@@ -129,9 +129,9 @@ sealed partial class Host {
   }
   if(g==null)return;
   g.players.Remove(a.p.id);
-  // A normal finish keeps the field running. A withdrawal by the last
-  // human must close even an invitation whose grid has not been filled.
-  if(g.players.Count==0&&(!finished||!g.sealedGrid))End(n);
+  // Once nobody needs a result, the remaining drivers can follow their
+  // current route independently. They never enter a later race's scores.
+  if(g.players.Count==0)End(n,rollOut:finished);
  }
  void RevokeInvites(int n){
   foreach(var a in peers.Values){
@@ -140,13 +140,19 @@ sealed partial class Host {
    a.Send(new(){op="revoke",n=n});
   }
  }
- void End(int n,bool expired=false){
+ void End(int n,bool expired=false,bool rollOut=false){
   if(!games.Remove(n,out var g))return;
   bool started=g.finished>0||g.sealedGrid&&Now>=g.start;
   foreach(var id in g.players)Cancel(peers[id],true,expired:expired);
   RevokeInvites(n);
   int released=0;
-  foreach(var b in ai)if(b.course==n){FreeDrive(b);released++;}
+  foreach(var b in ai)if(b.course==n){
+   if(rollOut&&b.car.hp>0){
+    b.course=b.car.race=0;b.start=0;b.finishing=true;b.planIn=0;
+    b.retireAfter=Now+Max(180,streets[b.road].length/9);
+   }else FreeDrive(b);
+   released++;
+  }
   // Closing invitations or a populated countdown is not a race start.
   // A real start (including a DNF) still honours the owner's cooldown.
   if(started&&g.rules.entryCooldown>0)available[n]=Now+g.rules.entryCooldown;
@@ -155,7 +161,7 @@ sealed partial class Host {
  }
  void FreeDrive(Bot b){
   var car=b.car;
-  b.course=car.race=0;b.start=0;b.retireAfter=Now+30;
+  b.course=car.race=0;b.finishing=false;b.start=0;b.retireAfter=Now+30;
   b.speed=21+(-car.id%9);b.passing=false;b.planIn=0;b.stuck=0;
   if(car.hp<=0)return;
   // Match the closest directed street and preserve each vehicle pose,
