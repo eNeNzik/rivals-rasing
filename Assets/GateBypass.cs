@@ -26,7 +26,7 @@ public partial class Rivals {
  // joins the incoming and outgoing tangents with no jump in lane speed.
  bool ApproachBypass(Vehicle b,float distance){
   var road=routes[b.roam];
-  float length=Clamp(distance*2.12f,15.7f,30);
+  float length=Clamp(distance*2.05f,14.55f,30);
   float end=b.roadS+b.sign*length;
   float left=b.sign>0?Extent(road)-end:end;
   if(left<13)return false;
@@ -44,13 +44,13 @@ public partial class Rivals {
   foreach(float shift in approachOffsets){
    if(Abs(b.offset+shift)>road.width-Fleet[b.type].width-.1f)continue;
    path.Bow(shift);
-   if(!ArcOpen(b,path,0))continue;
+   if(!ArcOpen(b,path,0,.065f))continue;
    b.bypassPath=path;b.bypassExit=end;
    return true;
   }
   return false;
  }
- static readonly float[] approachOffsets={-2.6f,2.6f,-2.86f,2.86f,-3.2f,3.2f,-3.5f,3.5f,-3.92f,3.92f,-4.32f};
+ static readonly float[] approachOffsets={-2.6f,2.6f,-2.86f,2.86f,-3.1f,3.1f,-3.22f,3.22f,-3.35f,3.35f,-3.55f,3.55f,-3.92f,3.92f,-4.32f};
  void TakeBypass(Vehicle b){
   b.junction=new TurnOption{route=b.roam,sign=b.sign,exit=b.bypassExit,gate=b.gate};
   b.bend=b.bypassPath;b.turnDistance=0;

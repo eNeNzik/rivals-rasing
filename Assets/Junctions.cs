@@ -113,9 +113,9 @@ public partial class Rivals {
    if(o.who!=b&&(o.who.hp<=0||o.v.sqrMagnitude<=4)&&(o.p-center).sqrMagnitude<48*48)localStops.Add(i);
   }
  }
- bool Occupied(Vehicle b,V p,V f){
+ bool Occupied(Vehicle b,V p,V f,float extra=0){
   var box=new TrafficBox{at=p};box.Align(f,Fleet[b.type]);
-  box.half+=.38f;box.width+=.18f;
+  box.half+=.38f+extra;box.width+=.18f+extra;
   if(WorldContact(box,true,out _))return true;
   foreach(int k in localStops){
    ref Seen other=ref seen[k];
@@ -125,13 +125,13 @@ public partial class Rivals {
   }
   return false;
  }
- bool ArcOpen(Vehicle b,Bend path,float from){
+ bool ArcOpen(Vehicle b,Bend path,float from,float reserve=0){
   int n=Max(3,CeilToInt((1-from)*(path.bow.sqrMagnitude>0?64:20)));
   for(int k=1;k<=n;k++){
    float u=Lerp(from,1,k/(float)n);
    V p=path.Point(u),dir=path.Tangent(u).normalized;
    if(path.bow.sqrMagnitude>0&&(Clearance(p)>-.92f||path.Curvature(u)>.36f))return false;
-   if(Occupied(b,p,dir))return false;
+   if(Occupied(b,p,dir,reserve))return false;
   }
   return true;
  }
@@ -216,7 +216,7 @@ public partial class Rivals {
   b.admitted=ready;
   if(ready&&b.bypass){
    GatherStops(b);
-   if(!ArcOpen(b,b.bypassPath,0)){b.bypass=b.admitted=false;b.scanExit=0;return 0;}
+   if(Flat(b.position-b.bypassPath.a).sqrMagnitude>.003f||!ArcOpen(b,b.bypassPath,0)){b.bypass=b.admitted=false;b.scanExit=0;return 0;}
    TakeBypass(b);return 4;
   }
   if(ready)return 999;
