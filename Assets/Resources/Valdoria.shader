@@ -65,7 +65,8 @@ Shader "Valdoria/Paint" {
     float3 view=_WorldSpaceCameraPos-i.world;
     float dist=length(view);
     float3 v=view/max(.001,dist);
-    float s=SHADOW_ATTENUATION(i);
+    float indoor=rrSubgrade(i.world);
+    float s=SHADOW_ATTENUATION(i)*(1-indoor);
     float3 c=i.tint.rgb*_Color.rgb;
     float2 uv=abs(n.y)>.59?i.world.xz:(abs(n.x)>abs(n.z)?i.world.zy:i.world.xy);
     if(_Scale!=0){
@@ -81,7 +82,7 @@ Shader "Valdoria/Paint" {
      float pat=rrHash(floor(leaf));
      c*=.69+pat*.38+smoothstep(-.4,.6,n.y)*.24;
     }else if(_Foliage>2.5)c*=1.07;
-    float3 light=rrIrradiance(n,l,s)+rrPavementLight(i.world,n)+rrNearLight(i.world,n);
+    float3 light=rrLining(i.world,n,rrIrradiance(n,l,s),indoor)+rrPavementLight(i.world,n)+rrNearLight(i.world,n);
     float3 head=rrHeadlights(i.world,n);
     light+=rrSquare(head)*1.34;
     float3 color=rrSquare(c)*light;

@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 public partial class Rivals {
  enum Rut { Rubber,Water,Dirt,Mud,Sand,Snow }
  Rut SurfaceRut(V pt,bool loose){
-  if(!loose)return weather==3?Rut.Water:Rut.Rubber;
+  if(!loose)return weather==3&&!InShelter(pt)?Rut.Water:Rut.Rubber;
   float alpine=SmoothStep(0,1,(pt.z-4190)/1810)*SmoothStep(0,1,(pt.x-2300)/2640);
   if(pt.y>333-alpine*46)return Rut.Snow;
   if(pt.x<-1135||pt.x>7400&&pt.z< -1580&&pt.z> -4710)return Rut.Sand;

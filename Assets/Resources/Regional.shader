@@ -124,7 +124,9 @@ Shader "Valdoria/Regional terrain" {
     float dist=length(view);
     float3 v=view/max(.001,dist);
     float3 l=normalize(_SunDir.xyz);
-    float s=SHADOW_ATTENUATION(i);
+    float indoor=rrSubgrade(p);
+    float s=SHADOW_ATTENUATION(i)*(1-indoor);
+    float rainfall=_Rain*(1-indoor);
     float4 macro=rrNoise(rotateGround(q)*.023),broad=rrNoise(q*.0053);
     float cloud=rrNoise(q*.0019-_Time.y*float2(.008,.003)).r;
     s*=1-.169*smoothstep(.47,.92,cloud);
@@ -170,7 +172,7 @@ Shader "Valdoria/Regional terrain" {
      float3 tar=old*float3(.869,.946,1.011);
      tar*=.86+.19*macro.r+grain*.39;
      float3 asphalt=lerp(mixTone,tar,.17+weathered*.46);
-     asphalt*=1.01+(.08*film.g-.04)-major*.094-.158*patch-grooves*(.054+_Rain*.144);
+     asphalt*=1.01+(.08*film.g-.04)-major*.094-.158*patch-grooves*(.054+rainfall*.144);
      asphalt*=.86+macro.g*.16+broad.x*.063;
      float3 gravel=tex2D(_Gravel,rotateGround(q)*.223).rgb*float3(.935,.896,.805);
      asphalt=lerp(asphalt,gravel,dust*.33*(1-town));
@@ -205,29 +207,29 @@ Shader "Valdoria/Regional terrain" {
       rough=lerp(rough,fine.g-.088,road);
      }
      float pool=0;
-     if(_Rain>.01){
+     if(rainfall>.01){
       float2 bank=rrNoise(q*1.43).ba;
       float channel=rrNoise(rotateGround(q)*float2(.45,8.3)).b;
       float poolField=film.a*.25+macro.x*.22+film.y*.13+broad.r*.12+bank.x*.129+bank.y*.086+channel*.065;
       pool=smoothstep(.547,.599,poolField-.056*grooves+.063*grain);
      }
-     water=_Rain*(.306+.65*pool)*street*(1-.39*unsealed);
+     water=rainfall*(.306+.65*pool)*street*(1-.39*unsealed);
      n=normalize(n+float3(roadFine.x,0,roadFine.y)*road*.5*(1-.88*water));
-     pavement*=1-_Rain*(.22+water*.143);
+     pavement*=1-rainfall*(.22+water*.143);
      rough=lerp(rough,.091,water);
      albedo=lerp(albedo,pavement,street);
-     reflectivity=street*(.151+_Rain*.38+water*.42)*(1-unsealed*.65);
+     reflectivity=street*(.151+rainfall*.38+water*.42)*(1-unsealed*.65);
     }
     #else
     albedo=natural(p,n,macro,broad,dist,i.bank);
     #endif
     float3 h=rrHeadlights(p,n);
-    float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);
+    float3 illum=rrLining(p,n,rrIrradiance(n,l,s),indoor)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);
     float3 color=rrSquare(albedo)*illum;
     if(reflectivity>.001){
      float3 spec=rrSpec(n,v,l,rough,.038);
      color+=spec*rrSquare(_RRSolar.rgb)*s*reflectivity;
-     if(_Rain>.01){
+     if(rainfall>.01){
       float3 r=reflect(-v,n);
       if(_RRQuality>1.5){
        float2 cell=q*1.33;
@@ -246,7 +248,7 @@ Shader "Valdoria/Regional terrain" {
      float2 to=p.xz-_RRHead.xy;
      float2 trail=float2(abs(dot(to,float2(_RRHead.w,-_RRHead.z)))-.67,dot(to,_RRHead.zw)+2.61);
      float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-_RRCar.x)*.39);
-     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.173+.527*_Rain+.21*_RRClimate.x);
+     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.173+.527*rainfall+.21*_RRClimate.x);
     }
     return float4(rrFog(rrTone(result),v,dist),1);
    }

@@ -105,9 +105,10 @@ Shader "Valdoria/Coachwork" {
     float3 n=normalize(i.n.xyz);
     // Two-sided stamped and recessed details shade from their visible side.
     if(dot(n,v)<0)n=-n;
-    float shadow=SHADOW_ATTENUATION(i);
+    float indoor=rrSubgrade(i.world);
+    float shadow=SHADOW_ATTENUATION(i)*(1-indoor);
     float3 l=normalize(_SunDir.xyz);
-    float3 sky=rrIrradiance(n,l,shadow);
+    float3 sky=rrLining(i.world,n,rrIrradiance(n,l,shadow),indoor);
     float3 albedo=i.baseCol.rgb;
     float gloss=i.baseCol.a;
     float coat=id<.5;
@@ -141,7 +142,7 @@ Shader "Valdoria/Coachwork" {
      if(coat>.5){
       float2 q=st*float2(895,1031);
       albedo*=.965+.073*tex2D(_RRNoise,q/256).b;
-      if(_Rain>.001){
+      if(_Rain*(1-indoor)>.001){
        float2 uv=st*49+abs(n.y)*.115;
        float2 e=frac(uv)-.5;
        float drop=rrHash(floor(uv));
@@ -182,7 +183,13 @@ Shader "Valdoria/Coachwork" {
     float3 color=base;
     if(gloss>.14){
      float3 f0=lerp(.031,c*.818+.074,metallic);
-     float3 reflection=shellReflection(reflect(-v,n),rough);
+     float3 ray=reflect(-v,n);
+     float3 reflection=shellReflection(ray,rough);
+     if(indoor>.01){
+      float side=abs(dot(ray.xz,float2(_RRBore.w,-_RRBore.z)));
+      float row=(1-smoothstep(.03,.078+rough*.47,abs(ray.y-.83*side)))*saturate(ray.y*6);
+      reflection=lerp(reflection,reflection*.27+float3(.76,.712,.59)*(row+.14),indoor);
+     }
      float3 F=f0+fres*(1-f0);
      float3 sun=rrSpec(n,v,l,rough,f0)*rrSquare(_RRSolar.rgb)*shadow;
      if(coat>.5){
@@ -200,7 +207,7 @@ Shader "Valdoria/Coachwork" {
      }
     }
     float brake=i.state.y;
-    float running=saturate(_RRClimate.x+.69*_Rain+.46*_RRClimate.w);
+    float running=saturate(indoor+_RRClimate.x+.69*_Rain+.46*_RRClimate.w);
     float glow=0;
     if(id==7)glow=.749+.791*running;
     if(id==8)glow=.524+.393*running+.922*brake;

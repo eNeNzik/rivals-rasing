@@ -327,7 +327,7 @@ public partial class Rivals : MonoBehaviour {
   if(cameraMode!=0)chaseReady=false;
   Q q=rideRotation;
   if(cameraMode==2){
-   t.position=loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+drawResidual+V.up*(.78f+car.rig.dynamics.rise*.82f));cam.fieldOfView=47;
+   t.position=TubeCamera(loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom);t.LookAt(loc+drawResidual+V.up*(.78f+car.rig.dynamics.rise*.82f));cam.fieldOfView=47;
   }else if(cameraMode==1){
    Q cabin=car.rig.frame.rotation*Q.Inverse(car.correction);
    t.position=car.rig.frame.position+cabin*car.rig.fit.eye;

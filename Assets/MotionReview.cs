@@ -74,7 +74,7 @@ public partial class Rivals {
    if(ground==Rut.Rubber)Ensure(streakCount-marks>20&&(streakCount-marks)%4==0&&vapour.particleCount>0,"skid");
    Debug.Log($"RR_WAKE {ground} dirt={sub.soil:F3} vapour={vapour.particleCount} water={splash.particleCount} solids={chips.particleCount}");
   }
-  Ensure(SurfaceRut(new V(112,252,210),true)==Rut.Snow,"snow in peaks");
+  Ensure(SurfaceRut(new V(7060,396,6010),true)==Rut.Snow,"snow in peaks");
   Repair();Ensure(car.rig.soil==0,"clean after service");
   Debug.Log("RR_MOTION_PASS pitch roll takeoff landing outlets tyres wash");
  }

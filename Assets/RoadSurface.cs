@@ -272,7 +272,7 @@ public partial class Rivals {
    Surface(paved?"PavedGround":"OpenGround",mesh);
   }
 #endif
-  Swell();Watercourses();Flyovers();
+  Swell();Watercourses();Flyovers();CoverPasses();
  }
 
 #if RR_VERIFY

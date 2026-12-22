@@ -60,6 +60,39 @@ public partial class Rivals {
   }
   Debug.Log("FLYOVER_PASS samples="+tests);
  }
+ IEnumerator ReviewGalleries(){
+  BeginFrameSet("Tunnels",1600,900,2);
+  SelectCar(2);Drive();EmptyStreet();int tested=0;
+  foreach(var g in bores){
+   var road=g.route;
+   for(int i=g.from;i<=g.to;i++){
+    V f=V.Cross(road.Side(i),V.up);
+    for(int side=-1;side<=1;side+=2){
+     V pt=g.Point(i,side*(road.width-1.2f),0);
+     if(Penetration(pt,f,out _,out _,out string kind))Ensure(false,g.label+" blocked at "+i+" by "+kind);
+     Ensure(Penetration(g.Point(i,side*(g.width-.25f),0),f,out _,out _,out _),g.label+" rail miss");
+     tested++;
+    }
+   }
+   int n=road.id;
+   foreach(int s in new[]{1,-1}){
+    int j=s>0?g.from:g.to;
+    V p=road.path[j],forward=V.Cross(road.Side(j),V.up)*s;
+    yield return SetScene(road.path[j-s*6],forward,s==1?0:1);
+    ReviewCapture("entry"+n+"-"+s);
+    FrameAt(p-forward*102+road.Side(j)*39+V.up*37,g.Middle+V.up*4,47);
+    ReviewCapture("cover"+n+"-"+s);
+   }
+   V middle=V.Cross(road.Side((g.from+g.to)/2),V.up);
+   yield return SetScene(g.Middle,middle,n%2==1?3:0);
+   Ensure(insidePass>.99f&&InShelter(loc)&&rain.particleCount==0,"dry interior "+n);
+   ReviewCapture("mid"+n);
+   cameraMode=2;lookPitch=62;lookYaw=angle+106;zoom=10;
+   yield return null;yield return null;
+   ReviewCapture("orbit"+n);cameraMode=0;
+  }
+  Debug.Log("TUNNEL_PASS bores="+bores.Count+" samples="+tested);
+ }
  IEnumerator ReviewFlyovers(){
   BeginFrameSet("Ramps",1600,900,2);
   SelectCar(0);Drive();EmptyStreet();CheckLevels();VerifyFlyovers();

@@ -87,11 +87,11 @@ public partial class Rivals {
    if(online||!paused&&!settings&&!mapOpen)lightClock=Repeat(lightClock+Time.deltaTime,SunPeriod);
    SkyFrame();
   }
-  IlluminateStreets();
+  Shelter();IlluminateStreets();
   V origin=driving?loc+drawResidual:V.zero;
   V face=driving?Q.Euler(0,angle,0)*V.forward:V.forward;
   Shader.SetGlobalVector("_RRHead",new Vector4(origin.x,origin.z,face.x,face.z));
-  Shader.SetGlobalVector("_RRCar",new Vector4(origin.y,nightLight+.41f*amberLight,jetLevel,Clamp01(brakeLevel*6)));
+  Shader.SetGlobalVector("_RRCar",new Vector4(origin.y,Max(insidePass,nightLight+.41f*amberLight),jetLevel,Clamp01(brakeLevel*6)));
 #endif
  }
 }

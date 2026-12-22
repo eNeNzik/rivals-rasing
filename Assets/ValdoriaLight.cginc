@@ -45,6 +45,30 @@ float3 rrIrradiance(float3 n,float3 l,float s){
  float3 key=rrSquare(_RRSolar.rgb)*saturate(dot(n,l))*s*.85;
  return rrSquare(sky)+rrSquare(bounce)+key;
 }
+float4 _RRBore, _RRBounds;
+float _RRGrade;
+float rrSubgrade(float3 p){
+ if(_RRBounds.y<=.01)return 0;
+ float2 d=p.xz-_RRBore.xy;
+ float s=dot(d,_RRBore.zw);
+ float deep=_RRBounds.x+s;
+ float wall=abs(dot(d,float2(_RRBore.w,-_RRBore.z)));
+ float z=p.y-(_RRBounds.w+s*_RRGrade);
+ float portal=smoothstep(-.8,9,min(deep,_RRBounds.y-deep));
+ return portal*(1-smoothstep(_RRBounds.z+.13,_RRBounds.z+1.23,wall))*(1-smoothstep(8.7,9.92,z));
+}
+float3 rrLining(float3 p,float3 n,float3 light,float shade){
+ if(shade<.0001)return light;
+ float2 d=p.xz-_RRBore.xy;
+ float s=dot(d,_RRBore.zw);
+ float deep=_RRBounds.x+s;
+ float wall=abs(dot(d,float2(_RRBore.w,-_RRBore.z)));
+ float y=p.y-(_RRBounds.w+s*_RRGrade);
+ float pools=.68+.26*cos(deep*.532);
+ float led=exp2(-.074*rrSq(wall-_RRBounds.z*.60))*pools;
+ float glow=.112+led*lerp(.17,.38,saturate(.61+.39*n.y))+.048*cos(y*1.83+1);
+ return lerp(light,float3(1.03,.903,.781)*glow,shade);
+}
 // GGX normal distribution, Schlick Fresnel and the Smith masking term.
 // Bounded for the display-referred render target used by the existing HUD.
 float3 rrSpec(float3 n,float3 v,float3 l,float rough,float3 baseF){

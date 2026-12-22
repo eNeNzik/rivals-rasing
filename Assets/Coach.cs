@@ -201,11 +201,11 @@ public partial class Rivals {
   var g=car.rig;
   float lit=MoveTowards(g.stop,brakeLevel>.001f?1:0,dt*12);
   if(lit!=g.stop){g.stop=lit;g.Sync();}
-  g.Wipe(weather==3,dt,actual);
+  g.Wipe(weather==3&&insidePass<.82f,dt,actual);
   foreach(var b in commuters)Sweep(b,dt);
   foreach(var b in rivals)Sweep(b,dt);
   void Sweep(Vehicle b,float t){
-   if(b.rig!=null&&b.hp>0&&(b.position-loc).sqrMagnitude<45*45)b.rig.Wipe(weather==3,t,b.rig.lastSpeed);
+   if(b.rig!=null&&b.hp>0&&(b.position-loc).sqrMagnitude<45*45)b.rig.Wipe(weather==3&&!InShelter(b.position),t,b.rig.lastSpeed);
   }
 #endif
  }
