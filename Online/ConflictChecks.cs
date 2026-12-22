@@ -314,8 +314,10 @@ sealed partial class Host {
   ai.Clear();impacts.Clear();
   RequireDrive(errors==0,"clear both crowded exits after a cancellation");
  }
- // The outer car was looking at a car which had already left. Its
- // stationary follower occupied the rear of the intended merge lane.
+ // Timed replay of the 20th withdrawal at the second course. The
+ // outer car yielded to its own follower. Move the follower forward
+ // in the same lane to exercise different clearances, with and
+ // without the other lane available.
  void TestStalledShoulder(){
   (int id,int kind,int model,int index,float x,float z,float yaw,float hp)[] captured=[
    (32,1,1,11,-801.09f,523.70f,-393.8f,.510f),
@@ -347,12 +349,7 @@ sealed partial class Host {
    int freed=0,step=0;
    float health=members.Sum(b=>b.car.hp);
    for(step=1;step<=hz*60;step++){
-    float before=members.Sum(b=>b.car.hp);
     Tick(1f/hz,step/(double)hz);
-    if(before-members.Sum(b=>b.car.hp)>.001f||hz==90&&step%18==0&&step<=1200){
-     Console.WriteLine(FormattableString.Invariant($"VERGE_TRACE wreck={opposite} hz={hz} creep={creep:F2} t={step/(double)hz:F2} damage={before-members.Sum(b=>b.car.hp):F3}"));
-     foreach(var b in members)DescribeApproach(b,step,step/(double)hz);
-    }
     freed=members.Count(b=>b.car.hp>0&&b.car.z>570);
     if(freed==members.Length)break;
    }
@@ -367,7 +364,7 @@ sealed partial class Host {
   RequireDrive(errors==0,"clear the shoulder in front of a waiting follower");
  }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();try{TestReturnFlow();}finally{TestStalledShoulder();}
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();TestStalledShoulder();
  }
 }
 static partial class NetChecks {
