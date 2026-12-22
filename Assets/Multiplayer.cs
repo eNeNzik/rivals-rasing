@@ -91,6 +91,7 @@ public partial class Rivals {
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
+  clientLayers=0;trafficInReach.Clear();localGhost=false;lastSoundAt=-1;nextImpactReport=0;
   banking=false;drawResidual=V.zero;yawResidual=0;gridRetry=-1;chordUsed=false;
   if(!online)return;
   historyByCar.Clear();playback=new PlaybackClock();
@@ -116,9 +117,7 @@ public partial class Rivals {
   if(driving&&!netPark&&!netWaiting&&pendingJump==null&&!wrecked&&now>=sendAt){
    sendAt+=1f/30;
    if(sendAt<=now)sendAt=now+1f/30;
-   SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
-    hp=1-damage,nos=nitro,flag=!LooseRoad(loc),steering=steer*24,boost=boost,braking=brakeLevel>.1f,
-    reverse=V.Dot(vel,Q.Euler(0,angle,0)*V.forward)<-.1f,drift=Clamp(slide*1.7f,-32,32)});
+   SendNet(Movement("move",loc,actual));
   }
   if(invitation!=null&&inviteEnd<now){invitation=null;inviteHold=0;}
  }
@@ -134,6 +133,7 @@ public partial class Rivals {
    if(string.IsNullOrEmpty(p.pin)||p.pin.Length!=64){Disconnect("SERVER ID");return;}
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=ServerTitle(p.name);userId=p.id;netCapacity=p.k;
+   clientLayers=p.clientContacts?p.contactMask&RRTouch.All:0;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
    completed=p.mask&EventMask;home=HomeChoice(p.home);weather=Clamp(p.weather,0,RRWeather.MaxMode);difficulty=Clamp(p.level,0,2);
    if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}
@@ -202,7 +202,7 @@ public partial class Rivals {
      vel=settled;
      actual=vel.magnitude;
      if(p.speed>2){
-      Cue(0,Clamp01(p.speed/22));shake=Clamp(p.speed*.006f,.04f,.2f);
+      if(!AlreadyHeard(p,normal)){Cue(0,Clamp01(p.speed/22));shake=Clamp(p.speed*.006f,.04f,.2f);}
       Record("net_contact","closing "+RoundToInt(p.speed*3.6f)+" km/h");
      }
      if(p.speed>3&&p.hp<1-damage){
@@ -325,9 +325,11 @@ public partial class Rivals {
   }
  }
  void ShowNetwork(float dt){
+  trafficInReach.Clear();localGhost=false;
   visibleIds.Clear();int built=0;
   foreach(var c in netCars){
-   if(c.id==userId||c.parked||c.model<0||c.model>=(c.kind==1?civilianNames.Length:Fleet.Length)||!float.IsFinite(c.x+c.z+c.yaw+c.speed+c.hp+c.steering+c.drift)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
+   if(c.id==userId){localGhost=c.ghost;continue;}
+   if(c.parked||c.model<0||c.model>=(c.kind==1?civilianNames.Length:Fleet.Length)||!float.IsFinite(c.x+c.z+c.yaw+c.speed+c.hp+c.steering+c.drift)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
    if(!historyByCar.TryGetValue(c.id,out var buffer))continue;
    visibleIds.Add(c.id);
    if(remote.TryGetValue(c.id,out var b)&&(b.netModel!=c.model||b.netPaint!=c.paint||b.netRole!=c.kind)){
@@ -348,6 +350,7 @@ public partial class Rivals {
    var pose=buffer.Sample(playback.cursor);
    var f=Q.Euler(0,pose.yaw,0)*V.forward;
    var pt=DrivenPoint(pose.point,f,0,c.level);pt.y=SurfaceHeight(pt)+.019f;
+   if(clientLayers!=0)SeeBody(c,b,pose,f,ref pt,dt);
    var q=Incline(pt,f);
    float travel=Flat(pt-b.position).magnitude;
    float steer=0;

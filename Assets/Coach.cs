@@ -176,7 +176,7 @@ public partial class Rivals {
    mr.gameObject.layer=local?11:10;
    string id=mr.name;
    if(id=="Shell"){
-    g.panels=mr;
+    g.panels=mr;v.halfBody=mr.bounds.extents.z;v.sideBody=mr.bounds.extents.x;
     v.roofHeight=Clamp(mr.bounds.max.y-v.body.position.y,1.04f,2.2f);
    }else if(id.StartsWith("Wheel")){
     if(id.StartsWith("WheelF")){v.frontMask|=1<<v.wheels.Count;v.forwardZ=mr.bounds.center.z>0;}

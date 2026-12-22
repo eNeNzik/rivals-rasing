@@ -313,6 +313,7 @@ static partial class NetChecks {
   var (a,hello)=await Join(host,new(),21);var (b,other)=await Join(host,new(),22);
   using var entrant=a;using var observer=b;
   try{
+   Check(hello.clientContacts&&hello.contactMask==RRTouch.All,"contact prediction advertised");
    await Drive(a);await Drive(b);host.Stage(hello.id,1);
    var pos=await Until(a,"jump");
    async Task<RRPacket> Start(int epoch){
@@ -360,6 +361,7 @@ static partial class NetChecks {
   var opt=new Options{port=0,bind="127.0.0.1",maxPlayers=0,civilians=5,racers=2};
   var vault=new Vault();var vault2=new Vault();
   using(var queues=new Host(new Options{port=0,bind="127.0.0.1",racers=0,civilians=0})){
+   queues.CheckVisibleReport();
    bool stopped=queues.MixedQueue(false),moving=queues.MixedQueue(true);
    Check(stopped,"mixed standing queue on a bend");
    Check(moving,"mixed approaching traffic on a bend");
@@ -512,6 +514,23 @@ static partial class NetChecks {
    u.Dispose();host.Stop();await running;
   }
   opt.racers=opt.civilians=0;
+  opt.serverCollisionCheck=true;
+  using(var strict=new Host(opt)){
+   var serving=strict.Run();
+   try{
+    var (d,session)=await Join(strict,new(),5);using var driver=d;
+    Check(!session.clientContacts,"strict server contact mode advertised");
+    await Drive(d);strict.StageCrossing(session.id,1);var at=await Until(d,"jump");
+    await Task.Delay(260);
+    await d.Write(new(){op="touch",n=-3,epoch=at.epoch,seq=1,x=-898,z=0,hp=1,yaw=90,speed=43});
+    await d.Write(new(){op="ping",seq=95});await Until(d,"pong",p=>p.seq==95);
+    var current=await Until(d,"frame");
+    Check(current.cars.Single(c=>c.id==session.id).hp==1,"strict server ignores client touch");
+    await d.Write(new(){op="move",epoch=at.epoch,seq=2,x=-898,z=0,hp=1,yaw=90,speed=43});
+    Check((await Until(d,"hit",p=>p.flag)).hp<1,"strict server retains original contact sweep");
+   }finally{strict.Stop();await serving;}
+  }
+  opt.serverCollisionCheck=false;
   await CheckRestart(opt);
   foreach(bool started in new[]{false,true}){
    using var host=new Host(opt);var running=host.Run();

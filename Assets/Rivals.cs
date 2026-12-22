@@ -9,7 +9,9 @@ public partial class Rivals : MonoBehaviour {
  class Vehicle {
   public Rig rig;public float radius=.37f;
   public float bumperPressure,moveSeconds,roofHeight=1.37f;
-  public int frontMask,netModel,netPaint,netRole;
+  public int frontMask,netModel,netPaint,netRole,seenWarp=-1;
+  public float halfBody,sideBody,reportAt,soundAt,kickAt;
+  public V predictShift;
   public string netWear;
   public float laneAngle,wheelSteer;
   public TireMotion dirtMotion;
@@ -279,7 +281,10 @@ public partial class Rivals : MonoBehaviour {
  void DriveFrame(float dt,float gas,float turn,bool handbrake,bool nos){
   if(dt<=0)return;
   int n=TireMotion.Substeps(dt);
-  for(int i=0;i<n&&!wrecked&&driving;i++)Sim(dt/n,gas,turn,handbrake,nos);
+  for(int i=0;i<n&&!wrecked&&driving;i++){
+   touchStart=i/(float)n;touchEnd=(i+1)/(float)n;
+   Sim(dt/n,gas,turn,handbrake,nos);
+  }
  }
  void AdvanceLoose(float dt){
   if(dt<=0)return;
@@ -299,6 +304,7 @@ public partial class Rivals : MonoBehaviour {
 
   TireEffects(dt,brake,gas,dirt,f,r);
   V previous=loc;MoveVehicle(f,dt);if(CheckWreck())return;RegionFence(previous);
+  if(online){VisibleContacts(previous,f);if(CheckWreck())return;}
   index=Near(loc);actual=vel.magnitude;
   if(online){
    if(!racing&&actual>9&&!dirt)validCash+=actual*dt*.053f;

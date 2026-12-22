@@ -58,6 +58,8 @@ internal sealed class TrailBuffer {
  double correctedAt,correctionEnd;
  float residualX,residualZ,residualYaw;
  public int Cuts{get;private set;}
+ public bool Contains(double time,int generation)=>count>0&&generation==warp&&
+    time>=Back(count-1).time-.006&&time<=Back(0).time+.043;
  NetworkPose Back(int k)=>poses[(head-k+Size)%Size];
  static float Angle(float v)=>v-360*Floor((v+180)/360);
  static float Blend(float a,float b,float t)=>a+(b-a)*t;

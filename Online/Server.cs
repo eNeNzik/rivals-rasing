@@ -11,6 +11,7 @@ using static System.Math;
 sealed class Options {
  public string serverName="Valdoria Friends",bind="0.0.0.0",economy="hybrid",antiCheat="normal",duplicateNames="suffix",emptyServer="finishRaces";
  public int port=7777,maxPlayers=10,tickRate=30,civilians=100,racers=40,difficulty=1,weather,autosaveSeconds=45,backupMinutes=30;
+ public bool serverCollisionCheck;
  public bool savePosition,sharedMap,requirePassword,whitelist,strictVersionCheck,blockProtection;
  public bool friends=true,showPlayers=true,playerCollision=true,sameRaceCollision=true,crossRaceCollision=true,roamRaceCollision=true;
  public bool damageFree,damageCross,damageMixed,damageSame=true,botCollision=true,civilianCollision=true,wreckCollision=true;
@@ -151,7 +152,7 @@ sealed partial class Host:IDisposable {
    salt=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));secret=Wire.Password(pw,salt);
   }
   InitWorld();
-  Log($"config v={Wire.Version} economy={cfg.economy} savePosition={cfg.savePosition} tickRate={cfg.tickRate} {PopulationStatus()} civilianCollision={cfg.civilianCollision} botCollision={cfg.botCollision} blockProtection={cfg.blockProtection}");
+  Log($"config v={Wire.Version} economy={cfg.economy} savePosition={cfg.savePosition} tickRate={cfg.tickRate} serverCollisionCheck={cfg.serverCollisionCheck} {PopulationStatus()} civilianCollision={cfg.civilianCollision} botCollision={cfg.botCollision} blockProtection={cfg.blockProtection}");
   server=new TcpListener(IPAddress.Parse(cfg.bind),cfg.port);server.Start();
   Log($"{cfg.serverName} TCP {Port} capacity={(cfg.maxPlayers==0?"unlimited":cfg.maxPlayers)}  PIN {Wire.Finger(cert)}");
  }
@@ -243,6 +244,7 @@ sealed partial class Host:IDisposable {
   if(p.home<0||p.home>=world.garages.Length||!Allowed(a,Pos(world.garages[p.home])))p.home=0;
   Persist(a);
   a.Send(new(){op="welcome",id=p.id,code=code,name=cfg.serverName,mask=Mask(a),home=p.home,shared=Local,savePosition=cfg.savePosition,
+   clientContacts=!cfg.serverCollisionCheck,contactMask=ContactMask,
    flag=resume,listed=cfg.showPlayers,friends=cfg.friends,admin=CanAdmin(a),garage=Local?null:p.garage,weather=cfg.weather,level=cfg.difficulty,k=cfg.maxPlayers});
   if(resume){a.driving=true;a.car.parked=false;a.car.model=p.car;a.car.paint=p.paint;Jump(a,p.x,p.z,p.yaw,"resume");}
   Log($"join #{p.id} {name}");return null;

@@ -92,7 +92,7 @@ sealed partial class Host {
    if(m.op=="wreck"&&m.epoch>=a.healthEpoch&&m.epoch<a.epoch)Hurt(a,1);
    return;
   }
-  if(m.op=="move"){Move(a,m);return;}
+  if(m.op=="move"||m.op=="touch"&&!cfg.serverCollisionCheck){Move(a,m);return;}
   if(m.op=="wreck"){Hurt(a,1);return;}
   if(a.shield>Now||Waiting(a)){
    if(m.op=="depot")a.Send(new(){op="depotDenied"});
@@ -200,6 +200,9 @@ sealed partial class Host {
   a.car.speed=Math.Clamp(m.speed,0,maximum);
   a.heading=distance>.01f?Unit(next-old):Dir(m.yaw)*(m.reverse?-1:1);
   next=SweepDriver(a,old,next);
+  if(!exiting&&a.driving&&m.op=="touch"&&a.epoch==m.epoch){
+   ConfirmTouch(a,m,old,stamp);next=Pos(a.car);
+  }
   if(!a.driving)return;
   distance=V.Distance(old,next);
   if(!exiting){

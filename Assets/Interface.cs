@@ -59,10 +59,12 @@ public partial class Rivals{
   Slab(x+4,y+4,box+cut,h-8,Alpha(Deep,primary?.19f:.40f),Max(4,cut-1.3f));
   Icon(glyph,cx+t*2,y+h/2,Min(31,h*.451f),enabledButton&&!primary?accent:text);
   if(primary)for(int a=0;a<3;a++)Slab(x+w-24-a*12,y+3,cut+5,h-6,Alpha(White,.09f+.08f*t),cut);
-  float start=x+box+cut+12+t*3,space=x+w-start-(key!=null?110:cut+8);
+  float keyWidth=w<258?Clamp((key?.Length??0)*10+16,38,60):74;
+  float inset=w<258?16:27;
+  float start=x+box+cut+12+t*3,space=x+w-start-(key!=null?keyWidth+inset+9:cut+8);
   if(primary)RaceText(start,y-1,space,h,label,25,text);
   else Label(start,y-1,space,h,label,20,text,true);
-  if(key!=null)Pill(x+w-101,y+h/2-15,74,30,key,Alpha(Deep,.79f),White);
+  if(key!=null)Pill(x+w-keyWidth-inset,y+h/2-15,keyWidth,30,key,Alpha(Deep,.79f),White);
  }
  int Amount(int row,float y,int value,int limit,string title,int glyph,bool percent=false){
   Icon(glyph,432,y+22,29,Ice);

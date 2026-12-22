@@ -69,13 +69,26 @@ public static class RRCrossing {
  public int owned=3,bank,car;
  public int[] tune=new int[12],paint=new int[12],parts=new int[12];
 }
+public static class RRTouch {
+ public const int Free=1,Same=2,Cross=4,Mixed=8,Civilian=16,Bot=32,Wreck=64,All=127;
+ public static int Layer(int first,int second,int kindA,int kindB,bool wreck){
+  if(wreck)return Wreck;
+  if(kindA==1||kindB==1)return Civilian;
+  if(kindA==2||kindB==2)return Bot;
+  if(first==0&&second==0)return Free;
+  if(first==second)return Same;
+  return first==0||second==0?Mixed:Cross;
+ }
+ public static float Kick(float speed,float approach,bool shield,bool head)=>
+  Math.Min(speed*1.05f,Math.Max(speed*(shield?1.04f:head?.63f:.62f),approach*.86f));
+}
 [Serializable] public class RRCar {
  public int id,model,paint,kind,race,ms,door,warp,level;
  public string name,wear;
  public double burnUntil;
  public float x,z,yaw,hp=1,speed,steering,drift;
  public bool boost,reverse,braking;
- public bool ghost,friend,parked;
+ public bool ghost,friend,parked,protectedGrid;
 }
 // The pole pivots about (x,z). yaw specifies its fall direction, yaw-spin
 // preserves the orientation of asymmetric pieces on reactivation. All times
@@ -107,10 +120,11 @@ internal static class RRWeather {
 [Serializable] public class RRPacket {
  public RRVelocity after;
  public long mask;
- public const int Protocol=5,Map=4,Content=3;
+ public const int Protocol=5,Map=4,Content=4;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
  public int protocol,map,content,id,n,k,v,seq,epoch,gate,rank,home,race,level,weather,tier;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;
+ public bool clientContacts;public int contactMask;
  public bool flag,shared,savePosition,friends,admin,listed,boost,braking,reverse;
  public double stamp;
  public RRCar[] cars;

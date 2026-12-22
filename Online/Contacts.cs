@@ -113,9 +113,10 @@ sealed partial class Host {
   }
  }
  bool Crash(RRCar a,RRCar b,double t)=>CrashFrom(a,b,t,V.Zero);
- bool CrashFrom(RRCar a,RRCar b,double t,V previous,float oldA=float.NaN,float oldB=float.NaN){
+ bool CrashFrom(RRCar a,RRCar b,double t,V previous,float oldA=float.NaN,float oldB=float.NaN,NetworkPose? display=null){
   if(a.parked||b.parked||!Collision(a,b))return false;
-  V delta=Pos(a)-Pos(b),f=Dir(a.yaw),g=Dir(b.yaw);
+  V target=display is { } frame?new V(frame.x,frame.z):Pos(b);
+  V delta=Pos(a)-target,f=Dir(a.yaw),g=Dir(display?.yaw??b.yaw);
   var sa=Specs(a);var sb=Specs(b);
   float depth=float.MaxValue,entered=-1;V normal=default;
   var oldF=float.IsNaN(oldA)||oldA==a.yaw?f:Dir(oldA);
@@ -124,6 +125,9 @@ sealed partial class Host {
   for(int i=0;i<axes.Length;i++){
    var axis=axes[i];
    float reach=Extent(f,sa.half,sa.width,axis)+Extent(g,sb.half,sb.width,axis);
+   // Account for frame quantisation only when the two current boxes
+   // have missed one another and a short, verified trail is available.
+   if(display.HasValue)reach+=.14f;
    float gap=V.Dot(delta,axis),penetration=reach-Abs(gap);
    if(penetration<=0)return false;
    // The last separating plane crossed in this substep determines
@@ -145,13 +149,20 @@ sealed partial class Host {
     depth=penetration;normal=gap<0?-axis:axis;
    }
   }
+  if(display.HasValue&&depth>1.75f)return false;
   bool shieldA=Protected(a),shieldB=Protected(b);
   if(shieldA&&shieldB)return false;
   V va=Velocity(a),vb=Velocity(b);
   float speed=Max(0,V.Dot(vb-va,normal));
   bool deadA=a.hp<=0,deadB=b.hp<=0;
   float share=shieldA?0:shieldB?1:deadA==deadB?.5f:deadA?.64f:.36f;
-  V push=normal*(depth+.045f),start=Pos(a),other=Pos(b);
+  V start=Pos(a),other=Pos(b);
+  if(display.HasValue){
+   // A historical contact can apply an impulse at the current poses.
+   // Never pull the other car back to its previous position.
+   if(speed<=1||impacts.GetValueOrDefault((Math.Min(a.id,b.id),Math.Max(a.id,b.id)))>t)return false;
+  }else{
+  V push=normal*(depth+.045f);
   if(!shieldA)Nudge(a,push*share);
   if(!shieldB)Nudge(b,-push*(1-share));
   // If a car is pinned by a wall, give the free car the unspent offset.
@@ -159,6 +170,7 @@ sealed partial class Host {
   if(remainder>.01f){
    if(!shieldA&&Pos(a)!=start)Nudge(a,normal*remainder);
    else if(!shieldB)Nudge(b,-normal*remainder);
+  }
   }
   var key=(Math.Min(a.id,b.id),Math.Max(a.id,b.id));
   bool fresh=speed>2&&impacts.GetValueOrDefault(key)<=t;
@@ -183,7 +195,7 @@ sealed partial class Host {
     Stamp(c,n,axle,Math.Clamp((speed-2)/32,0,1),Max(0,c.hp-loss));
    }
    float approach=Max(0,-V.Dot(velocity,n));
-   float impulse=Min(speed*1.05f,Max(speed*(protectedOther?1.04f:head?.63f:.62f),approach*.86f));
+   float impulse=RRTouch.Kick(speed,approach,protectedOther,head);
    if(c.id>0){
     var user=peers[c.id];
     if(loss>0)Hurt(user,loss,true);

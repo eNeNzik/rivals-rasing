@@ -79,6 +79,7 @@ sealed class FrameBatch {
   if(c.door!=0)w.WriteNumber("door",c.door);
   if(!string.IsNullOrEmpty(c.name))w.WriteString("name",c.name);
   if(c.ghost)w.WriteBoolean("ghost",true);
+  if(c.protectedGrid)w.WriteBoolean("protectedGrid",true);
   if(c.parked)w.WriteBoolean("parked",true);
   w.WriteNumber("x",c.x);w.WriteNumber("z",c.z);w.WriteNumber("yaw",c.yaw);w.WriteNumber("speed",c.speed);
   w.WriteEndObject();w.Flush();

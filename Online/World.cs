@@ -187,12 +187,12 @@ sealed partial class Host {
   }
   return $"traffic {civ}/{cfg.civilians} racers {race}/{cfg.racers} event cars {eventCars} queued {(long)queuedCivilians+queuedRacers}";
  }
+ int ContactMask=>(cfg.playerCollision?RRTouch.Free:0)|(cfg.sameRaceCollision?RRTouch.Same:0)|
+  (cfg.crossRaceCollision?RRTouch.Cross:0)|(cfg.roamRaceCollision?RRTouch.Mixed:0)|
+  (cfg.civilianCollision?RRTouch.Civilian:0)|(cfg.botCollision?RRTouch.Bot:0)|(cfg.wreckCollision?RRTouch.Wreck:0);
  bool Collision(RRCar a,RRCar b){
   if(a.ghost||b.ghost||RRGrade.Different(a.level,b.level)&&RRGrade.Near(a.x,a.z)==RRGrade.Near(b.x,b.z))return false;
-  if(a.hp<=0||b.hp<=0)return cfg.wreckCollision;
-  if(a.kind==1||b.kind==1)return cfg.civilianCollision;
-  if(a.kind==2||b.kind==2)return cfg.botCollision;
-  return a.race==0&&b.race==0?cfg.playerCollision:a.race==b.race?cfg.sameRaceCollision:a.race*b.race==0?cfg.roamRaceCollision:cfg.crossRaceCollision;
+  return (ContactMask&RRTouch.Layer(a.race,b.race,a.kind,b.kind,a.hp<=0||b.hp<=0))!=0;
  }
  // All nearby drivers must have lost sight of a released racer first.
  void RetireSurplus(double t){
@@ -242,9 +242,15 @@ sealed partial class Host {
   ledger?.Capture(this,t);
   frameBatch.Begin();names.Clear();duplicates.Clear();
   if(cfg.duplicateNames=="suffix")foreach(var p in peers.Values)if(!names.Add(p.p.name))duplicates.Add(p.p.name);
-  foreach(var b in ai)frameBatch.Add(b.car,b.Resting);
+  foreach(var b in ai){
+   b.car.protectedGrid=b.start>t;
+   if(!b.Resting)RememberPose(b.car,t);
+   frameBatch.Add(b.car,b.Resting);
+  }
   foreach(var p in peers.Values){
    p.car.name=duplicates.Contains(p.p.name)?p.p.name+" #"+p.p.id:p.p.name;
+   p.car.protectedGrid=p.driving&&Waiting(p);
+   if(p.driving)RememberPose(p.car,t);
    frameBatch.Add(p.car);
   }
   foreach(var a in peers.Values){
