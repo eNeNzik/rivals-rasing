@@ -82,7 +82,10 @@ public partial class Rivals {
    // the slot to a car behind another car on the same approach.
    // At the apex the next approach may start rolling from its stop line.
    // The departing car still occupies its measured footprint during the handoff.
-   if(b.cornering?b.turnU>(b.bypass?.74f:b.stopLine>14?.91f:.55f):b.toGate< -1)continue;
+   // Do not release to a crossing turn while a slow car is still
+   // clearing the centre, especially at the end of a tight detour.
+   if(b.cornering?b.turnU>(b.bypass?1:b.stopLine>14?.91f:.55f):
+      b.toGate< -1-Min(5,Max(0,7-b.roadSpeed)))continue;
    bool inside=b.cornering||b.toGate<b.stopLine-2;
    if(!inside&&RedLight(b)){b.admitted=false;continue;}
    if(!inside&&(b.exitBlocked||b.gateWait>0||b.toGate>b.stopLine+24))continue;
