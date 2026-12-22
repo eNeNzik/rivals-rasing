@@ -92,7 +92,7 @@ static class Program {
   try{
    if(args.FirstOrDefault()=="--nettest"){
     args=args.Length==1?["--test"]:args[1..];
-    if(args[0] is not ("--test" or "--policy" or "--uplink" or "--soak" or "--lab" or "--conflicts" or "--courses" or "--traffic" or "--population" or "--matrix" or "--yard" or "--bench"))
+    if(args[0] is not ("--test" or "--policy" or "--uplink" or "--soak" or "--lab" or "--conflicts" or "--courses" or "--calendar" or "--traffic" or "--population" or "--matrix" or "--yard" or "--bench"))
      throw new ArgumentException("Expected a test mode");
    }
    if(args.FirstOrDefault()=="--yard"){NetChecks.Yard();return 0;}
@@ -102,6 +102,7 @@ static class Program {
    if(args.FirstOrDefault()=="--policy"){await NetChecks.PolicyCheck();return 0;}
    if(args.FirstOrDefault() is "--soak" or "--lab"){await NetChecks.Lab(args);return 0;}
    if(args.FirstOrDefault()=="--conflicts"){NetChecks.ConflictChecks();return 0;}
+   if(args.FirstOrDefault()=="--calendar"){await NetChecks.ProgressTest();return 0;}
    if(args.FirstOrDefault()=="--courses"){NetChecks.Courses(args);return 0;}
    if(args.FirstOrDefault()=="--traffic"){NetChecks.Streets(args);return 0;}
    if(args.FirstOrDefault()=="--matrix"){NetChecks.Matrix(args);return 0;}

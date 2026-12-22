@@ -72,7 +72,10 @@ static partial class NetChecks {
   Sandbox("RaceField");
   int seed=Argument(args,"--seed",93021,0,int.MaxValue-4096),tick=Argument(args,"--tick",30,10,90);
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=0,racers=0,tickRate=tick,emptyServer="always"});
-  host.Courses(seed,tick);
+  if(args.Contains("--field")){
+   host.FieldRaces(Argument(args,"--level",1,0,2),tick,Argument(args,"--first",1,1,host.Calendar.Length),
+    Argument(args,"--last",host.Calendar.Length,1,host.Calendar.Length),seed);
+  }else host.Courses(seed,tick);
   Console.WriteLine("COURSES_PASS");
  }
 }
