@@ -98,6 +98,7 @@ sealed partial class Host {
   if(b.planIn<=0){
    if(racing)PickOpponent(b,cars,p,along,t);
    PlanLane(b,cars,p,along);
+   WreckTurn(b,p,along,b.avoid,Specs(c),ref b.limit);
    MergeSpacing(b,along);
    EscapeHeadOn(b,along);
    Deadlock(b,cars);
@@ -124,7 +125,6 @@ sealed partial class Host {
   V axis=Unit(Ahead(b,p,j.bending?.8f:2+c.speed*.18f,out _)-centre);
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
-  WreckTurn(b,p,axis,goal,spec,ref wanted);
   c.braking=wanted<c.speed-.6f;
   float yaw;V next;
   bool unsealed=b.road.gravel||b.road.loose!=null&&b.index>=0&&b.index<b.road.loose.Length&&b.road.loose[b.index]!=0;
