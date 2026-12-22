@@ -156,8 +156,9 @@ sealed partial class Host {
   for(int step=0;step<steps;step++){
    double slice=t-(steps-step-1)*dt/steps;
    DebrisStep(dt/steps,slice);
+   SaveCarCentres(cars);
    foreach(var b in ai)DriveBot(b,cars,dt/steps,slice);
-   ResolveCars(cars,slice);
+   ResolveCars(cars,slice,beforeCars);
   }
   foreach(var p in peers.Values)if(p.pendingTouch&&p.softDue<=t)FlushContact(p,t);
   if(t>lastStep+10){lastStep=t;foreach(var k in impacts.Where(x=>x.Value<t).Select(x=>x.Key).ToList())impacts.Remove(k);}

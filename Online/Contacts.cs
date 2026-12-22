@@ -55,11 +55,11 @@ sealed partial class Host {
    Place(car,pt);
    foreach(var a in peers.Values){
     if(a==driver||!a.driving||V.DistanceSquared(pt,Pos(a.car))>=36)continue;
-    if(Crash(car,a.car,Now))return Pos(car);
+    if(CrashFrom(car,a.car,Now,prev-Pos(a.car)))return Pos(car);
    }
    foreach(var b in ai){
     if(V.DistanceSquared(pt,Pos(b.car))>=36)continue;
-    if(Crash(car,b.car,Now))return Pos(car);
+    if(CrashFrom(car,b.car,Now,prev-Pos(b.car)))return Pos(car);
    }
    prev=pt;
   }
@@ -107,16 +107,31 @@ sealed partial class Host {
    if(!WallContact(p,p+slide,f,Specs(car),out _,out _))Place(car,p+slide);
   }
  }
- bool Crash(RRCar a,RRCar b,double t){
+ bool Crash(RRCar a,RRCar b,double t)=>CrashFrom(a,b,t,V.Zero);
+ bool CrashFrom(RRCar a,RRCar b,double t,V previous){
   if(a.parked||b.parked||!Collision(a,b))return false;
   V delta=Pos(a)-Pos(b),f=Dir(a.yaw),g=Dir(b.yaw);
   var sa=Specs(a);var sb=Specs(b);
-  float depth=float.MaxValue;V normal=default;
+  float depth=float.MaxValue,entered=-1;V normal=default;
   foreach(V axis in (ReadOnlySpan<V>)[f,g,Right(f),Right(g)]){
    float reach=Extent(f,sa.half,sa.width,axis)+Extent(g,sb.half,sb.width,axis);
    float gap=V.Dot(delta,axis),penetration=reach-Abs(gap);
    if(penetration<=0)return false;
-   if(penetration<depth){depth=penetration;normal=gap<0?-axis:axis;}
+   // The last separating plane crossed in this substep determines
+   // the impact face. A fast head-on hit can already overlap farther
+   // lengthwise than across the car by the end of the substep.
+   float start=V.Dot(previous,axis);
+   if(Abs(start)>=reach){
+    float side=start<0?-1:1;
+    float travel=Abs(start)-side*gap;
+    float entry=(Abs(start)-reach)/travel;
+    if(entry>entered){
+     entered=entry;normal=side*axis;depth=reach-side*gap;
+    }
+   }else if(entered<0&&penetration<depth){
+    // Initially overlapping or already in sustained contact.
+    depth=penetration;normal=gap<0?-axis:axis;
+   }
   }
   bool shieldA=Protected(a),shieldB=Protected(b);
   if(shieldA&&shieldB)return false;
