@@ -53,7 +53,7 @@ sealed partial class Host {
     list.Add(o);
    }
   }
-  PrepareStreets();IndexSignals();IndexRoadEnds();
+  PrepareStreets();IndexTrafficLengths();IndexSignals();IndexRoadEnds();
   Spawn();
  }
  Random random=Random.Shared;
@@ -91,6 +91,29 @@ sealed partial class Host {
  double placementRetry;
  readonly Dictionary<(int,int),List<int>> placementCells=new();
  readonly Stack<List<int>> vacantPool=new();
+ float[] roadEnds;
+ bool clusteredReplay;
+ void IndexTrafficLengths(){
+  roadEnds=new float[world.roads.Length];
+  float end=0;
+  for(int i=0;i<roadEnds.Length;i++)roadEnds[i]=end+=streets[world.roads[i]].length;
+ }
+ (RRPath,int) TrafficOrigin(long index,int attempt){
+  // Maintain the initial distribution and the original seeded scenarios.
+  // In the overflow population sample actual kilometres of road. Giving
+  // a 450 m side street the same weight as a 20 km motorway concentrates
+  // hundreds of vehicles in the centre of just a few small towns.
+  if(index<300||clusteredReplay){
+   var road=world.roads[attempt==0&&index<12?(int)index:random.Next(world.roads.Length)];
+   return (road,random.Next(1,road.x.Length-1));
+  }
+  float metre=(float)(random.NextDouble()*roadEnds[^1]);
+  int slot=Array.BinarySearch(roadEnds,metre);
+  if(slot<0)slot=~slot;
+  var route=world.roads[slot];
+  float local=metre-(slot==0?0:roadEnds[slot-1]);
+  return (route,Math.Clamp(streets[route].Segment(local,1),1,route.x.Length-2));
+ }
  void Spawn(bool startup=true){
   nextStorage=0;placementRetry=0;nextIsRacer=false;
   int civilians=0,racers=0;
@@ -119,8 +142,7 @@ sealed partial class Host {
    var body=new RRCar{kind=civil?1:2,model=(int)(index%(civil?world.traffic.Length:world.racers.Length)),hp=civil?.51f:1};
    bool added=false;
    for(int roadTry=0;roadTry<4&&!added;roadTry++){
-    var road=world.roads[roadTry==0&&index<12?(int)index:random.Next(world.roads.Length)];
-    int ix=random.Next(1,road.x.Length-1);
+    var (road,ix)=TrafficOrigin(index,roadTry);
     if(roadTry==0&&index<5){road=world.roads[0];ix=4+(int)index*10;}
     int sign=(index+roadTry)%2==0?1:-1;
     for(int k=0;k<64;k++){

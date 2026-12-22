@@ -36,7 +36,8 @@ sealed partial class Host {
   var winner=a.node<0?null:junctions[a.node].first;
   Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road?.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts}"));
  }
- internal void StreetTest(int seed,int seconds,int trace,int junction){
+ internal void StreetTest(int seed,int seconds,int trace,int junction,bool clustered=false){
+  clusteredReplay=clustered;
   SeedTraffic(seed);
   int hz=cfg.tickRate,stalls=0,pass=0,changes=0,waits=0,swings=0,teleports=0,loops=0;
   double dt=1d/hz;
@@ -136,7 +137,7 @@ static partial class NetChecks {
     using var start=new Host(new Options{port=0,bind="127.0.0.1",civilians=200,racers=100,tickRate=rate,emptyServer="always"});
     start.CheckEarlyCrossing(level);
    }
-  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,int.MaxValue),Argument(args,"--node",-1,-1,4000));
+  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,int.MaxValue),Argument(args,"--node",-1,-1,4000),args.Contains("--cluster"));
   Console.WriteLine("STREET_PASS");
  }
 }
