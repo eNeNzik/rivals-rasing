@@ -46,11 +46,16 @@ sealed partial class Host {
    }
    V arrival=Pos(c);
    float arrivalHP=c.hp;
+   // A finished bot outside every view is normally recycled. Keep a
+   // spectator close to the stripe and away from the vehicle's path.
+   var witness=peers[91]=new Peer{p=new(){id=91},driving=true,car=new(){id=91}};
+   Place(witness.car,arrival+new V(285,-330));
    float retreat=0;
    if(finish>0)for(int k=1;k<=tick*4;k++){
     Tick(1f/tick,finish+k/(double)tick);
     retreat=Max(retreat,Abs(b.offset));
    }
+   peers.Remove(91);
    float runout=V.Distance(Pos(c),arrival);
    bool ok=next==road.gates.Length&&finish>0&&c.race==0&&b.course==0&&c.hp>=arrivalHP&&runout>20;
    if(!ok||retreat>8)Console.WriteLine($"RUNOUT course={n} level={level} lane={retreat:F2} advance={runout:F2} hp={arrivalHP:F2}/{c.hp:F2} road={b.trip.road?.id} speed={c.speed}");
