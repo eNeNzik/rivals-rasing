@@ -1,6 +1,7 @@
 Shader "Valdoria/Townscape"{
  Properties{
   _Shopfront("Signboard",2D)="white"{}
+  _CityPosters("Transit",2D)="white"{}
   _Interiors("Display cases",2D)="white"{}
   _ClayBrick("Brick",2D)="white"{}
   _Rooftile("Pan tiles",2D)="white"{}
@@ -18,7 +19,7 @@ Shader "Valdoria/Townscape"{
   CGINCLUDE
   #include "UnityCG.cginc"
   #include "../ValdoriaLight.cginc"
-  sampler2D _Shopfront,_Interiors,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
+  sampler2D _Shopfront,_CityPosters,_Interiors,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
   float4 _RRTownRange;
   float _RRCyclePhase,_BikeSignal;
   float _Cut;
@@ -245,6 +246,12 @@ Shader "Valdoria/Townscape"{
      glow=glass*(diode*cover*2.33+.181*exp2(-radius*2.1))*beam;
      color=.065+cover*glass*(.209+beam);
      gloss=.249;
+    }else if(k>=25&&k<41){
+     float code=k-25;
+     float2 cell=float2(fmod(code,4),3-floor(code*.25));
+     color*=tex2D(_CityPosters,(cell+.006+uv*.988)*.25).rgb;
+     glow+=rrSquare(color)*i.uv.w*(.047+dusk*.719);
+     gloss=.081;
     }else if(k==20){
      float rib=sin(g.y*39.06);
      color*=.881+.082*rib+.096*tint;

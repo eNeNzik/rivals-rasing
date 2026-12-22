@@ -42,6 +42,10 @@ public partial class Rivals {
   }else if(key=="bin"){
    Piece("273C45",V.zero,U(.981f),.592f);
    Piece("B7C9B5",U(.84f),U(.891f),.64f);
+  }else if(key=="speed"){
+   Piece("7C898E",U(-.097f),U(2.382f),.095f);
+   var center=U(2.429f)+V.forward*.07f;
+   Piece("657477",center-V.forward*.024f,center+V.forward*.024f,.847f);
   }else if(key=="trafficlamp"){
    Piece("333D40",U(-.15f),U(.812f),.351f);
    Piece("52605D",U(.722f),U(4.32f),.175f);

@@ -1,5 +1,5 @@
 """Hand drawn commercial lettering, road boards and business identities.
-Usage: python Tools/lettering.py Assets/Resources/Shopfront.png
+Usage: python Tools/lettering.py Assets/Resources/Shopfront.png Assets/Resources/CityPosters.png
 """
 from PIL import Image,ImageDraw
 from math import sin,cos,pi
@@ -124,3 +124,81 @@ for i,(name,sub,bg,letter) in enumerate(signs):
  tile=board.resize((512,128),Image.Resampling.LANCZOS)
  atlas.paste(tile,(i%4*512,i//4*128))
 atlas.save(sys.argv[1])
+
+if len(sys.argv)<3:
+ sys.exit(0)
+# Four original railway-poster landscapes. Use the same lettering on bus
+# stops, route diagrams, route badges and the white enamel speed plaques.
+page=Image.new('RGB',(2048,2048))
+scale=1024
+ink='#153443'
+ivory='#FFF3DD'
+lines=['#045A86','#B8472E','#0D7252','#E6A93C']
+for j in range(16):
+ k=j%4
+ plate=Image.new('RGB',(scale,scale),ivory)
+ p=ImageDraw.Draw(plate)
+ if j<4:
+  sea=k%2==0
+  sky=['#DC6943','#76BEB9','#E9B964','#4486A6'][k]
+  dark=['#144457','#265659','#305153','#34435B'][k]
+  mid=['#AC5045','#379391','#4B7E83','#997975'][k]
+  p.rectangle((0,0,1024,1024),fill=sky)
+  cx=411+k*83;cy=428;r=210 if sea else 184
+  p.ellipse((cx-r,cy-r,cx+r,cy+r),fill=ivory)
+  for x in (124,844,783):
+   y=187+(x*19+j*42)%173
+   p.line((x-42,y,x,y+11,x+42,y-3),width=6,fill=dark)
+  if sea:
+   p.rectangle((0,457,1024,824),fill=mid)
+   for t in range(12):
+    x=cx+sin(t*2.14)*47;y=468+t*25;w=149-t*11
+    p.line((x-w,y,x+w,y),fill=ivory,width=7)
+   for x,y,f in ((736,627,1),(213,567,.53),(302,496,.21)):
+    p.polygon([(x,y-17*f),(x+156*f,y-22*f),(x+127*f,y),(x+24*f,y)],fill=dark)
+    p.polygon([(x+85*f,y-183*f),(x+85*f,y-33*f),(x+6*f,y-33*f)],fill=ivory)
+    p.polygon([(x+93*f,y-153*f),(x+93*f,y-36*f),(x+156*f,y-36*f)],fill='#FFAD54')
+   p.polygon([(0,841),(0,540),(180,619),(316,699),(415,747),(722,766),(1024,830)],fill=dark)
+  else:
+   for x in (50,701,380):
+    y=241+(x*21+j*16)%115
+    p.polygon([(x-532,756),(x-50,y+64),(x,y),(x+340,669),(x+533,769)],fill=mid)
+    p.polygon([(x-171,y+176),(x,y),(x+107,y+135),(x+47,y+95),(x+30,y+107),(x-38,y+65)],fill=ivory)
+   p.polygon([(0,444),(350,648),(638,578),(1024,469),(1024,883),(0,872)],fill=dark)
+   for m in range(26):
+    x=m*42;y=581+sin(m*.17)*144;h=77+(m*71)%206
+    p.polygon([(x-68,y+98),(x,y-h*.48),(x+68,y+98)],fill=dark)
+    p.polygon([(x-52,y+16),(x,y-h*.9),(x+52,y+16)],fill=dark)
+  p.rectangle((0,777,1024,1024),fill=dark)
+  line(p,['RIVIERA','VALBIANCA','CIOTTOLI','MONTELLO'][k],96,512,78,858,ivory,.134,3.7)
+  line(p,'VALDORIA',61,512,827,755,ivory,.113,8.31)
+  line(p,'V I A G G I',24,512,930,559,'#F5C065',.136)
+  p.rectangle((25,21,999,1003),outline=ivory,width=6)
+ elif j<8:
+  p.rectangle((0,0,1024,169),fill=lines[k])
+  line(p,'LINEA '+str(k+1),74,512,44,903,ivory)
+  line(p,'RETE URBANA',38,512,221,922,ink)
+  for m in range(4):
+   y=335+m*99;step=92+m*5
+   p.line((80,y,296,y,396,y+61,705,y+61,796,y,921,y),fill=lines[m],width=19)
+   for n in range(9):
+    x=104+n*step;b=y+(61 if n>=3 and n<7 else 0)
+    p.ellipse((x-14,b-14,x+14,b+14),fill=ivory,outline=ink,width=6)
+  for m in range(4):
+   y=786+m*51
+   line(p,'0'+str(6+m)+'    10   25   40   55',33,512,y,901,ink,.154)
+ elif j<12:
+  p.rectangle((0,0,1024,1024),fill=lines[k])
+  p.rounded_rectangle((34,34,990,990),radius=81,outline=ivory,width=22)
+  p.rounded_rectangle((167,130,857,633),radius=87,fill=ivory)
+  p.rounded_rectangle((231,219,793,454),radius=44,fill=lines[k])
+  for x in (303,721):
+   p.rounded_rectangle((x-67,587,x+67,714),radius=28,fill=ivory)
+   p.ellipse((x-44,484,x+44,572),fill=lines[k])
+  line(p,'BUS  '+str(1+k),131,512,769,769,ivory,.16)
+ else:
+  p.ellipse((17,17,1007,1007),fill='#BF261D')
+  p.ellipse((112,112,912,912),fill='#FCFBF0')
+  line(p,['30','50','70','90'][k],322,512,351,567,'#232A2D',.151,2)
+ page.paste(plate.resize((512,512),Image.Resampling.LANCZOS),(j%4*512,j//4*512))
+page.save(sys.argv[2])

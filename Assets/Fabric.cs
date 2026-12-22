@@ -53,6 +53,18 @@ public partial class Rivals {
    V f=b-a;var axis=Q.LookRotation(f,Abs(f.normalized.y)>.987f?V.right:V.up);
    Box(mat,c,(a+b)*.5f,new V(w,h,f.magnitude+.014f),axis);
   }
+  public void Disc(int mat,int tint,V point,V right,V up,float radius,int edges=24){
+   var n=V.Cross(up,right).normalized;
+   int start=xyz.Count;
+   for(int j=-1;j<edges;j++){
+    float a=2*PI*j/edges;
+    float x=j==-1?0:Cos(a),y=j==-1?0:Sin(a);
+    xyz.Add(point+right*(radius*x)+up*(radius*y));
+    norms.Add(n);paint.Add(Pigment(tint));tex.Add(new W(.5f+x*.5f,.5f+y*.5f,mat,0));
+    if(j<0)continue;
+    tri.Add(start);tri.Add(start+1+(j+1)%edges);tri.Add(start+1+j);
+   }
+  }
   public Mesh Finish(string name){
    if(xyz.Count==0)return null;
    var m=new Mesh{name=name};
@@ -113,7 +125,7 @@ public partial class Rivals {
  }
  void OpenShops(){
   var material=new Material(Resources.Load<Shader>("Townscape")){enableInstancing=true};
-  string[] source={"Shopfront","Interiors","ClayBrick","Rooftile","Limewall","QuayStone","DeckConcrete","PineBark","CrackedYard"};
+  string[] source={"Shopfront","Interiors","CityPosters","ClayBrick","Rooftile","Limewall","QuayStone","DeckConcrete","PineBark","CrackedYard"};
   foreach(string map in source)material.SetTexture("_"+map,Resources.Load<Texture2D>(map));
   mats["Townscape"]=facadePaint=material;
   var detail=mats["Town trim"]=new Material(material);

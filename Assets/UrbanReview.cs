@@ -44,6 +44,16 @@ public partial class Rivals{
    FrameAt(at+new V(-282,116,-207),at+V.up*15,64);
    ReviewCapture("skyline"+light);
   }
+  Ensure(shelters>14&&speedPosts>135&&powerPoles>47,"transit coverage");
+  foreach(int light in new[]{0,1,4}){
+   yield return SetScene(stopCheck+stopFront*14,-stopFront,light);
+   FrameAt(stopCheck+stopFront*9+V.Cross(V.up,stopFront)*5+V.up*1.79f,stopCheck+V.up*1.391f,35);
+   ReviewCapture("bus"+light);
+  }
+  var sign=barriers.Find(v=>v.kind=="speed"&&(Flat(speedCheck)-v.p).sqrMagnitude<.01f);
+  yield return SetScene(speedCheck+sign.forward*16,-sign.forward,0);
+  FrameAt(speedCheck+sign.forward*6+V.up*1.39f,speedCheck+V.up*2.206f,28);
+  ReviewCapture("limit");
   var node=junctions.Find(a=>a.phase!=0);
   for(int k=0;k<3;k++){
    var pt=node.center-V.right*22-V.forward*5;
