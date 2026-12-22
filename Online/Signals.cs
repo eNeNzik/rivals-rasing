@@ -5,10 +5,11 @@ sealed partial class Host {
  sealed class Approach {
   public int node=-1,blockId;
   public float toGate,line,wait,scan,held,retry,nextStop,reroute;
-  public bool turning,open,admitted,inside;
+  public bool turning,open,admitted,inside,linked;
+  public float sharedLength;
   public float speedLimit=float.MaxValue;
   public void Reset(int id){
-   node=id;blockId=0;wait=scan=held=retry=reroute=0;open=admitted=turning=inside=false;
+   node=id;blockId=0;linked=false;sharedLength=0;wait=scan=held=retry=reroute=0;open=admitted=turning=inside=false;
   }
  }
  readonly record struct Throat(Street incoming,int sign);
@@ -48,6 +49,16 @@ sealed partial class Host {
  void IndexSignals(){
   var arms=world.roads.SelectMany(r=>r.options.Select(t=>(road:streets[r],t.node,t.enter))).Distinct().ToLookup(p=>p.node);
   junctions=Enumerable.Range(0,arms.Max(n=>n.Key)+1).Select(_=>new Crossing()).ToArray();
+  // Roads which share two distinct crossings over a short distance
+  // also share pavement between them. Give the entire short block one
+  // arbiter, so neither end sends a car towards an occupied throat.
+  var pairs=new Dictionary<(int,int),RRPath>();
+  foreach(var r in world.roads)foreach(var a in r.options)foreach(var b in r.options){
+   if(a.node>=b.node||Abs(a.enter-b.enter)>=44)continue;
+   var key=(a.node,b.node);
+   if(pairs.TryGetValue(key,out var first)&&first!=r)junctions[b.node]=junctions[a.node];
+   else pairs[key]=r;
+  }
   foreach(var r in world.roads)foreach(var item in r.options)foreach(int sign in (ReadOnlySpan<int>)[-1,1]){
    // A shared node may contain arms without a direct turn between them.
    // Project every crossing exit onto the incoming lane. Both the waiting
@@ -146,9 +157,9 @@ sealed partial class Host {
   var old=(j.node,j.next,j.direction,j.entry,j.exit,j.remaining,j.cornerLimit,a.blockId);
   var current=j.road;
   bool turning=a.turning;
-  if(turning&&Room(current,j.metres,b.sign)>a.toGate+24){
+  if(turning&&Room(current,j.metres,b.sign)>a.toGate+a.sharedLength+24){
    j.node=-1;j.next=null;j.remaining=j.cornerLimit=float.MaxValue;
-   if(ClearExit(b,cars,from,a.toGate+14)){
+   if(ClearExit(b,cars,from,a.toGate+a.sharedLength+14)){
     // SelectBranch ignores the current turn within the last 23 m.
     // Keep a legal exit at a future end of the road.
     SelectBranch(b,a.node);
@@ -207,10 +218,19 @@ sealed partial class Host {
     var t=Nearest(j,b.sign,out a.toGate);
     if(t==null){a.Reset(-1);continue;}
     if(a.node!=t.node){
+     bool clearing=a.node>=0&&junctions[t.node]==junctions[a.node]&&a.inside;
      a.Reset(t.node);a.line=stopLines[(t,b.sign)];a.nextStop=NextStop(j.road,t,b.sign);
+     a.linked=clearing;
+     foreach(var next in j.road.path.options){
+      float span=(next.enter-t.enter)*b.sign;
+      if(next.node!=a.node&&span>0&&span<44&&junctions[next.node]==junctions[a.node])a.sharedLength=span;
+     }
     }
     a.turning=j.node==a.node&&j.next!=null;
-    if(!a.turning&&a.nextStop<65){
+    // The decision is made before the turn-in point, including the
+    // extra approach length of an acute turn.
+    if(a.turning)a.line=Max(a.line,a.toGate-j.remaining+1.45f);
+    if(!a.turning&&a.nextStop<65&&a.sharedLength==0){
      float space=Max(1.5f,a.toGate+a.nextStop-.7f);
      a.speedLimit=Max(4.8f,Sqrt(14*space));
     }
@@ -219,8 +239,8 @@ sealed partial class Host {
     a.turning=true;
    }
    if(a.node<0)continue;
-   a.inside=j.bending||a.toGate<a.line-2;
-   if(j.bending?j.metres>j.arc.length*.72f:a.toGate< -1){
+   a.inside=j.bending||a.linked||a.toGate<5||a.toGate<a.line-2&&(a.admitted||a.inside);
+   if(j.bending?j.metres>j.arc.length*.72f:a.toGate< -1&&a.sharedLength==0){
     RetainExit(junctions[a.node],b);continue;
    }
    if(!a.inside){
@@ -229,7 +249,7 @@ sealed partial class Host {
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
     if(a.scan<=0){
      float from=a.toGate-Min(24,a.line)+2;
-     float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12;
+     float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12+a.sharedLength;
      a.open=ClearExit(b,cars,from,end)||Detour(b,cars,from);
      a.scan=a.open?.16f:.29f;
     }
@@ -248,7 +268,7 @@ sealed partial class Host {
    var a=b.approach;
    if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
-   bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road;
+   bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road&&first.approach.node==a.node;
    bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&junctions[a.node].Blocking(b)==null;
    a.held=ready&&b.car.speed<.25f?a.held+dt:0;
    if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
