@@ -73,7 +73,7 @@ public partial class Rivals {
    if(mode==0)Ensure(!roadGlow,"day release");
    FrameAt(Ground(XZ(374.6f,97.72f),1.16f),Ground(XZ(386,98.5f),.76f),40);
    ReviewCapture("brakes"+mode);
-   FrameAt(Ground(XZ(397,84),14.21f),Ground(XZ(392.4f,98)),76);
+   FrameAt(Ground(XZ(389,94),18.21f),Ground(XZ(392.4f,98)),82);
    ReviewCapture("fromAbove"+mode);
    queue.rig.brakeSignal=false;
    for(int i=0;i<20;i++)queue.rig.Motion(queue,12,0,1/130f);
@@ -83,6 +83,7 @@ public partial class Rivals {
    EmptyStreet();
   }
   yield return SetScene(road[1],Forward(1),4);
+  for(int i=0;i<12;i++)yield return null;
   var f=Flat(Forward(1)).normalized;
   var g0=car.rig;
   var lamp=g0.bulb[0];

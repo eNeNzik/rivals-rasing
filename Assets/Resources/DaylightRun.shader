@@ -25,7 +25,7 @@ Shader "Valdoria/Running lights" {
     o.p=mul(UNITY_MATRIX_P,float4(center,1));
     float reach=(_RRQuality<.5?102:(_RRQuality<1.5?171:263))*(1-.42*fog);
     float peak=smoothstep(.38,1,facing);
-    float gain=(.053*step(.086,facing)+.947*peak*peak)*smoothstep(1.27,4.21,d);
+    float gain=(.053*smoothstep(.086,.26,facing)+.947*peak*peak)*smoothstep(1.27,4.21,d);
     float haze=1-smoothstep(reach*.51,reach,d);
     o.color=float4(v.color.rgb*(gain*haze),head);
     o.corner=v.texcoord.xy;

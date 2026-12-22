@@ -81,8 +81,8 @@ float3 rrSpec(float3 n,float3 v,float3 l,float rough,float3 baseF){
  float g=.25/((nv*(1-k)+k)*(nl*(1-k)+k));
  return min(18.0,d*g)*(baseF+(1-baseF)*rr5(1-vh))*nl;
 }
-UNITY_DECLARE_TEX2D(_RRStreets);
-UNITY_DECLARE_TEX2D_NOSAMPLER(_RRTrafficLight);
+UNITY_DECLARE_TEX2D_NOSAMPLER(_RRStreets);
+UNITY_DECLARE_TEX2D(_RRTrafficLight);
 float4 _RRCover;
 float4 _RRStreetOrigin;
 float3 rrPavementLight(float3 p,float3 n){
@@ -92,7 +92,7 @@ float3 rrPavementLight(float3 p,float3 n){
  float2 limit=abs(coord-.5);
  float edge=1-smoothstep(.344,.487,max(limit.x,limit.y));
  if(edge<.001)return 0;
- float4 watt=UNITY_SAMPLE_TEX2D_LOD(_RRStreets,coord,0);
+ float4 watt=UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRStreets,_RRTrafficLight,coord,0);
  float3 lamp=watt.r*float3(1.45,.85,.345)+watt.g*float3(.66,.81,1.15);
  float h=watt.b*510-p.y;
  float reach=smoothstep(-2.5,1.67,h)*(1-smoothstep(12,25,h));
@@ -124,7 +124,7 @@ float3 rrOtherLights(float3 world,float3 normal){
  float2 pad=abs(coord-.5);
  float edge=1-smoothstep(.386,.489,max(pad.x,pad.y));
  if(edge<=0)return 0;
- float4 spot=UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRTrafficLight,_RRStreets,coord,0);
+ float4 spot=UNITY_SAMPLE_TEX2D_LOD(_RRTrafficLight,coord,0);
  float lampY=(spot.a-.5)*112+_RRCover.w;
  float dy=world.y-lampY;
  float cutoff=(1-smoothstep(1.26,3.07,abs(dy)))*(1-smoothstep(.441,1.06,dy));

@@ -137,8 +137,17 @@ public partial class Rivals {
   float mode=Clamp01(nightLight+amberLight*.41f+RainGlow);
   bool lit=driving&&car!=null&&car.rig!=null&&world.gameObject.activeInHierarchy;
   Shader.SetGlobalVector("_RRBeamPair",F.zero);
+  if(lit){
+   var own=car.rig;
+   for(int k=2;k<4;k++){
+    V place=own.frame.TransformPoint(own.bulb[k]);
+    float intensity=wrecked?0:own.stop*own.filaments[k];
+    Shader.SetGlobalVector(k==2?"_RRTailR":"_RRTailL",new F(place.x,place.y,place.z,intensity));
+   }
+  }
   if(!lit||mode<.001f&&tunnelRange.y<=0){
    if(roadGlow||lampGlass&&lampGlass.enabled)ReleaseBeams();
+   if(litCount>0){System.Array.Clear(litCars,0,litCount);litCount=0;}
    return;
   }
   V center=loc+drawResidual;
@@ -147,7 +156,7 @@ public partial class Rivals {
   // when the driver's chassis idles over a static line of traffic.
   float pixel=span/(quality==2?768:quality==1?512:256);
   center.x=Round(center.x/pixel)*pixel;center.z=Round(center.z/pixel)*pixel;
-  litCount=0;
+  System.Array.Clear(litCars,0,litCount);litCount=0;
   Gather(car);
   foreach(var b in rivals)Gather(b);
   foreach(var b in commuters)Gather(b);
@@ -160,7 +169,7 @@ public partial class Rivals {
   }
   void Shine(Vehicle v){
    var g=v.rig;
-   if(g.local?wrecked:v.hp<=0)return;
+   if(g.local?wrecked:v.hp<=0||v.charred)return;
    float dist=(v.position-center).sqrMagnitude;
    bool project=dist<span*span*.41f;
    float amount=Max(mode,g.local?insidePass:InShelter(v.position)?1:0);
@@ -179,7 +188,7 @@ public partial class Rivals {
     Color c=front?tint:new Color(1,.055f,.019f);
     float rear=.23f+.94f*g.stop;
     Color bulb=c*(gain*(front?1:rear));
-    runningBulbs.Quad(lens,lens,new F(1,-1,front?1:0,g.local?1:0),new F(1,1,front?1:0,g.local?1:0),axis,bulb);
+    runningBulbs.Quad(lens,lens,new F(1,-1,front?1:0,0),new F(1,1,front?1:0,0),axis,bulb);
     if(!project)continue;
     float slope=Clamp((front?1:-1)*f.y,-.3f,.3f);
     if(front&&g.local){

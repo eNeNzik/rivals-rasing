@@ -30,6 +30,7 @@ Shader "Valdoria/Regional terrain" {
    #include "Lighting.cginc"
    #include "AutoLight.cginc"
    #include "../ValdoriaLight.cginc"
+   float4 _RRTailR,_RRTailL;
    sampler2D _RoadTex,_Second,_RoadRelief,_RoadMicro,_Walk,_Gravel,_Sand;
    UNITY_DECLARE_TEX2D(_Meadow);
    sampler2D _Heather,_Rock,_RockRelief,_Snow;
@@ -358,11 +359,13 @@ Shader "Valdoria/Regional terrain" {
      }
     }
     float3 result=rrGamma(color);
-    if(_RRCar.w>0){
-     float2 to=p.xz-_RRHead.xy;
-     float2 trail=float2(abs(dot(to,float2(_RRHead.w,-_RRHead.z)))-.67,dot(to,_RRHead.zw)+2.61);
-     float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-_RRCar.x)*.39);
-     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.173+.527*rainfall+.21*_RRClimate.x);
+    if(_RRTailR.w+_RRTailL.w>0){
+     float2 delta=p.xz-_RRHead.xy;
+     float4 socket=dot(delta,float2(_RRHead.w,-_RRHead.z))<0?_RRTailL:_RRTailR;
+     float2 rel=p.xz-socket.xz;
+     float2 trail=float2(dot(rel,float2(_RRHead.w,-_RRHead.z)),dot(rel,_RRHead.zw)+.27);
+     float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-socket.y+.7)*.62);
+     result+=shine*float3(1,.052,.009)*socket.w*(.155+.403*rainfall+.092*_RRClimate.x);
     }
     return float4(rrFog(rrTone(result),v,dist),1);
    }
