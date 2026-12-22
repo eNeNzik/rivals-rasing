@@ -92,7 +92,9 @@ public partial class Rivals {
  void Dent(Vehicle subject,ref Mesh panel,ref V[] undamaged,V normal,V f,float axle,float force,float damage,bool effects=true){
   if(!panel){
    var mf=subject.rig.panels.transform.GetComponent<MeshFilter>();
-   panel=mf.mesh;undamaged=panel.vertices;panel.MarkDynamic();
+   // Impacts are discrete. An unchanged dynamic buffer is exceptionally
+   // expensive to reuse across depth, reflection and cascaded shadow passes.
+   panel=mf.mesh;undamaged=panel.vertices;
   }
   var g=subject.rig;
   V n=Q.Inverse(Q.LookRotation(f))*normal;
