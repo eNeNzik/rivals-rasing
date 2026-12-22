@@ -11,6 +11,7 @@ public partial class Rivals {
  [Serializable] class FrameReport {
   public int preset,weather,cars,frames,seed,width,height,collections;
   public int slowest,streetDrawn,treeDrawn;
+  public double drainMs,steadyLow1,steadyMaxMs;
   public double meanSubmitMs,meanRenderMs,meanWaitMs,slowSimMs,slowSubmitMs,slowRenderMs,slowWaitMs;
   public double fps,low1,meanMs,p95Ms,p99Ms,maxMs,meanSimMs,gcMarkersMs,cpuSeconds,wallSeconds;
   public long beginUtc,endUtc,rss,managed,nativeAndManaged,graphicsEstimate;
@@ -79,12 +80,15 @@ public partial class Rivals {
  IEnumerator MeasureClient(){
   holding=true;naming=false;Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
   bool stress=ReviewOption("-rrstress");
-  int n=stress?800:600;
+  bool isolates=stress&&ReviewOption("-rrisolate");
+  const int block=60,phases=8;
+  long blockAt=0;
+  int n=isolates?block*phases:stress?800:600;
   float[] times=new float[n];
   var collector=Recorder.Get("GC.Collect");
   if(collector!=null&&collector.isValid)collector.enabled=true;
   using var proc=Process.GetCurrentProcess();
-  for(int test=0;test<4;test++){
+  for(int test=isolates?3:0;test<4;test++){
    quality=test==0?0:test==1?1:2;weather=test==3?3:0;range=1;
    if(stress){
     quality=test==0?0:2;range=test==0?0:3;
@@ -127,13 +131,31 @@ public partial class Rivals {
    double peak=0;
    long start=BenchTimer.GetTimestamp(),previous=start,logic=0,draw=0,render=0,stall=0;
    for(int i=0;i<n;i++){
+    int phase=i/block;
+    if(isolates&&i%block==0){
+     int detailed=0;
+     for(int k=0;k<salvage.Count;k++){
+      var car=salvage[k];
+      int mode=phase==2?0:phase==3?1:phase==4?(k<6?0:1):-1;
+      car.detail.ForceLOD(mode);
+      if(mode==0||mode<0&&car.rig.panels.isVisible)detailed++;
+     }
+     flame.GetComponent<Renderer>().enabled=ash.GetComponent<Renderer>().enabled=phase!=5;
+     QualitySettings.shadows=phase==6?ShadowQuality.Disable:ShadowQuality.All;
+     Debug.Log("ISOLATE_START phase="+phase+" close="+detailed+" bias="+QualitySettings.lodBias+" size="+salvage[0].detail.size);
+    }
+    if(isolates&&phase==7){
+     Shader.SetGlobalInt("_RRHotCount",0);
+     if(grading)grading.spots=0;
+    }
+    if(isolates&&i%block==8){Drain();blockAt=BenchTimer.GetTimestamp();}
     long before=BenchTimer.GetTimestamp();
     if(stress)LoadStep(test,i);
     else{
      var target=Along(dist[index]+22,1,out _);
-    float err=V.SignedAngle(Quaternion.Euler(0,angle,0)*V.forward,target-loc,V.up);
-    Fall(1f/60);
-    Sim(1f/60,actual<32?1:0,Mathf.Clamp(err*.084f,-1,1),false,false);
+     float err=V.SignedAngle(Quaternion.Euler(0,angle,0)*V.forward,target-loc,V.up);
+     Fall(1f/60);
+     Sim(1f/60,actual<32?1:0,Mathf.Clamp(err*.084f,-1,1),false,false);
     }
     if(wrecked)throw new Exception("Benchmark driver wrecked");
     Ensure(float.IsFinite(loc.x+loc.z+actual),"benchmark finite");
@@ -141,7 +163,23 @@ public partial class Rivals {
     DrawWildland(cam);long submitted=BenchTimer.GetTimestamp();
     cam.Render();long done=BenchTimer.GetTimestamp();
     yield return null;
-    if(i==n-1)Drain();
+    if(isolates&&i%block==block-1){
+     Drain();
+     double ms=(BenchTimer.GetTimestamp()-blockAt)*unit/(block-8);
+     Debug.Log(FormattableString.Invariant($"ISOLATE_TIME phase={phase} ms={ms:F3}"));
+     string export=System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,"../Tests/Incident"));
+     System.IO.Directory.CreateDirectory(export);
+     var pixels=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
+     var target=RenderTexture.active;RenderTexture.active=frame;
+     pixels.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0,false);
+     RenderTexture.active=target;
+     System.IO.File.WriteAllBytes(System.IO.Path.Combine(export,"Fire"+phase+".png"),pixels.EncodeToPNG());
+     Destroy(pixels);
+    }
+    if(i==n-1){
+     long flushAt=BenchTimer.GetTimestamp();
+     Drain();result.drainMs=(BenchTimer.GetTimestamp()-flushAt)*unit;
+    }
     long stamp=BenchTimer.GetTimestamp();
     times[i]=(float)((stamp-previous)*unit);previous=stamp;
     logic+=after-before;draw+=submitted-after;render+=done-submitted;stall+=stamp-done;
@@ -164,6 +202,12 @@ public partial class Rivals {
    result.meanSubmitMs=draw*unit/n;result.meanRenderMs=render*unit/n;result.meanWaitMs=stall*unit/n;
    if(stress&&test==3)Ensure(loadHits==24,"simultaneous impacts "+loadHits);
    if(stress)Debug.Log("RR_STRESS case="+test+" distance="+(test<2?n*1.5f:0)+" hits="+loadHits);
+   // Keep the legacy metric inclusive of the final synchronous GPU readback.
+   // Separate it from ordinary frame pacing, without discarding simulation spikes.
+   var cadence=(float[])times.Clone();
+   cadence[n-1]=Mathf.Max(0,cadence[n-1]-(float)result.drainMs);
+   Array.Sort(cadence);result.steadyLow1=1000/cadence.Skip(n-n/100).Average();
+   result.steadyMaxMs=cadence[n-1];
    Array.Sort(times);result.low1=1000/times.Skip(n-n/100).Average();
    result.p95Ms=times[n*95/100-1];result.p99Ms=times[n*99/100-1];result.maxMs=times[n-1];
    Ensure(rendered==n,"offscreen camera render count");
