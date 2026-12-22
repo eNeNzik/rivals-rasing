@@ -168,8 +168,28 @@ sealed partial class Host {
   }
   ai.Clear();
  }
+ void TestPinnedLamp(){
+  var road=TestStreet();
+  foreach(int kind in new[]{1,2}){
+   ai.Clear();
+   var b=TestDriver(road,kind,20,2.55f,0,0);
+   var others=Collect();
+   var part=new RRPoint{id=int.MaxValue,kind="lamp",x=14995,z=15023.5f};
+   Topple(part,V.UnitX,8,new RRCar{id=-15},-2);
+   DebrisStep(.2f,0);
+   var shaft=broken[part.id];var initial=shaft.centre;
+   for(int i=0;i<480;i++){
+    DriveBot(b,others,1/60f,i/60d);DebrisStep(1/60f,i/60d);
+    if(i==120)RequireDrive(b.car.z<15020.3f,"no instant pole push class "+kind);
+   }
+   float disp=V.Distance(initial,shaft.centre);
+   RequireDrive(kind==1?disp<.01f:disp>.2f&&b.car.z>15030,$"boxed pole class {kind} shift={disp:F2} z={b.car.z}");
+   broken.Remove(part.id);movingParts.Remove(shaft);debrisCells[shaft.cell].Remove(shaft);changes.Remove(shaft);
+  }
+  ai.Clear();
+ }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();
  }
 }
 static partial class NetChecks {

@@ -16,7 +16,7 @@ sealed partial class Host {
  sealed class Reflex {
   public readonly Claim reservation=new();
   public float stopped,reverseLock,frustration,react,evade,evadeTarget,mergeWait;
-  public double checking;
+  public double checking,looseUntil;
   public int leader,stops,attempts,threat;
   public float service;
   public double alert;

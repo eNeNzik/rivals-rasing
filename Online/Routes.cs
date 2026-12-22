@@ -85,6 +85,7 @@ sealed partial class Host {
   float goal=b.response.evade>0?b.response.evadeTarget:b.passing?b.avoid:b.response.service;
   float wanted=Min(Min(b.limit,b.speed),b.approach.speedLimit);
   TechniqueStep(b,along,p,dt,t,ref goal,ref wanted);
+  if(!civil&&!racing&&b.response.looseUntil>t)wanted=Min(wanted,3.6f);
   var spec=Specs(c);
   float wear=1-Math.Clamp(c.hp/(civil?.51f:1),0,1);
   wanted=Min(wanted,(racing?Max(spec.speed,b.speed):b.speed)*(1-.17f*wear)+(c.boost?9:0));

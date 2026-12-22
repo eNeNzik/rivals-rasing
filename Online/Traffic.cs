@@ -134,9 +134,17 @@ sealed partial class Host {
    }
    gap=o.ahead;speed=o.speed;reach=o.reach;leader=o.car;
   }
+  // A driver knocked into a pole may find the shaft already under
+  // the nose, too close even to steer away. After trying to pass,
+  // a free-roaming racer can gently displace it. Continue checking
+  // the full lane for walls, vehicles and wrecks during that crawl.
+  if(!civil&&!racing&&r.leader==int.MinValue&&r.stopped>2.6f+r.cautious&&!b.passing)
+   r.looseUntil=r.now+3.7;
+  bool crawl=!civil&&!racing&&r.looseUntil>r.now;
   for(float s=2;s<Min(gap,Min(75,range));s+=2.2f){
    V center=Ahead(b,p,s,out var f);
-   if(!StaticBlock(b,center+Right(f)*line,f))continue;
+   V sample=center+Right(f)*line;
+   if(crawl?!SolidCar(sample,f,spec):!StaticBlock(b,sample,f))continue;
    gap=s+spec.half;reach=spec.half+.55f;speed=0;trackBlock=true;leader=null;break;
   }
   int observed=leader?.id??(trackBlock?int.MinValue:0);
