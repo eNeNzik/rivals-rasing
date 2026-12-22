@@ -37,8 +37,26 @@ public partial class Rivals {
   float low=Atan(lo*focal)-left,high=Atan(hi*focal)-right;
   float target=Atan(focal*(lo+hi)*.5f)-.77f*(left+right)*.5f;
   float yaw=Clamp(target,low,Max(low,high));
-  cam.fieldOfView=2*Atan(focal)*Rad2Deg;
   lens.Rotate(0,-yaw*Rad2Deg,0,Space.Self);
+  // Keep the near bumper out of the join and workshop buttons.
+  inverse=Quaternion.Inverse(lens.rotation);
+  float bottom=0,top=0;
+  for(int j=0;j<8;j++){
+   bool upper=(j&2)!=0;
+   V corner=new V(spec.width*((j&1)==0?-1:1),upper?1.54f:.007f,
+                   spec.half*(upper?.63f:1.006f)*((j&4)==0?-1:1));
+   V eye=inverse*(corner-lens.position);
+   float y=Atan2(eye.y,eye.z);
+   top=Max(top,y);bottom=Max(bottom,-y);
+  }
+  float baseline=workshop?.645f:.451f;
+  float t=Atan(.698f*s*focal),b=Atan(baseline*s*focal);
+  if(top+bottom>t+b)focal*=1.034f*(top+bottom)/(t+b);
+  float tilt=Max(0,bottom-Atan(baseline*s*focal));
+  // Protect the outside wing as pitch changes perspective.
+  focal*=1+tilt*vertical;
+  lens.Rotate(tilt*Rad2Deg,0,0,Space.Self);
+  cam.fieldOfView=2*Atan(focal)*Rad2Deg;
  }
  void GarageOrbit(){
   if(settings){garageDrag=false;return;}

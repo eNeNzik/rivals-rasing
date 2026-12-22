@@ -18,8 +18,9 @@ public partial class Rivals {
      V local=new V(CarSpec.width*((k&1)==0?-1:1),(k&2)==0?.05f:1.5f,CarSpec.half*((k&4)==0?-1:1));
      V v=cam.WorldToViewportPoint(local);
      float x=800+(v.x-.5f)*units*2*cam.aspect;
-     Ensure(v.z>0&&v.y>.006f&&v.y<.994f&&x>(workshop?626:559)&&x<1572,
-      $"garage fit {selected} aspect={shape} camera={cam.transform.position} label={x} y={v.y}");
+     float y=450+(.5f-v.y)*units*2;
+     Ensure(v.z>0&&v.y>.006f&&v.y<.994f&&(workshop||x>897||y<674)&&x>(workshop?626:559)&&x<1572,
+      $"garage fit {selected} aspect={shape} camera={cam.transform.position} label={x} y={y}");
     }
     framedViews++;
    }
