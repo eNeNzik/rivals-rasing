@@ -121,7 +121,7 @@ internal static class RRWeather {
 [Serializable] public class RRPacket {
  public RRVelocity after;
  public long mask;
- public const int Protocol=5,Map=5,Content=4;
+ public const int Protocol=5,Map=5,Content=5;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
  public int protocol,map,content,id,n,k,v,seq,epoch,gate,rank,home,race,level,weather,tier;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;

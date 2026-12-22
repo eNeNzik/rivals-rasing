@@ -28,7 +28,7 @@ specs=[
     ["M4","BMW M4","Competition",17400,62,9.1,1.1,"32A578",2.38,1.43,0.95,1.35,0.981,8],
     ["R8","Audi R8","V10",21500,66,9.8,1.12,"AAADB9",2.17,1.33,0.827,1.19,1.01,5],
     ["Carrera","Porsche 911","Carrera S",25500,68,10.15,1.16,"2E92E4",2.235,1.23,0.87,1.25,0.967,10],
-    ["Huracan","Lamborghini Huracán","EVO",32000,72,10.8,1.13,"B5E322",2.215,1.312,0.803,1.128,1.025,5]
+    ["Huracan","Lamborghini Huracán","EVO",32000,72,10.8,1.13,"B5E322",2.225,1.31,.765,1.165,.957,5]
 ]
 # A-pillar foot and roof joint, C-pillar roof joint and deck joint.
 stations=[
@@ -37,7 +37,7 @@ stations=[
     (-1.06,-.16,.526,1.647),(-1.22,-.42,.788,1.635),
     (-1.02,-.047,.41,1.755),(-1.025,-.066,.556,1.954),
     (-1.15,-.171,.679,1.875),(-1.47,-.32,.402,1.448),
-    (-1.047,-.14,.362,1.877),(-1.568,-.259,.324,1.512)]
+    (-1.047,-.14,.362,1.877),(-1.206,-.168,.42,1.53)]
 # Half length, width, axle, cowl, height, four stations.
 civil_specs = {
     'Metro':    (1.87, .826, 1.17, .921, 1.45, -1.17, -.45, .93, 1.63),
@@ -75,7 +75,7 @@ details=[
  (.749,1.003,.121,.147,.156,.349,.279,.266,.76, 'kidney','claw','razor'),
  (.656,.899,.124,.233,.173,.341,.277,.26,.735, 'shield','wedge','pixel'),
  (.55,.832,.166,.258,.263,.345,.274,.264,.714, 'twin','oval','targa'),
- (.524,.833,.133,.275,.163,.341,.279,.265,.717, 'blade','y','chevron'),
+ (.391,.838,.089,.228,.163,.33,.305,.254,.72, 'blade','y','chevron'),
 ]
 # Compact van, city taxi, crossovers, electric car, saloons and light trucks
 # use different wheel, centre of mass, roof, greenhouse and fascia sections.
@@ -486,7 +486,8 @@ class Coach:
         # to the same edge loops as the swept bonnet or tailgate.
         self.cross=lin(-1,1,n(38,14,6,24))
         for k in sides:
-            m.grid(BODY,[[self.surf(k,u,f) for u in self.cross] for f in unit(n(13,5,2))],k*Y)
+            if k<0 and self.name=='Huracan':self.frontBay()
+            else:m.grid(BODY,[[self.surf(k,u,f) for u in self.cross] for f in unit(n(13,5,2))],k*Y)
             y=k*self.a
             ledge=[self.wing(-1,y,f) for f in unit(n(7,3,1))[:-1]]+[self.D(y,u) for u in self.cross]+[self.wing(1,y,f) for f in unit(n(7,3,1))[::-1][1:]]
             base=[]
@@ -694,7 +695,7 @@ class Coach:
                 if self.van:
                     m.sweep(EDGE,[self.S(k,y,.805,.006) for y in lin(.312,self.a-.34,16)],.018,5)
                 # Joint line along the rolled edge of the bonnet.
-                if self.start>-.16-self.a+.18:
+                if self.name!='Huracan' and self.start>-.16-self.a+.18:
                     pts=[self.D(y,k*(.806+.032*t))+.003*Z for t,y in zip(unit(18),lin(-self.a+.039,self.start,18))]
                     m.sweep(LINE,pts,.003,4)
                 if self.name in ('GR86','M4','Mustang','Charger','WRX','Civic','Z370','Mazda'):
@@ -704,8 +705,10 @@ class Coach:
             if not self.far:
                 anchor=self.pane(k,self.start+.293,.159)
                 pos=anchor+V((.198*k,.045,.042 if self.tall else .056))
+                if self.name=='Huracan':pos=V((.999*k,anchor.y+.089,anchor.z+.059))
                 mirror=self.part('MirrorL' if k>0 else 'MirrorR',anchor)
                 size=V((.238,.155,.128)) if not self.tall else V((.253,.163,.218))
+                if self.name=='Huracan':size=V((.23,.153,.099))
                 tilt=Q(Z,-.219*k)
                 mirror.sweep(CAB,[anchor-X*k*.048,anchor+X*k*.065,pos-X*k*.079],[.026,.02,.026],n(10,5,4),cap=True)
                 mirror.ellipse(CAB,pos,size,n(18,7,4),n(8,4,3),tilt)
@@ -714,7 +717,7 @@ class Coach:
                     mirror.ellipse(MIRROR,pos+tilt@(Y*.059),(size.x*.859,.04,size.z*.809),20,6,tilt)
                     mirror.screen(REARVIEW,pos+tilt@(Y*.079),size.x*.69,size.z*.569,tilt)
                     mirror.sweep(WHITE,[pos+tilt@V((k*cos(a)*size.x*.511,sin(a)*size.y*.538,.004)) for a in lin(-1.46,-.18,11)],.0048,5)
-            if self.super:
+            if self.name=='R8':
                 y0=.32 if self.name=='R8' else .094
                 pts=[(y0,.236),(.94,.224),(.976,.65),(.528,.783),(.278,.473)] if self.name=='R8' else [(-.574,.193),(.833,.209),(.921,.568),(.748,.539),(.512,.335)]
                 path=[self.S(k,y,z,.018) for y,z in pts]
@@ -746,7 +749,7 @@ class Coach:
                 for k in sides:
                     p.box(CARBON,(k*.446,y-.019,z-.021),(.057,.086,.059),.008)
             p.grid(CARBON if self.name in ('M4','Civic','Huracan') else BODY,[[V((x*span,y+t+.042*(1-x*x),z-abs(x)**2*.043+h)) for t,h in [(-.116,-.031),(-.109,-.012),(.043,.006),(.104,.023),(.109,.003),(-.041,-.018)]] for x in lin(-1,1,n(22,9,4))],loop=True,flip=True)
-        if self.name in ('WRX','Charger','Mustang','Civic','Huracan') and not self.far:
+        if self.name in ('WRX','Charger','Mustang','Civic') and not self.far:
             for k in (sides if self.name in ('Mustang','Huracan') else [0]):
                 sy=lerp(-self.a,self.start,.463)
                 w=.112 if k else .352
@@ -800,6 +803,9 @@ class Coach:
                         for j in range(0,len(hits)-1,2):
                             left,right=hits[j:j+2]
                             line(SATIN if bright else EDGE,[xy((x,h)) for x in lin(left,right,int((right-left)*18)+2)],.0054 if bright else .0044,d+.005,4)
+            if k<0 and self.name=='Huracan':
+                self.prow()
+                continue
             if k<0:
                 # Upper radiator surround and lower air dam. Ratios are measured
                 # between the return lip and the shoulder of this particular body.
@@ -1140,7 +1146,7 @@ class Coach:
     def pipes(self):
         # x,z positions shared with Unity's moving outlets.
         if self.name=='Civic':return [(.114,.232,.045),(.036,.237,.029)]
-        if self.name=='Huracan':return [(.402,.414,.074)]
+        if self.name=='Huracan':return [(.406,.489,.073)]
         if self.name in ('Charger','M4','Mustang','WRX','R8'):
             return [(.609,.239,.059),(.742,.24,.061)]
         if self.name=='Carrera':return [(.479,.231,.057),(.608,.231,.057)]
@@ -1164,11 +1170,12 @@ class Coach:
         for k in sides:
             for s in sides:
                 front=s<0
-                hub=V((self.track*k,s*self.ax,self.r))
+                track=self.track if self.name!='Huracan' or not front else .817
+                hub=V((track*k,s*self.ax,self.r))
                 key=('F' if front else 'R')+('L' if k>0 else 'R')
                 w=self.part('Wheel'+key,hub)
                 axis=X*k
-                h=self.tw*.5;rm=self.rm
+                h=(.245 if self.name=='Huracan' and front else self.tw)*.5;rm=self.rm
                 res=n(64,19,10,32)
                 def lathe(col,section,steps=res,cap=False,flat=False):
                     w.spindle(col,hub,axis,section,steps,close=cap,flat=flat)
@@ -1411,8 +1418,255 @@ class Coach:
         if self.end<self.a-.13:
             m.box(CAB,(0,self.end-.153,self.h-.071),(1.529,.366,.08),.017)
 
+class Evo(Coach):
+    """Low wedge, individual radiators and a chamfered sill. Metres, axle datum."""
+    def __init__(self,name):
+        super().__init__(name)
+        self.plateFront=.232
+        self.plateRear=.411
+        self.base=.121
+        self.upper=self.h-self.base
+        self.xwindow=.901
+        self.R=.373
+        self.track=.791
+    @staticmethod
+    def rail(y,points):
+        # Stations carry the authored tangent as well as the ordinate. Keeping
+        # the derivative common to two spans avoids a kink in the reflections.
+        for (a,v,g),(b,w,h) in zip(points,points[1:]):
+            if y<=b:
+                u=sat((y-a)/(b-a))
+                return lerp(v,w,smooth(u))+(b-a)*u*(1-u)*((1-u)*g-u*h)
+        return points[-1][1]
+    def width(self,y):
+        return self.rail(y,[(-self.a,.901,.16),(-1.77,.938,.038),(-1.31,.954,0),
+            (-.783,.919,-.077),(-.16,.893,0),(.424,.914,.071),(1.31,self.w,0),
+            (1.794,.951,-.043),(self.a,.902,-.21)])
+    def crest(self,y):
+        return self.rail(y,[(-self.a,self.nose,.519),(-1.98,.507,.386),(-1.66,.612,.285),
+            (self.start,self.h-.016,.365),(-.13,.816,.026),(.7,.832,.025),
+            (1.38,.855,.026),(1.805,.864,-.025),(self.a,self.boot,-.121)])
+    def shoulder(self,y):
+        return self.rail(y,[(-self.a,.448,.67),(-1.917,.622,.439),(-1.665,.736,.368),
+            (-1.32,.831,.053),(-1.157,.833,-.034),(-.756,.798,-.063),
+            (-.448,.785,0),(.177,.808,.061),(.82,.871,.113),(1.32,.912,0),
+            (1.88,.868,-.105),(self.a,.811,-.224)])
+    def crown(self,y):
+        return self.shoulder(y)-.046-.028*smooth((-y-1.63)/.595)
+    def xSide(self,y,z):
+        t=sat((z-self.base)/(self.crown(y)-self.base))
+        # Shallow negative door, sharp lower fold rising into the cooling duct.
+        centre=smooth((y+1.35)/.58)*smooth((1.32-y)/.57)
+        lower=exp(-((z-.255-.168*(y+.73))/.143)**2)
+        edge=exp(-((z-.588-.138*(y+.73))/.036)**2)
+        return self.width(y)-.019*(1-t)**3-.013*(1-t)*self.bulge(y)+centre*(.009*edge-.04*lower)
+    def inset(self,x,y,z):
+        if y>0:return super().inset(x,y,z)
+        # The peak of the chevron sits forward. A much deeper chamfer
+        # at the outer end connects the foremost faces to the wheelhouse.
+        fade=smooth((-y-1.724)/(self.a-1.724))
+        u=min(1.035,abs(x)/self.width(y))
+        tip=.043*(sqrt(u*u+.001)-.03162)+.061*u*u+.132*u**6
+        tip+=.028*smooth((z-.35)/.134)+.014*smooth((.195-z)/.074)
+        return V((x*(1-.027*fade*u**8),y+tip*fade,z))
+    def D(self,y,u):
+        p=abs(u);w=self.width(y)*self.xwindow
+        if y<self.peak:
+            t=sat((y-self.start)/(self.peak-self.start))
+            bias=-.119*smooth((y+self.a)/.526)*(1-.45*t)
+        elif y>self.rear:
+            t=sat((self.end-y)/(self.end-self.rear))
+            bias=.116*smooth((self.a-y)/.537)*(.58+.42*t)
+        else:
+            t=1.
+            bias=lerp(-.119*.55,.116,sat((y-self.peak)/(self.rear-self.peak)))
+        f=t*(1.056-.056*t)+.89*t*t*(1-t)
+        edge=lerp(.622,.38,smooth((y+self.a)/(self.start+self.a)))
+        lift=smooth((p-edge)/(1-edge))
+        base=lerp(self.crest(y),self.shoulder(y),lift)+.008*(1-p*p)
+        if y<=self.start:
+            # Two converging ridges stamped into the bonnet, no raised vents.
+            s=sat((y+self.a)/(self.start+self.a))
+            crease=lerp(.214,.672,s)-.051*sin(pi*s)
+            base+=.017*exp(-abs(p-crease)/.051)*smooth(s/.203)*smooth((1-s)/.255)
+        roof=self.roof-.052*p*p-.048*p**12-.105*(y-self.mid)**2
+        return self.inset(u*lerp(w,self.w*(self.rw-.017*((y-self.mid)/1.5)**2),f),
+                          y+bias*(1-p*p),lerp(base,roof,f))
+    def frontBay(self):
+        # The shaded radiator wall is inside the shell. A return around both
+        # front corners and the top edge prevents daylight through the cavity.
+        m=self.shell;n=self.count
+        def P(u,f):
+            return self.surf(-1,u,f)+Y*(.096*(1-smooth((abs(u)-.881)/.119))*smooth((1-f)/.119))
+        levels=sorted(set(unit(n(10,4,2))+[.879]))
+        m.grid(GRILL,[[P(u,f) for u in self.cross] for f in levels],-Y)
+        m.grid(EDGE,[[P(u,0),self.surf(-1,u,0)] for u in self.cross],Z)
+        for k in sides:
+            m.grid(BODY,[[self.surf(-1,u*k,f,.001) for u in lin(.924,1,n(6,3,1))]
+                   for f in levels],-Y+X*k)
+    def prow(self):
+        m=self.shell;n=self.count
+        def F(x,z,depth=0):
+            p=self.surf(-1,x,(z-self.base)/(self.crown(-self.a)-self.base))
+            return p+Y*depth
+        for k in sides:
+            def S(x,z,d=0):return F(x*k,z,d)
+            def stripe(material,pts,d,rad=.005):
+                m.sweep(material,[S(x,z,d) for x,z in pts],rad,n(6,4,3),cap=True)
+            def panel(material,rails,normal=-Y,flat=False):
+                m.grid(material,[[S(*p) for p in row] for row in rails],normal,flat=flat)
+            # Upper arrow spans both air intakes. The lower lip dives under it.
+            panel(BODY,[[(u,.377,.001),(u,.356+.015*u,-.003),(u,.321+.045*u,-.009),
+                         (u,.31+.046*u,-.008),(u,.298+.045*u,.019)]
+                         for u in unit(n(22,9,4))])
+            # V under the number mount and the two outer eyebrows.
+            panel(BODY,[[(.0,.321,-.005),(.261,.329,-.006),(.326,.332,-.004)],
+                       [(.0,.274,-.006),(.263,.274,-.004),(.298,.305,-.003)],
+                       [(.0,.199,.013),(.197,.196,.009),(.247,.252,.002)],
+                       [(.0,.157,.029),(.121,.158,.021),(.181,.189,.02)]])
+            # Sculpted arc blade. A fork with a hidden lower turn, rounded
+            # return and a short, separate horizontal fin crosses the plenum.
+            panel(BODY,[[(.276,.149,-.011),(.332,.155,-.008),(.409,.174,-.002)],
+                        [(.42,.159,-.011),(.48,.179,-.01),(.54,.209,-.004)],
+                        [(.525,.203,-.012),(.565,.223,-.012),(.609,.254,-.006)],
+                        [(.644,.331,-.008),(.692,.341,-.009),(.747,.341,-.004)]])
+            panel(BODY,[[(.551,.24,-.004),(.606,.267,-.008),(.632,.282,-.005)],
+                       [(.769,.299,-.009),(.801,.304,-.011),(.852,.326,-.004)],
+                       [(.902,.337,-.003),(.939,.352,-.004),(.968,.36,-.002)]])
+            panel(BODY,[[(1,.371,-.001),(.957,.364,-.005),(.842,.334,-.006)],
+                        [(1,.289,-.001),(.961,.29,-.004),(.912,.31,-.005)],
+                        [(1,.18,-.001),(.964,.196,-.005),(.918,.227,-.006)],
+                        [(1,.131,-.001),(.907,.152,-.004),(.83,.183,-.003)]],X*k-Y)
+            panel(BODY,[[(.57,.155,-.001),(.565,.166,-.004),(.578,.177,-.001)],
+                        [(.721,.159,-.006),(.733,.173,-.01),(.786,.179,-.003)],
+                        [(.902,.145,-.005),(.94,.168,-.002),(.962,.193,-.001)]])
+            # The front splitter is separate from the gloss paint and takes
+            # the body kit colour. Its upturned shoulder meets the outer fin.
+            panel(AERO,[[(u,.161+.021*u,.04),(u,.155+.019*u,-.008),(u,.143+.008*u,-.028),
+                         (u,.126,-.032),(u,.117,-.022),(u,.117,.121)]
+                         for u in unit(n(24,8,3))],-Y,True)
+            panel(CARBON,[[(.0,.148,-.007),(.117,.157,-.004),(.19,.168,.013)],
+                          [(.206,.152,-.01),(.232,.171,-.007),(.26,.191,.008)],
+                          [(.335,.16,-.011),(.4,.165,-.008),(.455,.182,.006)]])
+            if self.far:continue
+            # Looped edge profiles create real recessed ducts, with a
+            # blocked-off rear wall and dark louvres behind the honeycomb.
+            for pts in [[(.188,.18),(.334,.321),(.642,.332),(.515,.209),(.438,.177)],
+                        [(.551,.179),(.618,.253),(.882,.318),(.914,.236),(.833,.193)]]:
+                outline=bevel(pts,.057,n(3,1,1))
+                loop=[S(*v,.003) for v in outline]
+                rear=[p+Y*.065 for p in loop]
+                m.grid(EDGE,[loop,[p+Y*.006 for p in loop],rear],loop=True)
+                m.cap(GRILL,rear,-Y)
+                m.sweep(LINE,loop,.004,n(5,3,3),True)
+            for j in range(n(5,3,2)):
+                z=.185+j*.118/n(5,3,2)
+                stripe(TREAD,[(.221+1.1*(z-.185),z),(.483,z),(.53+z-.185,z)],.053,.006)
+                stripe(STEEL,[(.595+(z-.185)*1.95,z),(.853,z)],.049,.004)
+            stripe(CARBON,[(.288,.161),(.411,.164),(.504,.195),(.57,.24),(.641,.326)],.006,.007)
+            stripe(CARBON,[(.592,.247),(.775,.296),(.901,.334)],.007,.006)
+            if self.hi:
+                # Corrugated hexagonal cell edges using six quads per cell.
+                for j in range(7):
+                    z=.19+.019*j
+                    for col in range(25):
+                        u=.214+.028*(col+.5*(j%2))
+                        if not (.224+(z-.19)<u<.487+1.06*(z-.19) or
+                                .605+1.36*(z-.19)<u<.866 and z<.213+.301*(u-.596)):continue
+                        m.grid(EDGE,[[S(u+.014*r*cos(t),z+.0126*r*sin(t),depth)
+                             for t in lin(pi/6,2*pi+pi/6,6)[:-1]]
+                             for r,depth in ((1,.034),(.855,.035))],-Y,loop=True)
+                m.spindle(TREAD,S(.821,.348,-.002),-Y,[(0,.013),(.003,.014)],14,close=True)
+                m.spindle(BODY,S(.821,.348,-.006),-Y,[(0,.011),(.002,.011)],14,close=True)
+        if self.hi:
+            p=V((0,-(self.a+self.plateZ-.006),self.plateFront))
+            m.box(TINT,p+Y*.037,(.484,.074,.139),.008)
+            for s in sides:m.box(STEEL,p+X*.236*s+Y*.003,(.011,.009,.037))
+
+    def shoulderPanels(self):
+        m=self.shell;n=self.count
+        for k in sides:
+            # Skew pentagonal lights, split Y light guides and two individual
+            # projectors. Everything conforms to the compound fender surface.
+            def H(t,r,h):
+                y=-self.a+.062+.484*t+.048*r
+                u=lerp(.51+.334*t,.835+.158*t,r)
+                return self.D(y,u*k)+Z*h
+            def guide(mat,points,h,r):
+                path=[]
+                for (a,b),(x,y) in zip(points,points[1:]):
+                    path.extend(H(lerp(a,x,t),lerp(b,y,t),h) for t in unit(n(6,2,1))[:-1])
+                path.append(H(*points[-1],h))
+                m.sweep(mat,path,r,n(7,4,3),cap=True)
+            def lens(material,depth,start,stop):
+                m.grid(material,[[H(t,u,depth+.003*sin(pi*t)*sin(pi*u)) for u in lin(start,stop,n(10,5,2))]
+                                for t in lin(.016,.987,n(15,7,3))],Z-Y)
+            lens(TINT,.006,0,1)
+            loop=[H(t,0,.008) for t in unit(n(14,6,2))[:-1]]+[H(1,v,.008) for v in unit(n(8,3,2))[:-1]]+[
+                H(1-t,1,.008) for t in unit(n(14,6,2))[:-1]]+[H(0,1-v,.008) for v in unit(n(8,3,2))[:-1]]
+            if not self.far:
+                m.sweep(EDGE,loop,.0051,n(6,4,3),True)
+                guide(SATIN,[(.038,.075),(.022,.506),(.015,.972),(.841,.957),(.986,.84)],.013,.0031)
+            for t0,r0 in ((.176,.412),(.523,.398)):
+                for pts in [[(t0-.122,.139),(t0,r0),(t0+.066,.866)],[(t0,r0),(t0+.193,.218)]]:
+                    if self.hi:guide(EDGE,pts,.017,.013)
+                    guide(LAMP,pts,.021,.0071 if not self.far else .013)
+            if self.far:continue
+            for t,r in [(.348,.637),(.733,.556)]:
+                origin=H(t,r,.0155)
+                axis=(H(t+.025,r,0)-origin+Z*.0155).cross(H(t,r+.025,0)-origin+Z*.0155).normalized()
+                if axis.z<0:axis=-axis
+                radius=.034-.018*t
+                m.spindle(STEEL,origin,axis,[(-.006,radius),(.007,radius),(.009,radius*.79)],n(18,8,4),close=True)
+                m.spindle(MIRROR,origin,axis,[(.008,radius*.77),(.012,radius*.65),(.016,radius*.3)],n(18,8,4),close=True)
+                m.spindle(WHITE,origin,axis,[(.016,radius*.253),(.017,radius*.21)],n(14,7,3),close=True)
+            if self.hi:
+                guide(AMBER,[(.565,.952),(.954,.946)],.014,.003)
+                guide(BRIGHT,[(.151,.055),(.91,.067)],.013,.0024)
+                lens(GLASS,.031,.023,.976)
+                # Seam wraps around the lower edge of the lamp, sweeping back
+                # to the base of the windscreen.
+                path=[self.D(-self.a+.032+.039*u,k*u*.494)+Z*.0025 for u in unit(12)]
+                path+=[self.D(lerp(-self.a+.071,self.start,u),k*(.494+.319*u))+.0024*Z for u in unit(35)[1:]]
+                m.sweep(LINE,path,.0021,5)
+                p=[self.D(-self.a+.097+y,x)+Z*.004 for x,y in [(-.031,.041),(.031,.041),(.026,.008),(0,-.021),(-.026,.008)]]
+                if k>0:
+                    m.cap(TINT,p,Z)
+                    m.sweep(BRIGHT,p,.002,5,True)
+                    m.sweep(AMBER,[p[0]*.57+p[2]*.43+Z*.003,p[3]*.48+p[1]*.52+Z*.003,p[1]*.57+p[4]*.43+Z*.003],.0024,5)
+            self.sideDuct(k)
+    def sideDuct(self,k):
+        m=self.shell;n=self.count
+        def P(y,z,d=0):return self.S(k,y,z,d)
+        # The lower crease climbs into the rear radiator before the arch.
+        m.grid(BODY,[[P(y,.171,.028),P(y,.187,.035),P(y,.209+.041*t,.028),
+                      P(y,.22+.084*t,.013),P(y,.245+.063*t,.003)]
+                      for t,y in zip(unit(n(23,8,3)),lin(-.909,.878,n(23,8,3)))],X*k,flat=True)
+        if not self.hi and self.far:return
+        ring=[P(y,z,.017) for y,z in bevel([(.309,.248),(.823,.269),(.912,.549),(.807,.539),(.676,.452)],.086,n(3,1,1))]
+        m.cap(GRILL,ring,X*k)
+        m.sweep(TREAD,ring,.0075,n(5,4,3),True)
+        m.grid(AERO,[[P(y,z,.015) for y,z in line] for line in [
+            [(-.39,.206),(.174,.232),(.358,.264),(.675,.456),(.787,.54)],
+            [(-.391,.195),(.166,.213),(.368,.245),(.694,.444),(.82,.545)],
+            [(-.389,.189),(.18,.197),(.382,.22),(.74,.399),(.877,.556)]]],k*X,flat=True)
+        m.grid(BODY,[[P(y,z,d) for y,z,d in line] for line in [
+            [(.03,.224,.009),(.311,.283,.012),(.572,.421,.008),(.701,.529,.007),(.884,.705,.003)],
+            [(.056,.224,.017),(.343,.273,.024),(.589,.403,.033),(.731,.536,.031),(.897,.697,.004)],
+            [(.093,.222,.023),(.339,.247,.025),(.64,.416,.028),(.782,.531,.024),(.894,.683,.002)]]],k*X,flat=True)
+        if self.hi:
+            for j in range(8):
+                z=.285+.031*j
+                m.sweep(TREAD,[P(y,z,.024) for y in lin(.488+j*.046,.808+j*.012,6)],.0052,4)
+            seal=[P(y,.609+.11*(y+.774),.003) for y in lin(-.817,.732,28)]
+            m.sweep(BODY,seal,.0038,4)
+            m.sweep(SATIN,[P(y,.137,.034) for y in lin(-.881,.885,19)],.0021,4)
+
+def coach_for(name):
+    return Evo(name) if name=='Huracan' else Coach(name)
+
 def assemble(name):
-    car=Coach(name)
+    car=coach_for(name)
     b.ops.wm.read_factory_settings(use_empty=True)
     b.context.preferences.filepaths.save_version=0
     mats=[]
@@ -1467,7 +1721,7 @@ def export_fit(names):
     def F(x):return ('%.5f'%x).rstrip('0').rstrip('.')+'f'
     rows=[]
     for name in names:
-        c=Coach(name)
+        c=coach_for(name)
         seat=min(c.peak+.029,c.start+.614)+.55
         eye=(c.w*.386,min(c.roof-.205,c.h+.154),-seat)
         ports=c.pipes()

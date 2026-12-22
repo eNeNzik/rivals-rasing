@@ -36,6 +36,37 @@ public partial class Rivals {
    }
   }
  }
+ IEnumerator ReviewEvo(){
+  BeginFrameSet("Evo",1920,1080,4);
+  owned=(1<<Fleet.Length)-1;weather=0;quality=range=2;ApplyGraphics();SelectCar(11);
+  yield return null;yield return null;
+  Ensure(Fleet[car.type].asset=="Huracan","review vehicle");
+  void Cut(string name,V pos,V target,float lens=24){
+   V p=car.rig.frame.position;Q r=car.rig.frame.rotation*Q.Inverse(car.correction);
+   FrameAt(p+r*pos,p+r*target,lens);ReviewCapture(name);
+  }
+  Walkaround(car,"EVO");
+  Cut("Prow",new V(-.02f,.61f,6.35f),new V(0,.573f,1),19);
+  Cut("Top",new V(2.31f,3.82f,4.57f),new V(0,.536f,.641f),32);
+  Cut("Lamp",new V(1.35f,.901f,3.37f),new V(.492f,.389f,1.94f),29);
+  Cut("Rim",new V(2.96f,.724f,1.58f),new V(.897f,.396f,1.434f),24);
+  Drive();EmptyStreet();yield return SetScene(road[1],Forward(1),0,8);
+  car.rig.VisibleDriver(true,false);
+  car.Show(car.position,rideRotation,0,8,.016f);
+  Walkaround(car,"V10",true);
+  Cut("Drive",new V(3.93f,.894f,5.46f),V.up*.56f,23);
+  Cut("Profile",new V(7.51f,.68f,.031f),V.up*.56f,22);
+  Cut("Stance",new V(-4.21f,.694f,5.98f),V.up*.647f,24);
+  Cut("Street",new V(-.02f,.802f,7.19f),new V(0,.511f,.52f),18);
+  var eye=car.rig.fit.eye;
+  Debug.Log("RR_BODY size="+car.rig.panels.bounds.size+" wheel="+car.body.Find("WheelFL").localPosition+" eye="+eye);
+  Cut("Side",eye+new V(-1.449f,.26f,.676f),eye-V.up*.073f,26);
+  Cut("Pilot",eye+new V(.571f,.011f,.358f),eye-V.up*.077f,54);
+  Cut("Harness",eye+new V(.437f,.084f,.133f),eye-V.up*.186f,67);
+  Cut("Glove",eye+new V(.523f,.033f,.062f),eye+new V(.094f,-.237f,.548f),46);
+  cameraMode=1;yield return null;
+  ReviewCapture("Cockpit");
+ }
  IEnumerator ReviewCars(){
   BeginFrameSet("Motor",1440,810,4);
   owned=(1<<Fleet.Length)-1;

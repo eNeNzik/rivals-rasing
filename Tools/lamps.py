@@ -2,7 +2,7 @@
 import sys,pathlib
 from statistics import median
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
-from cars import Coach,specs,civil_specs,LAMP,TAIL,STOP,root
+from cars import coach_for as Coach,specs,civil_specs,LAMP,TAIL,STOP,root
 def socket(car,face):
     m=car.shell;keys=(LAMP,) if face==1 else (TAIL,STOP)
     points={k for ix,key in zip(m.f,m.ids) if key in keys for k in ix}

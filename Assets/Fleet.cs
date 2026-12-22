@@ -21,7 +21,7 @@ public partial class Rivals {
   new Spec("M4","BMW M4","Competition",17400,62,9.1f,1.1f,"32A578",2.38f,1.43f,0.981f),
   new Spec("R8","Audi R8","V10",21500,66,9.8f,1.12f,"AAADB9",2.17f,1.33f,1.01f),
   new Spec("Carrera","Porsche 911","Carrera S",25500,68,10.15f,1.16f,"2E92E4",2.235f,1.23f,0.967f),
-  new Spec("Huracan","Lamborghini Huracán","EVO",32000,72,10.8f,1.18f,"B5E322",2.215f,1.312f,1.025f),
+  new Spec("Huracan","Lamborghini Huracán","EVO",32000,72,10.8f,1.18f,"B5E322",2.225f,1.31f,.9665f),
  };
  int owned=3,lastOwned,confirm=-1;
  Spec CarSpec=>Fleet[selected];
