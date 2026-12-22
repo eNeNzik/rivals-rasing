@@ -15,7 +15,11 @@ public partial class Rivals {
   junctions.Clear();
   foreach(var road in routes)for(int i=0;i<road.choices.Count;i++){
    var t=road.choices[i];var p=StreetAt(road,t.enter,1,out _,out _);
-   foreach(var gate in junctions)if((gate.center-p).sqrMagnitude<8*8){t.gate=gate;break;}
+   // The nearest arm may be only eight metres beyond another junction.
+   // If a car would begin its second turn before leaving its first one,
+   // these approaches must arbitrate the same area in both simulations.
+   t.gate=null;
+   foreach(var gate in junctions)if((gate.center-p).sqrMagnitude<18*18){t.gate=gate;break;}
    if(t.gate==null){t.gate=new Junction{center=p};junctions.Add(t.gate);}
    road.choices[i]=t;
   }
