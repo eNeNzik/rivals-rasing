@@ -137,11 +137,14 @@ public partial class Rivals {
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
   CheckContactMotion();CheckPlayback();CheckGridStripe();CheckMenuCamera();CheckReplicas();
-  int prior=epoch;end=Time.realtimeSinceStartup+6;
-  while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
+  // A collision also changes epoch. Only a reset grants the five-second
+  // cooldown. Keep the key held until both conditions are met.
+  int prior=epoch;float began=Time.realtimeSinceStartup;end=began+6;
+  while(online&&(epoch==prior||resetCool<=0)&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;
   }
-  Ensure(epoch>prior&&resetCool>0,"R cooldown "+epoch+" "+resetCool);
+  Ensure(epoch>prior&&resetCool>0&&Time.realtimeSinceStartup-began>=3,"R cooldown "+epoch+" "+resetCool);
+  Debug.Log("NET_DELAY_RETURN epochs="+(epoch-prior)+" seconds="+(Time.realtimeSinceStartup-began)+" ping="+ping);
   Debug.Log("NET_UI_RESPAWN "+Vector3.Distance(loc,doors[0]));
   // Drive out and back along the lane to earn CR through the normal protocol.
   Vector3 origin=loc,forward=Quaternion.Euler(0,angle,0)*Vector3.forward;
@@ -151,8 +154,21 @@ public partial class Rivals {
    travel+=step;actual=12;loc=origin+forward*Mathf.Min(travel,26-travel);
    validCash+=step*.053f;NetTick();yield return null;
   }
-  actual=0;end=Time.realtimeSinceStartup+.5f;
-  while(online&&Time.realtimeSinceStartup<end){NetTick();yield return null;}
+  // The scripted route is over. Resolve any delayed contact with the
+  // actual handbrake and server pose before attempting one deposit.
+  float quiet=0;int brakeEpoch=epoch;end=Time.realtimeSinceStartup+5;
+  float settle=Mathf.Max(.5f,.24f+ping*.001f);
+  while(online&&quiet<settle&&Time.realtimeSinceStartup<end){
+   NetTick();
+   float dt=Mathf.Min(.08f,Time.unscaledDeltaTime);
+   DriveFrame(dt,0,0,true,false);
+   quiet=epoch==brakeEpoch&&actual<.3f?quiet+dt:0;
+   brakeEpoch=epoch;
+   yield return null;
+  }
+  FindSites();
+  Debug.Log("NET_DELAY_PARK quiet="+quiet+" speed="+actual+" door="+Vector3.Distance(doors[0],loc));
+  Ensure(online&&quiet>=settle&&AtStart&&nearGarage==0,"ready to bank after braking");
   float earned=Mathf.Round(unbanked);float startBank=bank;
   Ensure(earned>0,"CR from driving");
   EnterDepot(true);end=Time.realtimeSinceStartup+4;
