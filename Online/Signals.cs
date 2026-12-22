@@ -111,9 +111,9 @@ sealed partial class Host {
    // A shallow fork can still share a lane beyond the old fixed
    // cut-off. Keep the measured stop line when the lanes separate
    // within the scan and there is room for a queue before this block.
-   const float queueRoom=48; // turn-out, three cars and braking room
+   const float queueRoom=40; // turn-out, three cars and braking room
    float available=Room(incoming,item.enter,-sign);
-   bool separated=stop<92;
+   bool separated=stop-8.5f<92;
    foreach(var prev in r.options){
     var room=(item.enter-prev.enter)*sign;
     if(prev.node!=item.node&&room>15){
