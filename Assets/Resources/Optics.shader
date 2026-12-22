@@ -123,11 +123,11 @@ Shader "Hidden/Valdoria/Lens" {
    float3 sweep=0;
    UNITY_BRANCH if(_Swap.x>0){
     float t=smoothstep(0,1,1-_Swap.x);
-    float line=lerp(-.13,1.10,t);
+    float edgePosition=lerp(-.13,1.10,t);
     float at=(_Swap.y>0?uv.x:1-uv.x)-.116*(uv.y-.5);
-    oldFrame=smoothstep(-.05,.05,at-line);
+    oldFrame=smoothstep(-.05,.05,at-edgePosition);
     c=lerp(c,tex2D(_Archive,uv).rgb,oldFrame);
-    sweep=float3(.544,.765,.941)*exp2(-2859*(at-line)*(at-line))*.125;
+    sweep=float3(.544,.765,.941)*exp2(-2859*(at-edgePosition)*(at-edgePosition))*.125;
    }
    float2 sampleAO=tex2D(_Contact,uv).rg;
    float eye=depthEye(depthUV(uv));

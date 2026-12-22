@@ -42,7 +42,7 @@ public partial class Rivals {
   renderer.sharedMaterial=paving=new Material(Resources.Load<Shader>("Burnished"));
   var ao=new Texture2D(384,384,TextureFormat.R8,true,true){
    name="Officina • roof visibility",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
-  ao.LoadRawTextureData(Resources.Load<TextAsset>("PlinthLight").bytes);ao.Apply(true,true);
+  ao.SetPixelData(Resources.Load<TextAsset>("PlinthLight").bytes,0);ao.Apply(true,true);
   paving.SetTexture("_Shadow",ao);
   paving.SetTexture("_Stone",Resources.Load<Texture2D>("DeckConcrete"));
   paving.SetTexture("_Floor",Resources.Load<Texture2D>("CrackedYard"));
