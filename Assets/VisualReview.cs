@@ -103,6 +103,7 @@ public partial class Rivals {
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
   if(ReviewOption("-rrcrash"))yield return ReviewCrash();
   else if(ReviewOption("-rrmotion"))yield return ReviewMotion();
+  else if(ReviewOption("-rrfilm"))yield return RoadFilm();
   else if(ReviewOption("-rrturn"))yield return Turntable();
   else if(ReviewOption("-rrcars"))yield return ReviewCars();
   else yield return ReviewLandscape();
