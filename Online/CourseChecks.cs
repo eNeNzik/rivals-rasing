@@ -74,7 +74,7 @@ static partial class NetChecks {
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=0,racers=0,tickRate=tick,emptyServer="always"});
   if(args.Contains("--field")){
    host.FieldRaces(Argument(args,"--level",1,0,2),tick,Argument(args,"--first",1,1,host.Calendar.Length),
-    Argument(args,"--last",host.Calendar.Length,1,host.Calendar.Length),seed);
+    Argument(args,"--last",host.Calendar.Length,1,host.Calendar.Length),seed,args.Contains("--trace"));
   }else host.Courses(seed,tick);
   Console.WriteLine("COURSES_PASS");
  }

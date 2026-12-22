@@ -109,6 +109,7 @@ sealed partial class Host {
   float factor=upright?(heavy?.79f:.95f):car.id>0?(heavy?.83f:.94f):(heavy?.91f:.97f);
   car.speed*=factor;
   float loss=heavy&&upright&&speed*.42f>=3.8f?TrafficPhysics.ImpactLoss(speed*.42f):0;
+  if(traceField&&loss>0)TraceDamage(car,"prop",speed,Max(0,car.hp-loss));
   if(loss>0)Stamp(car,normal,Specs(car).wheelbase*.5f,Min(1,speed/68),Max(0,car.hp-loss));
   if(car.id>0){
    var a=peers[car.id];

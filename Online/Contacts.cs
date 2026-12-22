@@ -192,6 +192,7 @@ sealed partial class Host {
     var direction=Dir(c.yaw);
     float half=Specs(c).wheelbase*.5f;
     float axle=Math.Clamp(V.Dot(c==a?-delta:delta,direction),-half,half);
+    if(traceField)TraceDamage(c,head?"head":(c==a?deadB:deadA)?"wreck":"vehicle",speed,Max(0,c.hp-loss),c==a?b.id:a.id);
     Stamp(c,n,axle,Math.Clamp((speed-2)/32,0,1),Max(0,c.hp-loss));
    }
    float approach=Max(0,-V.Dot(velocity,n));

@@ -184,6 +184,7 @@ sealed partial class Host {
    float into=Max(0,-V.Dot(step,n)),impact=into/dt;
    if(impact>=3.8f&&t-b.lastWall>.45){
     b.lastWall=t;c.hp=Max(0,c.hp-TrafficPhysics.ImpactLoss(impact));
+    if(traceField)TraceDamage(c,"wall",impact,c.hp);
     Stamp(c,n,axle,Math.Clamp((impact-2)/32,0,1),c.hp);
    }
    b.skill.dirt=false;b.skill.target=null;

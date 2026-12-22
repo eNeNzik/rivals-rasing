@@ -4,7 +4,13 @@ sealed partial class Host{
  internal RRPath[] Calendar=>world.courses;
  // A full four-car race with normal collision, wear, overtaking and
  // the ordinary "release into traffic" code after the timing line.
- public void FieldRaces(int level,int tick,int initial,int last,int seed){
+ bool traceField;
+ void TraceDamage(RRCar c,string source,float closing,float remaining,int other=0){
+  if(!traceField||c.race<=0||c.kind!=2)return;
+  Console.WriteLine(FormattableString.Invariant($"FIELD_HIT course={c.race} id={c.id} source={source} other={other} model={c.model} x={c.x:F2} z={c.z:F2} yaw={c.yaw:F1} v={c.speed:F1} relative={closing:F1} hp={remaining:F3}"));
+ }
+ public void FieldRaces(int level,int tick,int initial,int last,int seed,bool trace){
+  traceField=trace;
   int complete=0,misses=0,wrecks=0,delayed=0,released=0,events=0;
   for(int i=initial;i<=Min(last,world.courses.Length);i++){
    ai.Clear();games.Clear();impacts.Clear();peers.Clear();stored.Clear();storedCount=0;
@@ -64,6 +70,7 @@ sealed partial class Host{
    peers.Remove(47);events++;if(made>0)released++;
    Console.WriteLine(FormattableString.Invariant($"FIELD n={i} complete={made}/4 rankCount={game.finished} time={step/(double)tick:F1} name={path.title}"));
   }
+  traceField=false;
   NetChecks.Metric("field",new{seed,level,tick,events,released,complete,wrecks,misses,delayed});
   if(released<events||misses>0||delayed>0)throw new Exception("Unfinished field runs");
  }
