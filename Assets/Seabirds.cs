@@ -86,9 +86,9 @@ public partial class Rivals{
   int feet=kind==1?0x26272A:0xD99824;
   // An asymmetric loft gives a curved keel, round head and short beak.
   float[] z={-.291f,-.246f,-.184f,-.097f,-.053f,.042f,.105f,.148f,.178f,.213f,.256f,.276f,.294f,.301f};
-  float[] r={.002f,.029f,.052f,.081f,.091f,.097f,.091f,.074f,.062f,.067f,.063f,.049f,.033f,.017f};
+  float[] girth={.002f,.029f,.052f,.081f,.091f,.097f,.091f,.074f,.062f,.067f,.063f,.049f,.033f,.017f};
   float[] h={.028f,.017f,.008f,0,0,.002f,.014f,.039f,.062f,.075f,.079f,.079f,.075f,.072f};
-  V Hull(int i,int k)=>new V(r[i]*Cos(k*PI/9)*.946f,h[i]+r[i]*Sin(k*PI/9),z[i]);
+  V Hull(int i,int k)=>new V(girth[i]*Cos(k*PI/9)*.946f,h[i]+girth[i]*Sin(k*PI/9),z[i]);
   V Normal(int i,int k)=>V.Cross(Hull(i,k+1)-Hull(i,k-1),Hull(Min(z.Length-1,i+1),k)-Hull(Max(0,i-1),k)).normalized;
   for(int i=0;i<z.Length-1;i++)for(int k=0;k<18;k++){
    bool crown=kind==2&&i>=8&&k<9;
