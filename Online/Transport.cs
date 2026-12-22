@@ -11,7 +11,7 @@ using System.Text.Json.Serialization;
 using static System.Security.Cryptography.RandomNumberGenerator;
 
 static class Wire {
- public const string Version="0.9.3";
+ public const string Version="0.10.0";
  public static readonly JsonSerializerOptions Json=new(){IncludeFields=true,DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull,MaxDepth=24};
  public static readonly JsonSerializerOptions Pretty=new(){IncludeFields=true,WriteIndented=true};
  public static string Encode<T>(T item)=>JsonSerializer.Serialize(item,Json);

@@ -111,7 +111,7 @@ static class Program {
    if(args.FirstOrDefault()=="--init"){Host.InitFiles();return 0;}
    using var server=new Host();
    Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;server.Stop();};
-   Console.WriteLine("Rivals Racing 0.9.3 | help | stop");
+   Console.WriteLine("Rivals Racing 0.10.0 | help | stop");
    _=Task.Run(()=>{while(Console.ReadLine() is string line){Console.WriteLine(server.Command(line));if(line=="stop")break;}});
    await server.Run();return 0;
   }catch(Exception e){
