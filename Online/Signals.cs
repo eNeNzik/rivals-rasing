@@ -298,7 +298,13 @@ sealed partial class Host {
    // A vehicle can already be beyond the line on entry from a nearby
    // merge. If it cannot move, it must let the vehicle in front clear.
    // Other paths still need a swept, unobstructed outlet.
-   if(b.response.stopped>.65f&&b.response.leader!=0&&b.limit<.4f)continue;
+   if(b.response.stopped>.65f&&b.response.leader!=0&&b.limit<.4f){
+    // A departing car crosses the waiting driver's sight line briefly.
+    // Preserve the next slot until its rear clears, even if the local
+    // braking controller also sees it. A stationary blocker still yields.
+    var leaving=junctions[a.node].Blocking(b);
+    if(leaving==null||leaving.car.id!=b.response.leader||leaving.car.speed<1)continue;
+   }
    var gate=junctions[a.node];
    float score=a.inside?-500:a.admitted?-400:a.toGate-a.line-Min(340,a.wait*3);
    if(score>gate.score||score==gate.score&&gate.first!=null&&b.car.id<gate.first.car.id)continue;

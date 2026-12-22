@@ -292,9 +292,14 @@ sealed partial class Host {
    }
    var members=ai.ToArray();
    int freed=0;float before=members.Sum(b=>b.car.hp);
-   int ktime=0;
+   int ktime=0;float last=before;
    for(int i=1;i<=60*hz;i++){
     Tick(1f/hz,i/(double)hz);
+    float health=members.Sum(b=>b.car.hp);
+    if(last-health>.001f){
+     foreach(var b in members)DescribeApproach(b,i,i/(double)hz);
+     last=health;
+    }
     freed=members.Count(b=>b.car.hp>0&&(guide==0?b.car.z>514||b.car.x>-770:b.car.z>570));
     ktime=i;
     if(freed==members.Length)break;

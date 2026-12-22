@@ -82,8 +82,13 @@ sealed partial class Host {
     var line=recent.Where(b=>b.car.speed<2&&V.DistanceSquared(at,Pos(b.car))<80*80).ToArray();
     Console.WriteLine($"DISPERSAL wave={wave} course={id} leaving={recent.Length} near={line.Length} damaged={recent.Count(b=>b.car.hp<1)}");
     if(recent.Length>24)throw new Exception("Departing groups exceeded the safety bound");
-    if((wave<5||wave%20==0)&&line.Length>0)
-     foreach(var b in ai.Where(b=>V.DistanceSquared(at,Pos(b.car))<90*90))DescribeApproach(b,wave,Now);
+    if((wave<5||wave%5==0)&&line.Length>0){
+     foreach(var b in ai.Where(b=>V.DistanceSquared(at,Pos(b.car))<120*120))DescribeApproach(b,wave,Now);
+     foreach(var c in StoredCars().Where(c=>V.DistanceSquared(at,Pos(c))<120*120))
+      Console.WriteLine(FormattableString.Invariant($"STATIC_WRECK wave={wave} id={-c.id} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F2} model={c.model} kind={c.kind}"));
+     foreach(var part in broken.Values.Where(o=>V.DistanceSquared(at,Pos(o.state))<120*120))
+      Console.WriteLine(FormattableString.Invariant($"STATIC_PROP wave={wave} pos={part.state.x:F2},{part.state.z:F2}"));
+    }
    }
   }
  }

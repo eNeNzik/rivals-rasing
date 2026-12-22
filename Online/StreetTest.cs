@@ -34,7 +34,7 @@ sealed partial class Host {
  void DescribeApproach(Bot b,int tick,double now){
   var a=b.approach;var j=b.trip;var r=b.response;var c=b.car;
   var winner=a.node<0?null:junctions[a.node].first;
-  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road?.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts}"));
+  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road?.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts} kind={c.kind} model={c.model} course={b.origin} index={b.index} gate={j.node} turnIn={j.entry:F3} turnOut={j.exit:F3} solid={b.stuck:F2}"));
  }
  internal void StreetTest(int seed,int seconds,int trace,int junction,bool clustered=false){
   clusteredReplay=clustered;
