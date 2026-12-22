@@ -6,7 +6,9 @@ sealed partial class Host {
  // samples use the server clock, not a client's visual playback delay.
  readonly record struct Slot(V point,V forward,double time);
  sealed class Claim {
-  public readonly Slot[] slots=new Slot[96];
+  Slot[] memory;
+  public Slot[] slots=>memory??=new Slot[96];
+  public void Retire(){Release();memory=null;}
   public int count;
   public double until;
   public void Release(){count=0;until=0;}

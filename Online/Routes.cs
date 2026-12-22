@@ -63,7 +63,7 @@ sealed partial class Host {
  void DriveBot(Bot b,RRCar[] cars,float dt,double t){
   RRCar c=b.car;V p=Pos(c);
   if(t<b.start)return;
-  if(c.hp<=0){CoastWreck(b,dt,t);return;}
+  if(c.hp<=0){if(!b.Resting)CoastWreck(b,dt,t);return;}
   V drift=b.slide*dt;b.slide*=Max(0,1-3.8f*dt);
   Navigate(b,p);
   ObserveDelay(b,dt,t);

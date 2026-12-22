@@ -56,7 +56,9 @@ sealed class Link:IDisposable {
  public Link(TcpClient incoming=null){
   if(incoming!=null){client=incoming;client.NoDelay=true;tls=new SslStream(client.GetStream());}
  }
+ readonly WreckReader bodies;
  public Link(TcpClient connected,bool verifying){
+  bodies=new();
   client=connected;client.NoDelay=true;
   // The peer's SHA-256 pin is verified before sending any credential.
   tls=new SslStream(client.GetStream(),false,(_,cert,_,_)=>cert!=null);
@@ -102,6 +104,7 @@ sealed class Link:IDisposable {
     var p=JsonSerializer.Deserialize<RRPacket>(data.AsSpan(start,pos-start),Wire.Json);
     start=pos+1;
     if(p?.op==null)throw new InvalidDataException();
+    if(bodies!=null&&!bodies.Deliver(p))continue;
     return p;
    }
    if(start>0){Buffer.BlockCopy(data,start,data,0,end-start);end-=start;start=0;}

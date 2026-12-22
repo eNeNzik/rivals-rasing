@@ -62,6 +62,7 @@ using System;
  public bool flag,shared,savePosition,friends,admin,listed,boost,braking,reverse;
  public double stamp;
  public RRCar[] cars;
+ public int[] wake;
  public RRDebris[] props;
  public RRGarage garage;
 }

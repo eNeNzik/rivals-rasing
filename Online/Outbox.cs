@@ -58,7 +58,8 @@ sealed class FrameBatch {
  readonly List<(RRCar c,int start,int length)> rows=new(384);
  public FrameBatch(){w=new(cars);}
  public void Begin(){rows.Clear();cars.ResetWrittenCount();}
- public void Add(RRCar c){
+ public void Add(RRCar c,bool resting=false){
+  if(resting){rows.Add((c,0,0));return;}
   int start=cars.WrittenCount;
   w.Reset(cars);w.WriteStartObject();
   w.WriteNumber("id",c.id);w.WriteNumber("kind",c.kind);
@@ -87,11 +88,12 @@ sealed class FrameBatch {
   w.WriteStartObject();w.WriteString("op","frame");w.WriteNumber("stamp",stamp);
   w.WriteNumber("mask",mask);w.WriteNumber("cool",cool);w.WriteNumber("weather",weather);
   w.WriteNumber("hp",peer.p.hp);w.WriteNumber("amount",peer.p.cash);w.WriteBoolean("admin",admin);
-  w.WriteStartArray("cars");
+  w.WriteStartArray("cars");peer.bodies.Begin(stamp);
   foreach(var row in rows){
    var c=row.c;
    float dx=c.x-peer.car.x,dz=c.z-peer.car.z;
    if(c.kind>0&&(!peer.driving||dx*dx+dz*dz>800*800))continue;
+   if(row.length==0){peer.bodies.See(c);continue;}
    if(friends&&c.kind==0&&peer.p.friends.Contains(c.id)){
     c.friend=true;
     try{JsonSerializer.Serialize(w,c,Wire.Json);}finally{c.friend=false;}

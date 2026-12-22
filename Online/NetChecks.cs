@@ -260,15 +260,40 @@ static partial class NetChecks {
   var watcher=new Peer{p=new(),driving=true};
   var b=new FrameBatch();
   var wreck=new RRCar{id=-17,hp=0,kind=2,wear="L3R4",burnUntil=20,x=64,z=85,yaw=45,name="Coast"};
-  int bytes=0,rows=0;
-  for(int i=0;i<400;i++){
-   b.Begin();b.Add(wreck);
-   var data=b.Build(watcher,i/20d,3,0,0,false,false);
+  int bytes=0,rows=0,deltas=0;
+  var reader=new WreckReader();
+  RRPacket Observe(double t,bool sleeping=true){
+   b.Begin();b.Add(wreck,sleeping);
+   var data=b.Build(watcher,t,3,0,0,false,false);
    var p=JsonSerializer.Deserialize<RRPacket>(data.Bytes.AsSpan(0,data.Length),Wire.Json);
    rows+=p.cars.Length;bytes+=data.Length;data.Release();
+   var change=watcher.bodies.Delta();
+   if(change.Bytes!=null){
+    var patch=JsonSerializer.Deserialize<RRPacket>(change.Bytes.AsSpan(0,change.Length),Wire.Json);
+    rows+=patch.cars.Length;bytes+=change.Length;deltas++;
+    if(reader.Deliver(patch))throw new Exception("cache message forwarded");
+   }
+   if(!reader.Deliver(p))throw new Exception("frame swallowed");
+   return p;
+  }
+  for(int i=0;i<400;i++){
+   var f=Observe(i/20d);
+   if(f.cars.Length!=1||f.cars[0] is not {id:-17,hp:0,x:64,wear:"L3R4",burnUntil:20})
+    throw new Exception("Lost or duplicated resting body");
   }
   Console.WriteLine($"WRECK_STREAM frames=400 rows={rows} bytes={bytes}");
-  Check(rows<=2,"send resting wreck by change and survey only");
+  Check(deltas==2&&rows==2,"send resting wreck by change and survey only");
+  wreck.x+=3;wreck.yaw+=23;
+  Check(Observe(20,false).cars.Single() is {x:67,yaw:68}&&deltas==3,"same ID wakes on impact");
+  Check(Observe(21).cars.Single().x==67&&deltas==4,"settle after second push");
+  watcher.car.x=910;
+  Check(Observe(22).cars.Length==0&&deltas==5,"sleeping body outside interest");
+  watcher.car.x=0;
+  Check(Observe(23).cars.Single().burnUntil==20&&deltas==6,"re-enter without restarting fire");
+  watcher.driving=false;
+  Check(Observe(24).cars.Length==0&&deltas==7,"garage evicts rest cache");
+  reader=new WreckReader();watcher=new Peer{p=new(),driving=true};
+  Check(Observe(15).cars.Single().burnUntil-15==5&&deltas==8,"new observer sees five seconds of fire");
  }
  public static async Task Run(){
   await CheckBacklog();RestTraffic();

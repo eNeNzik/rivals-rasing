@@ -89,6 +89,7 @@ sealed class Peer {
  public float credit,lateCredit;
  public double lateUntil;
  public readonly Dictionary<int,int> revisions=new();
+ public readonly WreckStream bodies=new();
  public double nextSurvey,recoverUntil,boostUntil,lastStatic=-20;
  public float contactCap;
  public double lastInput,softDue;

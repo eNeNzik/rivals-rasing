@@ -17,6 +17,7 @@ sealed partial class Host {
   public V slide;
   public float tumble,pressure;
   public double wreckSince;
+  public bool Resting=>car.hp<=0&&car.burnUntil>0&&slide==V.Zero&&tumble==0&&car.speed==0;
   public double start;
  }
  readonly List<Bot> ai=new();
@@ -157,14 +158,17 @@ sealed partial class Host {
   ledger?.Capture(this,t);
   frameBatch.Begin();names.Clear();duplicates.Clear();
   if(cfg.duplicateNames=="suffix")foreach(var p in peers.Values)if(!names.Add(p.p.name))duplicates.Add(p.p.name);
-  foreach(var b in ai)frameBatch.Add(b.car);
+  foreach(var b in ai)frameBatch.Add(b.car,b.Resting);
   foreach(var p in peers.Values){
    p.car.name=duplicates.Contains(p.p.name)?p.p.name+" #"+p.p.id:p.p.name;
    frameBatch.Add(p.car);
   }
   foreach(var a in peers.Values){
    SendChanges(a,t);
-   a.link.Enqueue(frameBatch.Build(a,t,Mask(a),Cool(a),cfg.weather,CanAdmin(a),cfg.friends));
+   var frame=frameBatch.Build(a,t,Mask(a),Cool(a),cfg.weather,CanAdmin(a),cfg.friends);
+   var update=a.bodies.Delta();
+   if(update.Bytes!=null)a.link.Enqueue(update);
+   a.link.Enqueue(frame);
    if(a.car.race>0)RaceUpdate(a,games[a.car.race],t);
   }
   changes.Clear();

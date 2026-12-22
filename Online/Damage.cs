@@ -72,6 +72,7 @@ sealed partial class Host {
  void WriteOff(Bot bot,double now){
   if(bot.car.burnUntil>0)return;
   bot.car.burnUntil=now+20;bot.wreckSince=now;
+  bot.response.reservation.Retire();bot.trip.arc=null;
   bot.car.boost=bot.car.reverse=bot.car.braking=false;
   bot.car.drift=0;bot.car.speed=0;
  }
