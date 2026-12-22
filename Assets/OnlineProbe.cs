@@ -74,6 +74,18 @@ public partial class Rivals {
    Destroy(other.body.gameObject);
   }
  }
+ void CheckGridStripe(){
+  int initial=active,gate=checkpoint;
+  for(int i=0;i<meets.Length;i++){
+   ShowNetGrid(new RRPacket{race=i+1,k=355});
+   Vector3 line=EventPoint(35.5f,0,out _);
+   Ensure(active==i&&checkpoint==1&&startingGrid.activeSelf&&
+    Vector3.Distance(startingGrid.transform.position,line)<.005f,"server course start stripe "+i);
+   ExitOnlineRace();
+  }
+  active=initial;checkpoint=gate;
+  Debug.Log("NET_GRID_PASS aligned with course before grid notification n="+meets.Length);
+ }
  void CheckMenuCamera(){
   cameraMode=0;
   foreach(var menu in new[]{"pause","settings","map"}){
@@ -112,7 +124,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
-  CheckPlayback();CheckMenuCamera();CheckReplicas();
+  CheckPlayback();CheckGridStripe();CheckMenuCamera();CheckReplicas();
   int prior=epoch;end=Time.realtimeSinceStartup+6;
   while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;

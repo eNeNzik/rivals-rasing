@@ -254,6 +254,14 @@ public partial class Rivals {
   completed=offline.mask;home=offline.home;difficulty=offline.difficulty;weather=offline.weather;
   online=false;try{Save();}finally{online=true;completed=mask;home=depot;difficulty=mode;weather=sky;}
  }
+ void ShowNetGrid(RRPacket p){
+  // The grid notification can trail the jump if TCP is delayed during
+  // the fade. Use the course included in the authoritative placement.
+  if(p.race>0&&p.race<=meets.Length)active=p.race-1;
+  checkpoint=1;racing=true;NextGate();
+  Grid(false,Clamp(p.k*.1f,0,Current.distance[Current.Gate(1)]));
+  netWaiting=true;
+ }
  void ApplyJump(RRPacket p){
   netPark=false;resetCool=Clamp(p.cool,0,5);
   if(!driving){
@@ -264,7 +272,7 @@ public partial class Rivals {
    if(p.text=="drive"){SaveClaim();return;}
    CloseDoor();
   }
-  if(p.text=="grid"){racing=true;NextGate();Grid(false,Clamp(p.k*.1f,0,Current.distance[Current.Gate(1)]));netWaiting=true;}
+  if(p.text=="grid")ShowNetGrid(p);
   if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=validCash;}
   if(p.text=="correction")Reconcile(Ground(XZ(p.x,p.z),.04f),p.yaw,true);
   else PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);
