@@ -329,12 +329,13 @@ sealed partial class Host {
    (300,2,2,3,-790.55f,505.58f,-28.4f,1),
    (301,2,3,4,-795.02f,504.68f,-31.9f,1)];
   int errors=0;
-  foreach(int hz in new[]{10,30,90}){
+  foreach(int hz in new[]{10,30,90})foreach(float creep in new[]{0,.3f,.75f,1.15f}){
    ai.Clear();impacts.Clear();
    var road=world.roads[7];
    foreach(var x in captured){
     var bot=new Bot{index=x.index,road=road,lane=road.width*.49f,speed=x.kind==1?16:22,
      car=new(){id=-x.id,kind=x.kind,model=x.model,x=x.x,z=x.z,yaw=x.yaw,hp=x.hp}};
+    if(x.id==296)Place(bot.car,Pos(bot.car)+Dir(x.yaw)*creep);
     ai.Add(bot);
     Navigate(bot,Pos(bot.car));
    }
@@ -347,7 +348,7 @@ sealed partial class Host {
     if(freed==members.Length)break;
    }
    float loss=health-members.Sum(b=>b.car.hp);
-   Console.WriteLine(FormattableString.Invariant($"SHOULDER_EXIT hz={hz} freed={freed}/{members.Length} damage={loss:F3} time={step/(double)hz:F2}"));
+   Console.WriteLine(FormattableString.Invariant($"SHOULDER_EXIT hz={hz} advance={creep:F2} freed={freed}/{members.Length} damage={loss:F3} time={step/(double)hz:F2}"));
    if(freed!=members.Length||loss>.001f){
     foreach(var b in members)DescribeApproach(b,hz,step/(double)hz);
     errors++;
