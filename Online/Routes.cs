@@ -193,9 +193,9 @@ sealed partial class Host {
    if(c.hp<=0){b.slide=Unit(glide)*Min(15.5f,glide.Length()/dt*.52f);WriteOff(b,t);return;}
    float remaining=glide.Length();
    if(remaining>step.Length()*.45f&&remaining>.0005f){
-    V tangent=glide/remaining;
+    V rail=glide/remaining;
     float trim=Min(1.55f,remaining*13.6f);
-    yaw=c.yaw+Math.Clamp(Turn(Yaw(tangent),c.yaw),-trim,trim);
+    yaw=c.yaw+Math.Clamp(Turn(Yaw(rail),c.yaw),-trim,trim);
     next=p+glide*Max(.65f,1-1.35f*dt)+n*Min(.085f,remaining*.24f);
     if(!WallContact(p,next,Dir(yaw),spec,out _,out _,c.level)){
      c.speed=Min(c.speed,remaining/dt);c.yaw=yaw;b.stuck=0;b.laneAngle=0;
