@@ -4,11 +4,11 @@ using V=System.Numerics.Vector2;
 sealed partial class Host {
  sealed class Approach {
   public int node=-1,blockId;
-  public float toGate,line,wait,scan,held,retry,nextStop;
+  public float toGate,line,wait,scan,held,retry,nextStop,reroute;
   public bool turning,open,admitted,inside;
   public float speedLimit=float.MaxValue;
   public void Reset(int id){
-   node=id;wait=scan=held=retry=0;open=admitted=turning=inside=false;
+   node=id;blockId=0;wait=scan=held=retry=reroute=0;open=admitted=turning=inside=false;
   }
  }
  readonly record struct Throat(Street incoming,int sign);
@@ -117,7 +117,15 @@ sealed partial class Host {
   // for the same node in the priority pass and is tracked by the lane scan.
   var nearby=Neighbours(cars,Pos(b.car),end+9);
   for(float s=Max(1,distance);s<=end;s+=1.6f){
-   var p=Ahead(b,s,out var f,out _)+Right(f)*b.lane;
+   // Re-check the reserved detour through the intersection, including
+   // the move back to the home lane. The blocked lane is not the
+   // driver's swept path when two roads temporarily share pavement.
+   float side=b.lane;
+   if(b.passing&&!b.approach.turning){
+    float across=b.offset+(b.avoid-b.offset)*Ease(s/5f);
+    side=across+(b.lane-across)*Ease((s-b.clear)/6f);
+   }
+   var p=Ahead(b,s,out var f,out _)+Right(f)*side;
    if(SolidCar(p,f,spec)||FallenAt(p,f,spec.half,spec.width))return false;
    foreach(var c in nearby){
     if(c==b.car||c.parked||c.speed>2&&c.hp>0||V.DistanceSquared(Pos(c),p)>49||!Collision(c,b.car))continue;
@@ -126,6 +134,54 @@ sealed partial class Host {
    }
   }
   return true;
+ }
+ // Only free-roam drivers choose an alternative. Keep the current
+ // approach, braking distance and right-of-way arbitration. Inspect
+ // every exit through and beyond its curve, never just the first gap.
+ bool Detour(Bot b,RRCar[] cars,float from){
+  var j=b.trip;var a=b.approach;
+  if(a.inside||j.bending||b.passing||b.backUp>0||a.toGate>a.line+1||b.car.speed>.8f||
+     b.response.stopped<2.5f+b.response.cautious||a.reroute>0)return false;
+  a.reroute=2.8f+b.response.cautious;
+  var old=(j.node,j.next,j.direction,j.entry,j.exit,j.remaining,j.cornerLimit,a.blockId);
+  var current=j.road;
+  bool turning=a.turning;
+  if(turning&&Room(current,j.metres,b.sign)>a.toGate+24){
+   j.node=-1;j.next=null;j.remaining=j.cornerLimit=float.MaxValue;
+   if(ClearExit(b,cars,from,a.toGate+14)){
+    // SelectBranch ignores the current turn within the last 23 m.
+    // Keep a legal exit at a future end of the road.
+    SelectBranch(b,a.node);
+    a.turning=false;b.planIn=0;return true;
+   }
+  }
+  foreach(var arm in current.path.options){
+   if(arm.node!=a.node)continue;
+   var next=streets[world.roads[arm.target]];
+   current.At(arm.enter,b.sign,out var forward,out _);
+   for(int i=0;i<2;i++){
+    next.At(arm.exit,1,out var plus,out _);
+    int right=V.Dot(Right(forward),plus)>0?1:-1;
+    int direction=i==0?right:-right;
+    if(old.next==next&&old.direction==direction||Room(next,arm.exit,direction)<22)continue;
+    float cos=V.Dot(forward,plus*direction);
+    if(cos<-.56f||cos>.96f)continue;
+    float extra=Max(0,-cos)*6;
+    float before=Min(a.toGate-1,Min(11.5f,current.path.width+4.7f)+extra);
+    float after=Min(11.5f,next.path.width+4.7f)+extra;
+    if(before<5)continue;
+    j.node=a.node;j.next=next;j.direction=direction;
+    j.entry=arm.enter-b.sign*before;j.exit=arm.exit+direction*after;
+    j.remaining=(j.entry-j.metres)*b.sign;
+    if(j.remaining<.3f)continue;
+    BuildCorner(b);
+    if(!ClearExit(b,cars,from,j.remaining+j.arc.length+9))continue;
+    a.turning=true;b.planIn=0;return true;
+   }
+  }
+  (j.node,j.next,j.direction,j.entry,j.exit,j.remaining,j.cornerLimit,a.blockId)=old;
+  if(j.next!=null)BuildCorner(b);
+  return false;
  }
  static RRTurn Nearest(Journey j,int sign,out float gap){
   gap=999;if(j.road.id<0)return null;
@@ -168,13 +224,13 @@ sealed partial class Host {
     RetainExit(junctions[a.node],b);continue;
    }
    if(!a.inside){
-    a.retry=Max(0,a.retry-dt);a.scan-=dt;
+    a.retry=Max(0,a.retry-dt);a.reroute=Max(0,a.reroute-dt);a.scan-=dt;
     if(a.toGate>a.line+52)continue;
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
     if(a.scan<=0){
      float from=a.toGate-Min(24,a.line)+2;
      float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12;
-     a.open=ClearExit(b,cars,from,end);
+     a.open=ClearExit(b,cars,from,end)||Detour(b,cars,from);
      a.scan=a.open?.16f:.29f;
     }
     if(!a.open||a.retry>0||junctions[a.node].Blocking(b)!=null)continue;

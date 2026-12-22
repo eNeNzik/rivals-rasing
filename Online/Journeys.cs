@@ -58,7 +58,7 @@ sealed partial class Host {
  static float Room(Street route,float metre,int direction)=>direction>0?route.length-metre:metre;
  // Same decision policy as the local ChooseTurn: pick a route once, leave
  // enough space to brake, and favour a non-reversing outlet at a dead end.
- void SelectBranch(Bot b){
+ void SelectBranch(Bot b,int skip=-1){
   var j=b.trip;Street road=j.road;
   j.node=-1;j.next=null;j.cornerLimit=float.MaxValue;j.remaining=float.MaxValue;
   if(road==null||road.id<0||road.path.options==null)return;
@@ -66,6 +66,7 @@ sealed partial class Host {
   var options=road.path.options;
   for(int i=0;i<options.Length;i++){
    var t=options[b.sign==1?i:options.Length-1-i];
+   if(t.node==skip)continue;
    float distance=(t.enter-s)*b.sign;
    bool last=Abs(t.enter-end)<1.5f&&road.id!=0;
    if(!last&&distance<23||distance< -1)continue;
