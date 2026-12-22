@@ -91,6 +91,7 @@ public partial class Rivals{
    target=marker;level=available;size=0;
    for(int i=0;i<nodes.Length;i++){costs[i]=float.PositiveInfinity;slot[i]=-1;successor[i]=-1;}
    V finish=marker<game.meets.Length||marker>=game.FuelStart?game.Destination(marker):game.exits[marker-game.meets.Length];
+   if(game.Zone(game.Destination(marker))>level||game.Zone(finish)>level)return;
    // Garages attach at the driveway, so the GPS never picks a street behind the building.
    int root=-1;float min=float.PositiveInfinity;
    for(int i=0;i<nodes.Length;i++){
@@ -98,7 +99,7 @@ public partial class Rivals{
     float d=(nodes[i]-finish).sqrMagnitude;
     if(d<min){min=d;root=i;if(min<.0001f)break;}
    }
-   if(root<0)return;
+   if(root<0||min>28*28)return;
    costs[root]=V.Distance(nodes[root],game.Destination(marker));Enqueue(root);
    while(size>0){
     int a=Pop();Relax(a,prev[a]);Relax(a,next[a]);
@@ -117,7 +118,10 @@ public partial class Rivals{
    best=viaA<viaB?a:b;nearest=d;foot=hit;tail=total;
   }
   public void Refresh(int marker,V from,int available,bool force=false){
-   if(marker!=target||level!=available){RouteTo(marker,available);force=true;}
+   if(marker!=target||level!=available){
+    RouteTo(marker,available);force=true;
+   }
+   if(game.Zone(game.Destination(marker))>available){path.Clear();length=0;return;}
    if(!force&&(origin-from).sqrMagnitude<refresh*refresh)return;
    origin=from;
    V p=Flat(from),foot=p;int best=-1;
@@ -148,6 +152,7 @@ public partial class Rivals{
  static readonly Color RouteTint=C(0x48F7E0);
  void RefreshGuide(bool force=false){
   if(marked<0||racing)return;
+  if(marked>=Sites||!Accessible(Zone(Destination(marked)))){marked=-1;return;}
   if(gps==null)gps=new RoadGuide(this);
   gps.Refresh(marked,loc,Accessible(2)?2:Accessible(1)?1:0,force);
  }
@@ -202,15 +207,20 @@ public partial class Rivals{
  void CheckNavigation(){
   if(gps==null)gps=new RoadGuide(this);
   int tested=0;
-  for(int i=0;i<meets.Length+doors.Length;i++){
+  for(int i=0;i<Sites;i++){
    V finish=Destination(i);
-   gps.Refresh(i,road[478],0,true);
-   Ensure(gps.path.Count>0&&float.IsFinite(gps.length)&&V.Distance(gps.path[0],road[478])<.05f,"GPS centre "+i);
-   Ensure(V.Distance(gps.path[gps.path.Count-1],finish)<.05f,"GPS target "+i);
-   foreach(var node in gps.path)Ensure(Zone(node)==0,"GPS locked district");
+   for(int level=0;level<2;level++){
+    gps.Refresh(i,road[478],level,true);
+    if(Zone(finish)>level){
+     Ensure(gps.path.Count==0,"GPS no spur into locked district "+i);continue;
+    }
+    Ensure(gps.path.Count>0&&float.IsFinite(gps.length)&&V.Distance(gps.path[0],road[478])<.05f,"GPS centre "+i+" level "+level);
+    Ensure(V.Distance(gps.path[gps.path.Count-1],finish)<.05f,"GPS target "+i);
+    foreach(var node in gps.path)Ensure(Zone(node)<=level,"GPS locked district "+i+" level "+level);
+   }
    gps.Refresh(i,suburbs[3],2,true);
    Ensure(gps.path.Count>2&&V.Distance(gps.path[0],Ground(suburbs[3]))<.1f,"GPS remote "+i);
-   for(int j=1;j<gps.path.Count-1;j++)Ensure(Clearance((gps.path[j]+gps.path[j-1])*.5f)<0,"GPS road links");
+   for(int j=1;j<gps.path.Count-1;j++)Ensure(Clearance((gps.path[j]+gps.path[j-1])*.5f)<0,"GPS road links "+i+" at "+gps.path[j]);
    foreach(var route in routes){
     V test=route.path[route.path.Length/2];
     gps.Refresh(i,test,2,true);
@@ -220,7 +230,7 @@ public partial class Rivals{
    gps.Refresh(i,XZ(-682,1740),2,true);
    Ensure(gps.path.Count>1&&Clearance(gps.path[0])<0,"GPS offroad");
    gps.Refresh(i,finish,2,true);
-   Ensure(gps.length<29,"GPS arrival "+i);
+   Ensure(gps.length<29&&gps.path.Count>0,"GPS arrival "+i);
   }
   if(marked>=0)RefreshGuide(true);
   Debug.Log("CHECK_GPS roads_to_sites="+tested+" locks intersections reroute offroad PASS");

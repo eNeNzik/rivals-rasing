@@ -183,6 +183,9 @@ public partial class Rivals {
    ExportGeometry();Application.Quit();yield break;
   }
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrgps")>=0){
+   CheckNavigation();Debug.Log("NAVIGATION_PASS");Application.Quit(0);yield break;
+  }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrcampaign")>=0){
    TestCampaign();yield break;
   }
