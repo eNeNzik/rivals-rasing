@@ -127,7 +127,7 @@ public partial class Rivals {
   if(stop>=0&&!wrecked&&damage<1){
    if(marked==FuelStart+stop)marked=-1;
    if(damage>0){
-    Repair();Notify(T("Авто відремонтовано","Vehicle repaired"));
+    Repair();Notify(T("Авто відремонтовано","Vehicle repaired"),Plus,Mint);
     Record("station_repair","player "+stop);
    }
   }

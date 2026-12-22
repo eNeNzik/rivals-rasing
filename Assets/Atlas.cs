@@ -192,6 +192,7 @@ public partial class Rivals{
   else Label(x+12,y+h+1,217,36,Current.name,17,Ice,true);
   Icon(Fold,x+w-21,y+h+20,22,Muted);
  }
+ int shownSite=-1;float siteSince;
  void Guide(){
   if(racing){if(draw)StageCompass();return;}
   if(marked>=meets.Length&&nearGarage==marked-meets.Length&&Flat(loc-Destination(marked)).sqrMagnitude<12*12)marked=-1;
@@ -199,17 +200,21 @@ public partial class Rivals{
   int i=nearGarage>=0?nearGarage+meets.Length:nearMeet;
   if(finished&&i==active&&siteHold<=0)i=-1;
   if(i>=0){
-   Slab(566,37,468,78,Ink);Icon(Glyph(i),611,76,35,Status(i));
+   if(shownSite!=i){shownSite=i;siteSince=Time.unscaledTime;}
+   float appear=PanelEase(Time.unscaledTime-siteSince);
+   RailFrame(562,33-11*(1-appear),476,86+11*(1-appear),Status(i),.52f+.48f*appear,13);
+   Icon(Glyph(i),611,76,26+9*appear,Status(i));
    Label(650,43,264,34,SiteName(i),23,White,true);
    Label(650,75,271,29,i>=meets.Length?(RoadOnly?T("Зберегти й вийти до 15 км/год","Bank & exit below 15 km/h"):T("В’їзд до 15 км/год","Enter below 15 km/h")):Locked(i)?Need(i):hints?T("Зупинись і затисни","Stop and hold"):FormatMeet(i),17,Status(i),true);
    if(Locked(i))Icon(LockIcon,976,76,25,Muted);
    else if(hints)Pill(929,54,79,43,i>=meets.Length?BindName(KeyCode.G):BindName(KeyCode.W)+" + "+BindName(KeyCode.S),Status(i),Deep);
    if(siteHold>0)Fill(580,110,432*siteHold/.85f,5,Mint);
   }
+  else shownSite=-1;
   if(marked>=0&&i!=marked){
    V d=Flat((HasGuide?gps.Aim(loc,actual):Destination(marked))-loc);float a=V.SignedAngle(Q.Euler(0,angle,0)*V.forward,d,V.up);
    float top=i>=0?126:37;
-   Slab(589,top,422,56,Ink);
+   RailFrame(589,top,422,56,HasGuide?RouteTint:Status(marked));
    Icon(Arrow,625,top+28,28,HasGuide?RouteTint:Status(marked),a);
    Label(661,top,186,55,SiteName(marked),22,White,true);
    Label(850,top,123,55,Distance(HasGuide?gps.length:d.magnitude),21,HasGuide?RouteTint:Status(marked),true,Rt);

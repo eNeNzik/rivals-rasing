@@ -178,7 +178,13 @@ public partial class Rivals : MonoBehaviour {
   }
  }
  void Race(){Begin(active);}
- void Notify(string msg){tip=msg;tipTime=3;}
+ float tipStart;
+ Color tipColor;
+ int tipMark;
+ void Notify(string msg,int glyph=RoadIcon,Color? tint=null){
+  if(tip!=msg||tipTime<=0)tipStart=Time.unscaledTime;
+  tip=msg;tipTime=3;tipMark=glyph;tipColor=tint??Ice;
+ }
  void EnterDepot(bool deposit){
   if(online){RequestGarage(deposit);return;}
   if(returnFade>0)return;
@@ -244,10 +250,10 @@ public partial class Rivals : MonoBehaviour {
   if(paused||settings){if(online&&paused&&!racing)FindSites();resetHold=siteHold=0;CoastOnline();motor.volume=0;return;}
   float dt=Min(Time.deltaTime,.2f);tipTime-=dt;AdvanceLoose(dt);if(!racing)FindSites();
   if(finished&&(resultTime-=dt)<=0)finished=false;
+  if(!testing&&racing&&Tap(KeyCode.F6)){CancelRace();return;}
   if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(0,0,dt);return;}
   if(!testing){
    if(racing&&!online&&Tap(KeyCode.F5)){Race();return;}
-   if(racing&&Tap(KeyCode.F6)){CancelRace();return;}
    if(arrivalTime<=0&&Tap(KeyCode.C)){cameraMode=(cameraMode+1)%3;lookYaw=angle+180;}
    if(arrivalTime<=0)ResetInput(Time.unscaledDeltaTime,Key(KeyCode.R));
    if(!racing){SiteKeys(dt);if(!driving||returnFade>0)return;}

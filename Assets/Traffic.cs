@@ -23,6 +23,7 @@ public partial class Rivals{
  }
  void Reward(int reason,float amount){
   if(boost||nitro>=1)return;
+  if(skillTime<=0)skillAt=Time.unscaledTime;
   nitro=Min(1,nitro+amount);skill=reason;skillTime=.67f;
  }
  void ChargeBySkill(float dt,float gas,float turn,bool brake,bool dirt,V f,float lateral,float speed){
@@ -81,7 +82,6 @@ public partial class Rivals{
  }
  void SkillTag(){
   if(skillTime<=0||!driving)return;
-  Slab(1244,529,303,42,Ink);
-  Label(1244,528,303,42,"+ N₂O   /   "+(skill==1?T("Дрифт","Drift"):skill==2?T("Зустрічна","Oncoming"):T("Підрізання","Cut-in")),18,Ice,true,M);
+  SignalPanel(1393,549,298,43,Bolt,Ice,"+ N₂O   /   "+(skill==1?T("Дрифт","Drift"):skill==2?T("Зустрічна","Oncoming"):T("Підрізання","Cut-in")),Time.unscaledTime-skillAt,skillTime,.67f);
  }
 }

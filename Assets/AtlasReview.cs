@@ -67,6 +67,35 @@ public partial class Rivals {
   pointer=U.zero;completed=0;
   Debug.Log("MOVING_ATLAS_PASS clicks="+checks+" held_frames="+moving+" captions="+edges+" sites="+Sites);
  }
+ void CheckMessages(){
+  mapOpen=false;online=true;completed=EventMask;marked=-1;ShowPage(0,0);
+  float now=Time.realtimeSinceStartup;
+  ReceiveNet(new RRPacket{op="text",text="EVENT COOLDOWN",sec=17});
+  Ensure(tipCounter==tip&&messages.Count==0,"server notice not chat");
+  tipStart=Time.unscaledTime-.25f;
+  ReceiveNet(new RRPacket{op="invite",name="Livia",n=1,sec=15});inviteFrom=now-.56f;inviteEnd=now+9;
+  ReceiveNet(new RRPacket{op="text",n=7,text="Livia #7    Зустрінемося на старті!"});
+  textUntil=now+4;
+  skillTime=.62f;skill=1;skillAt=Time.unscaledTime-.29f;
+  ReviewCapture("invitation",false,true);
+  SamplePointer(new U(1494,220),true,true,false);
+  SamplePointer(new U(1494,220),false,false,true);
+  Ensure(invitation==null,"dismiss invitation");
+  pointer=U.zero;messages.Clear();textUntil=0;skillTime=tipTime=0;
+  active=0;EventPoint(32,2.2f,out var pose,true);
+  PutCar(EventPoint(32,2.2f,out pose,true),pose*V.forward);
+  ShowNetGrid(new RRPacket{race=1,k=355});
+  ReceiveNet(new RRPacket{op="race",n=1,k=2,gate=1,rank=1,amount=9,sec=-12});
+  queueAt=now-.3f;queueSpan=15;ChaseCamera(.04f);
+  ReviewCapture("queue",false,true);
+  ReceiveNet(new RRPacket{op="cancel",n=1,sec=15});
+  Ensure(!racing&&!netWaiting&&nearMeet==0,"front row retry");
+  tipStart=Time.unscaledTime-.35f;
+  ReviewCapture("retry",false,true);
+  loc+=V.right*9;FindSites();Ensure(gridRetry<0,"out of grid");
+  online=false;marked=-1;tipTime=0;ResetAt(0);
+  Debug.Log("NOTICE_PASS invitation, timer, close and retry");
+ }
  IEnumerator ReviewAtlas(){
   BeginFrameSet("Atlas",1600,900,4);
   SelectCar(0);Drive();EmptyStreet();
@@ -95,9 +124,9 @@ public partial class Rivals {
    }
   }
   Debug.Log("PINS_PASS hits="+hits);
-  CheckMovingChart();
+  CheckMovingChart();CheckMessages();
   ResetAt(0);
-  CenterAtlas();completed=0;wide=true;
+  completed=0;mapAll=true;OpenMap();
   for(int i=0;i<Sites;i++)if(!Reachable(i)){
    PressAt(BadgeAt(i));Ensure(marked<0&&mapOpen,"closed region marker");break;
   }

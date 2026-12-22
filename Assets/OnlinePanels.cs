@@ -106,7 +106,7 @@ public partial class Rivals {
    if(typing!=""){CoastOnline();return true;}
   }
   if(invitation!=null&&driving&&!racing){
-   if(Tap(KeyCode.F8)){invitation=null;inviteHold=0;return true;}
+   if(Tap(KeyCode.F8)){DismissInvite();return true;}
    bool held=!paused&&!mapOpen&&!settings&&(Key(KeyCode.F7)||down&&InviteButton.Contains(pressStart)&&InviteButton.Contains(pointer));
    if(held){
     if(inviteHold==0)SendNet(new RRPacket{op="inviteStart",n=invitation.n});
@@ -213,26 +213,9 @@ public partial class Rivals {
   float now=Time.realtimeSinceStartup;
   if(!paused&&!settings&&!mapOpen&&!pickingGarage&&!workshop){
    if(!driving)Label(562,604,543,47,netTitle+"   /   #"+userId,22,Ice,true);
-   if(typing!=""||now<textUntil){
-    var list=typing=="admin"?consoleMessages:messages;
-    int n=Min(typing==""?3:7,list.Count);
-    for(int i=0;i<n;i++){
-     float y=445-31*(n-i);Fill(45,y,728,30,Alpha(Ink,.85f));Label(55,y,706,30,list[list.Count-n+i],16,White,true);
-    }
-    if(typing!=""){Slab(46,453,734,49,Deep);Label(62,454,690,46,typing.ToUpperInvariant()+"   /   "+inputText+"|",18,Ice,true);}
-   }
-   if(invitation!=null&&!racing){
-    Slab(1094,186,466,264,Ink);Slab(1094,186,9,264,Ice,4);
-    Label(1125,205,347,36,T("ЗАПРОШЕННЯ","INVITATION")+"   ·   "+CeilToInt(inviteEnd-now)+" s",18,Ice,true);
-    RaceText(1126,249,385,56,meets[invitation.n-1].name,30,White);
-    Label(1128,311,391,36,invitation.name,18,Muted,true);
-    ActionButton(1126,372,210,52,Tick,T("Тримай","Hold"),true,BindName(KeyCode.F7));
-    Fill(1126,425,210*inviteHold/3,5,Mint);
-    if(ActionButton(1468,205,61,42,Cross,"")||ActionButton(1346,372,181,52,Cross,T("Ні","No"),false,BindName(KeyCode.F8)))invitation=null;
-   }
-   if(netWaiting&&netWait>0){
-    Slab(535,640,530,64,Ink);Label(544,641,512,63,T("Очікування   ","Waiting   ")+onlineCount+"    /    "+CeilToInt(netWait)+" s",24,White,true,M);
-   }
+   if(typing!=""||now<textUntil)ChatStack(now);
+   if(invitation!=null&&!racing)InvitationCard(now);
+   if(netWaiting&&netWait>0)EntryCard(now);
   }
   float opacity=pendingJump!=null?1-Clamp01((netFade-now)/.4f):Clamp01((netFadeIn-now)/.5f);
   if(opacity>0)Fill(-1800,-1800,5400,5400,new Color(0,0,0,opacity));

@@ -66,7 +66,7 @@ public partial class Rivals {
   float a=V.SignedAngle(f,Flat(next-loc),V.up);
   Color hue=final?Gold:Ice;
   float q=1-MarkerPhase;
-  Slab(674,37,252,66,Ink,12);
+  RailFrame(674,37,252,66,hue,1,12);
   Slab(683,42,66,56,Alpha(hue,.092f+.19f*q),9);
   Icon(Arrow,716,70,34,hue,a);
   RaceText(748,37,147,64,Distance(metres),31,White,M);
@@ -77,7 +77,8 @@ public partial class Rivals {
    float open=SmoothStep(0,1,MarkerPhase*5)*(1-SmoothStep(0,1,(MarkerPhase-.68f)*3.14f));
    float y=109+9*open;
    bool lap=m.laps>1&&crossedGate%m.gatesPerLap==0;
-   Slab(711,y,178,36,Alpha(Mint,open*.95f),6);
+   RailFrame(710,y-1,180,38,Mint,open,6);
+   Slab(713,y+1,174,34,Alpha(Mint,open*.95f),6);
    Icon(Tick,737,y+18,19,Alpha(Deep,open));
    string detail=lap?T("КОЛО  ","LAP  ")+m.Lap(checkpoint):Clock(splitTime);
    Label(755,y,112,36,detail,18,Alpha(Deep,open),true,M);
@@ -98,7 +99,7 @@ public partial class Rivals {
   int page=Clamp(FloorToInt(t*pages),0,pages-1);
   int n=Min(5,count-page*5);
   float h=n>0?217+n*34:180;
-  Fill(x,y,442,h,Ink);Fill(x,y,8,h,stamp);
+  RailFrame(x-2,y-2,446,h+4,stamp,reveal,0);Fill(x,y,442,h,Ink);Fill(x,y,8,h,stamp);
   Fill(x+8,y,434,62,C(0x1E3042));
   Icon(passed?Flag:Watch,x+41,y+31,32,stamp);
   RaceText(x+72,y+3,239,53,what,26,stamp);

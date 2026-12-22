@@ -37,8 +37,8 @@ public partial class Rivals {
    Label(1451,3,109,29,fps+" FPS",17,fps<30?Gold:Mint,true,M);
   }
   if(markerUntil>Time.unscaledTime){
-   Slab(552,150,496,45,Ink);
-   Label(552,150,496,45,journal!=null?T("Момент позначено в журналі","Moment saved in log"):T("Помилка запису журналу","Log write failed"),19,journal!=null?Mint:Fire,true,M);
+   float t=markerUntil-Time.unscaledTime;
+   SignalPanel(800,169,506,47,journal!=null?Tick:Warn,journal!=null?Mint:Fire,journal!=null?T("Момент позначено в журналі","Moment saved in log"):T("Помилка запису журналу","Log write failed"),2.3f-t,t,2.3f);
   }
  }
  void Panels(){
@@ -182,9 +182,7 @@ public partial class Rivals {
   Slab(1261,36,300,73,Ink);Pill(1283,55,72,35,"×"+multi.ToString("0.0"),Gold,Deep);
   Label(1365,41,164,62,"+"+RoundToInt(unbanked)+" CR",24,White,true,Rt);
   HealthBars();Guide();if(radarOn)Radar();Speedometer();SkillTag();
-  if(tipTime>0||slip>.4f){
-   Slab(577,699,446,46,Ink);Label(577,699,446,46,tipTime>0?tip:T("ЗАНОС","SLIDING"),20,Gold,true,M);
-  }
+  DriveNotice();
   if(hints&&cameraMode!=2&&!racing&&actual<8&&resetHold+resetCool<=0){
    Slab(390,806,827,63,Ink);
    string[] keys={BindName(KeyCode.W)+BindName(KeyCode.A)+BindName(KeyCode.S)+BindName(KeyCode.D),BindName(KeyCode.Space),BindName(KeyCode.C),BindName(KeyCode.R),BindName(KeyCode.Escape)};

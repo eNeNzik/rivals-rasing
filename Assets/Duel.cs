@@ -56,7 +56,7 @@ public partial class Rivals{
   if(b.hp<=0)b.burn=20;
   if(remote)return;
   Record(b.civil?"traffic_hit":"ram",b.civil?("civil "+b.type):Fleet[b.type].model+" hp="+CeilToInt(b.hp*100));
-  if(b.hp<=0){Cue(1,.72f);Notify(b.civil?T("Ви розбили цивільного","You wrecked a civilian"):T("Ви розбили гонщика","You wrecked a racer"));}
+  if(b.hp<=0){Cue(1,.72f);Notify(b.civil?T("Ви розбили цивільного","You wrecked a civilian"):T("Ви розбили гонщика","You wrecked a racer"),Warn,Fire);}
   else if(!b.civil)Notify(T("ТАРАН   /   ","RAM   /   ")+CeilToInt(b.hp*100)+"%");
  }
  void Opponent(Vehicle b,float dt,V f,V r,float progress){
@@ -213,7 +213,7 @@ public partial class Rivals{
    if(head&&!dead&&closing>34)damage=Clamp01(damage+InverseLerp(34,70,closing)*.64f);
    if(!dead&&b.hp<=0){
     b.drift=Flat(velocity)*.52f;
-    if(head)Notify(T("Ви розбили гонщика","You wrecked a racer"));
+    if(head)Notify(T("Ви розбили гонщика","You wrecked a racer"),Warn,Fire);
    }
   }
   if(closing>0){

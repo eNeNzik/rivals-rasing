@@ -91,7 +91,7 @@ public partial class Rivals {
  void Disconnect(string reason=""){
   SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
-  banking=false;drawResidual=V.zero;yawResidual=0;
+  banking=false;drawResidual=V.zero;yawResidual=0;gridRetry=-1;chordUsed=false;
   if(!online)return;
   historyByCar.Clear();playback=new PlaybackClock();
   remote.Clear();ClearNetProps();netCars=Array.Empty<RRCar>();mutedIds.Clear();messages.Clear();consoleMessages.Clear();
@@ -144,6 +144,7 @@ public partial class Rivals {
    case "pong":ping=Clamp(RoundToInt(now*1000)-p.seq,0,9999);break;
    case "text":
     if(p.k==1){messages.Clear();break;}
+    if(!p.flag&&p.n==0&&EventNotice(p))break;
     if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
     BufferTraffic(p);completed=p.mask&EventMask;netAdmin=p.admin;
@@ -186,7 +187,7 @@ public partial class Rivals {
     break;
    case "jump":
     if(wrecked||p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
-    epoch=p.epoch;netHold=false;resetHold=0;
+    epoch=p.epoch;netHold=false;resetHold=0;gridRetry=-1;
     if(p.text=="grid"){pendingJump=p;netFade=now+.4f;invitation=null;inviteHold=0;netWaiting=true;paused=mapOpen=settings=false;}
     else ApplyJump(p);
     break;
@@ -216,19 +217,26 @@ public partial class Rivals {
    case "repaired":if(driving&&!wrecked&&p.epoch>epoch){epoch=p.epoch;Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
    case "revoke":if(invitation?.n==p.n){invitation=null;inviteHold=0;}break;
-   case "invite":if(p.n>=1&&p.n<=meets.Length&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
+   case "invite":if(p.n>=1&&p.n<=meets.Length&&!racing){invitation=p;inviteFrom=now;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
    case "grid":if(p.n<1||p.n>meets.Length)return;raceClockStamp=0;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
    case "race":
     if(p.n!=active+1||!racing&&pendingJump==null||!float.IsFinite(p.sec+p.amount))break;
     if(netWaiting&&p.sec>=0&&p.sec<1.12f)goFlash=1.12f-p.sec;
     raceClockStamp=now;
+    if(netWait==0&&p.amount>0){queueAt=now;queueSpan=p.amount;}
     netWait=Max(0,p.amount);netWaiting=p.sec<0;noBoost=!p.flag;
     countdown=netWait>0?0:Max(0,-p.sec);elapsed=Max(0,p.sec);rank=p.rank;onlineCount=p.k;
     if(p.gate>checkpoint&&p.gate<=Current.gates){PulseGate();checkpoint=p.gate;NextGate();}
     break;
    case "cancel":{
+    if(p.n!=active+1||!racing&&pendingJump==null)break;
+    if(pendingJump!=null){ApplyJump(pendingJump);pendingJump=null;netFadeIn=now+.25f;}
     bool expired=p.flag&&racing&&p.n==active+1&&Current.seconds>0;
+    if(!expired&&p.sec>0&&float.IsFinite(p.sec)){
+     gridRetry=active;retryOrigin=loc;retryEnd=now+Min(15,p.sec);
+    }
     ExitOnlineRace();
+    if(!expired)Notify(T("Заїзд скасовано","Race cancelled"),Cross,Gold);
     if(expired){
      passed=false;finished=true;resultTime=6;award=0;finishTime=Current.seconds;
      openedCourses.Clear();Cue(4);
@@ -296,7 +304,7 @@ public partial class Rivals {
  }
  void ExitOnlineRace(){
   racing=paused=mapOpen=netWaiting=noBoost=false;countdown=netWait=0;pendingJump=null;
-  ClearStart();NextGate();FindSites();
+  ClearStart();NextGate();FindSites();siteHold=0;
  }
  void SendShop(string action,int k=0,int v=0)=>SendNet(new RRPacket{op="shop",text=action,n=selected,k=k,v=v});
  void RequestGarage(bool bankIt){

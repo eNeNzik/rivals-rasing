@@ -66,6 +66,10 @@ public partial class Rivals {
    PostMarker();
   }
  }
+ int gridRetry=-1;
+ V retryOrigin;
+ float retryEnd;
+ bool chordUsed;
  void FindSites(){
   nearMeet=nearGarage=-1;
   float best=26*26;
@@ -74,6 +78,10 @@ public partial class Rivals {
    if(dist<best){nearMeet=i;best=dist;}
   }
   for(int i=0;i<doors.Length;i++)if(Flat(loc-doors[i]).sqrMagnitude<19*19)nearGarage=i;
+  if(gridRetry>=0&&online){
+   if(Time.realtimeSinceStartup>=retryEnd||Flat(loc-retryOrigin).sqrMagnitude>6.8f*6.8f)gridRetry=-1;
+   else if(!racing)nearMeet=gridRetry;
+  }
  }
  void Begin(int i){
   if(!Open(i)){Notify(Need(i));return;}
@@ -161,8 +169,9 @@ public partial class Rivals {
  void SiteKeys(float dt){
   bool gas=Key(KeyCode.W)||Key(KeyCode.UpArrow),stop=Key(KeyCode.S)||Key(KeyCode.DownArrow);
   if(nearGarage>=0&&Tap(KeyCode.G)&&actual<=15/3.6f){EnterDepot(true);return;}
-  if(nearMeet<0||!gas||!stop||actual>.75f){siteHold=0;return;}
-  siteHold+=dt;if(siteHold>=.85f){siteHold=0;if(online)SendNet(new RRPacket{op="create",n=nearMeet+1});else Begin(nearMeet);}
+  if(!gas||!stop)chordUsed=false;
+  if(nearMeet<0||!gas||!stop||actual>.75f||chordUsed){siteHold=0;return;}
+  siteHold+=dt;if(siteHold>=.85f){siteHold=0;chordUsed=true;if(online)SendNet(new RRPacket{op="create",n=nearMeet+1});else Begin(nearMeet);}
  }
  void CancelRace(){
   if(online){SendNet(new RRPacket{op="cancel"});return;}
