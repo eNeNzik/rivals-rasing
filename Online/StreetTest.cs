@@ -6,7 +6,7 @@ using V=System.Numerics.Vector2;
 sealed partial class Host {
  sealed class Witness {
   public V origin,prior;
-  public float yaw,sum,metres,idle,peak,blocked;
+  public float yaw,sum,metres,idle,peak,unexplained;
   public bool jam,passing;
   public RRPath road;
   public float[] angles;
@@ -57,6 +57,21 @@ sealed partial class Host {
      m.metres+=travel;
      if(V.DistanceSquared(m.origin,p)>16){m.origin=p;m.idle=0;m.jam=false;}
      m.idle+=(float)dt;m.peak=Max(m.peak,m.idle);
+     // This test has no external drivers and no scripted red lights.
+     // Check both an empty road and livelock between healthy drivers.
+     // A real wreck across the road may warrant an indefinite wait.
+     bool stalled=car.speed<.1f&&travel<.1f*dt&&b.approach.speedLimit>1&&b.limit>1&&!b.passing&&b.backUp<=0;
+     m.unexplained=stalled?m.unexplained+(float)dt:0;
+     if(m.unexplained>6||m.idle>=60&&i%hz==0){
+      bool blocked=FallenAt(p,Dir(car.yaw),3.5f,1.2f)||SolidCar(p,Dir(car.yaw),Specs(car))||
+       broken.Values.Any(o=>V.DistanceSquared(Pos(o.state),p)<40*40)||
+       ai.Any(o=>o!=b&&o.car.hp<=0&&V.DistanceSquared(Pos(o.car),p)<40*40);
+      if(!blocked&&(m.idle>=60||!ai.Any(o=>o!=b&&V.DistanceSquared(Pos(o.car),p)<15*15))){
+       DescribeApproach(b,i,i*dt);
+       throw new Exception(FormattableString.Invariant($"Unexplained stop seed={seed} tick={hz} id={car.id} t={i*dt:F2} idle={m.idle:F3} clear={m.unexplained:F2}"));
+      }
+      m.unexplained=0;
+     }
      if(m.idle>10&&!m.jam){
       m.jam=true;
       bool queued=ai.Any(o=>o!=b&&V.DistanceSquared(Pos(o.car),p)<15*15);
