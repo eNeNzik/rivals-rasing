@@ -83,23 +83,24 @@ static partial class NetChecks {
   host.ShortInvite();
   var running=host.Run();
   try{
+   Console.WriteLine($"APPROACH_LISTEN {host.Port}");
+   var watch=System.Diagnostics.Stopwatch.StartNew();
+   while(!host.HasDriverOtherThan(0)&&watch.Elapsed.TotalSeconds<105)await Task.Delay(85);
+   Check(host.HasDriverOtherThan(0),"verification car is on the road");
+   await Task.Delay(5100);
    var (l,hello)=await Join(host,new(),24);
    using var guest=l;
    await Drive(guest);
    host.Stage(hello.id,1);
    var start=await Until(guest,"jump");
-   Console.WriteLine($"APPROACH_LISTEN {host.Port}");
-   var watch=System.Diagnostics.Stopwatch.StartNew();
-   while(!host.HasDriverOtherThan(hello.id)&&watch.Elapsed.TotalSeconds<105)await Task.Delay(85);
-   Check(host.HasDriverOtherThan(hello.id),"waiting for verification car");
-   await Task.Delay(5100);
    await guest.Write(new(){op="create",n=1,epoch=start.epoch});
    var jump=await Until(guest,"jump");
    Check(jump.text=="grid","grid invitation");
    using var wait=new CancellationTokenSource(28500);
    bool ready=false,rolled=false,field=false;
-   float distance=0;
+   float distance=0;double pingAt=0;
    do{
+    if(watch.Elapsed.TotalSeconds>=pingAt){await guest.Write(new(){op="ping"});pingAt=watch.Elapsed.TotalSeconds+2;}
     var p=await guest.Receive(wait.Token,2097152);
     if(p.op=="frame"){
      var rows=p.cars.Where(c=>c.race==1).ToArray();

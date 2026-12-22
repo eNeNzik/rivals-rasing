@@ -29,7 +29,7 @@ sealed partial class Host {
      }
     }
    }
-   RequireDrive(arms.Count>=4,"missing roads in town "+town);
+   RequireDrive(arms.Count>=4,"approaches in town "+town+" = "+arms.Count);
    var passed=new HashSet<int>();var entered=new HashSet<int>();
    int steps=0,last=0;var damage=new HashSet<int>();
    for(int k=0;k<30*105;k++){

@@ -261,6 +261,26 @@ sealed partial class Host {
   gap=(options[i].enter-j.metres)*sign;
   return gap<160?options[i]:null;
  }
+ // Respect the actual approach, not just the road id. At a split road
+ // the continuation of an avenue can have a different number. Only
+ // straight and near-side paths from opposite directions can overlap.
+ static bool NearSide(Bot b,out V entry){
+  var a=b.approach;var j=b.trip;
+  entry=default;
+  if(a.partner!=0||a.line>14.05f||a.sharedLength>0||a.linked||a.toGate>20||b.passing||
+     (!j.bending&&(b.lane<2.83f||Abs(b.offset-b.lane)>.4f)))return false;
+  if(j.bending){
+   j.arc.At(0,1,out entry,out _);
+   if(j.arc.path.width<5.85f*.64f||Abs(b.offset)>.4f)return false;
+  }else j.road.At(j.metres+b.sign*a.toGate,b.sign,out entry,out _);
+  if(!a.turning)return true;
+  if(j.next==null||j.next.path.width<5.85f)return false;
+  j.next.At(j.exit,j.direction,out V exit,out _);
+  return V.Dot(entry,exit)>.998f||V.Dot(Right(entry),exit)>.998f;
+ }
+ static bool OncomingSlot(Bot b,Bot first){
+  return first!=null&&first!=b&&b.approach.node==first.approach.node&&NearSide(b,out var f)&&NearSide(first,out var g)&&V.Dot(f,g)<-.998f;
+ }
  // A two-phase selection considers every car from the same tick. Age wins
  // ties; a blocked exit must not monopolise the intersection indefinitely.
  void SignalPass(RRCar[] cars,float dt,double time){
@@ -357,7 +377,7 @@ sealed partial class Host {
      }
     }
    }
-   bool ready=clear&&(first==b||compatible);
+   bool ready=clear&&(first==b||compatible||OncomingSlot(b,first));
    a.held=ready&&b.car.speed<.25f?a.held+dt:0;
    if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
    a.admitted=ready;
