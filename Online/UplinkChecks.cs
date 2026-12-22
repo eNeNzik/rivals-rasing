@@ -46,7 +46,7 @@ static partial class NetChecks {
    var reject=await Until(link,"jump");
    Check(reject.text=="correction"&&Abs(reject.x-reset.x)<.01f,"long silence does not authorize a single jump");
    for(int i=0;i<28;i++){
-    await link.Write(new(){op="move",seq=++seq,epoch=reject.epoch,x=reject.x+(i+1)*1.5f,z=reject.z,yaw=reject.yaw,hp=1,speed=36});
+    await link.Write(new(){op="move",seq=++seq,epoch=reject.epoch,x=reject.x+(i+1)*.84f,z=reject.z,yaw=reject.yaw,hp=1,speed=36});
    }
    reject=await Until(link,"jump");
    Check(reject.text=="correction","movement budget spent once");

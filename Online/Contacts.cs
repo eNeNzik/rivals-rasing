@@ -92,7 +92,7 @@ sealed partial class Host {
   }
   // Discard old predicted positions in flight. The client immediately
   // applies this physical pose; only its visual offset is eased out.
-  user.epoch++;user.credit=Max(2,Min(10,c.speed*.13f+1));user.lastMove=t;
+  user.epoch++;user.lateCredit=0;user.credit=Max(2,Min(10,c.speed*.13f+1));user.lastMove=t;
   user.Send(new(){op="hit",flag=true,epoch=user.epoch,hp=c.hp,x=normal.X,z=normal.Y,
     contactX=c.x,contactZ=c.z,impulse=impulse,speed=closing,wear=c.wear});
  }

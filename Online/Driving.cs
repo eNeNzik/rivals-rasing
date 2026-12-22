@@ -16,7 +16,7 @@ sealed partial class Host {
   return zone==0||(Mask(a)&1)!=0&&(zone==1||(Mask(a)&6)==6);
  }
  void Jump(Peer a,float x,float z,float yaw,string reason){
-  var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;
+  var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;a.lateCredit=0;
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
   p.onRoad=a.driving;a.car.wear=p.wear;
   a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
@@ -129,7 +129,9 @@ sealed partial class Host {
   a.seq=m.seq;var p=a.p;
   if(!float.IsFinite(m.x+m.z+m.yaw+m.speed+m.hp+m.nos+m.steering+m.drift)||m.speed<0||Abs(m.x)>12000||Abs(m.z)>10000||Abs(m.yaw)>100000)return;
   var old=Pos(a.car);V next=new(m.x,m.z);float distance=V.Distance(old,next);
-  float dt=(float)System.Math.Clamp(Now-a.lastMove,0,.65);a.lastMove=Now;
+  double stamp=Now;
+  float elapsed=(float)System.Math.Clamp(stamp-a.lastMove,0,5.45);
+  float dt=Min(elapsed,.65f);a.lastMove=stamp;
   float factor=cfg.antiCheat switch{"strict"=>1.06f,"normal"=>1.22f,"relaxed"=>1.55f,_=>10};
   bool nosAllowed=a.car.race==0||games[a.car.race].rules.allowNitro;
   // A nitro burst and a verified impact can leave momentum after
@@ -140,12 +142,21 @@ sealed partial class Host {
   if(a.recoverUntil>Now)maximum=Max(maximum,a.contactCap-Max(0,.6f-(float)(a.recoverUntil-Now))*9);
   // Credit is charged on every accepted displacement. Packet flooding earns no extra metres.
   a.credit=Min(maximum*.65f+3,a.credit+maximum*dt);
+  // A reliable stream can replay many small positions after a pause.
+  // Preserve any time beyond the normal bucket for a short batch only.
+  // No single sample can borrow a large jump, and each metre is paid
+  // once, even when a client emits very small moves in a tight loop.
+  if(stamp>a.lateUntil)a.lateCredit=0;
+  if(elapsed>dt){
+   a.lateCredit=(elapsed-dt)*maximum;a.lateUntil=stamp+.55;
+  }
+  float overdue=distance<=maximum*.13f+1?Min(a.lateCredit,Max(0,distance-a.credit)):0;
   bool exiting=a.shield>Now;
-  if(!Allowed(a,next)||cfg.antiCheat!="off"&&(distance>Max(1,a.credit)||m.speed>maximum+3)||
+  if(!Allowed(a,next)||cfg.antiCheat!="off"&&(distance>a.credit+overdue+.0001f||m.speed>maximum+3)||
      exiting&&V.Distance(next,Pos(world.garages[p.home]))>34){
    Jump(a,old.X,old.Y,p.yaw,"correction");return;
   }
-  a.credit=Max(0,a.credit-distance);
+  a.credit=Max(0,a.credit-distance+overdue);a.lateCredit=Max(0,a.lateCredit-overdue);
   if(!exiting&&world.garages.Any(g=>V.DistanceSquared(next,Pos(g))<36)){Jump(a,old.X,old.Y,p.yaw,"correction");return;}
   if(!exiting&&m.hp<p.hp-.0001f){
    // Drivers may report their own scraped paint but never another car's

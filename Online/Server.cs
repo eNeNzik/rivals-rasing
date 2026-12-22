@@ -86,7 +86,8 @@ sealed class Peer {
  public RRCar car=new();
  public int epoch,seq,holdId,gate=1;
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
- public float credit;
+ public float credit,lateCredit;
+ public double lateUntil;
  public readonly Dictionary<int,int> revisions=new();
  public double nextSurvey,recoverUntil,boostUntil,lastStatic=-20;
  public float contactCap;

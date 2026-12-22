@@ -118,7 +118,7 @@ sealed partial class Host {
   if(a.p.hp>=1&&a.car.wear==null)return;
   a.p.hp=a.car.hp=1;a.p.wear=a.car.wear=null;
   // Packets already en route before the service cannot reapply old wear.
-  a.epoch++;a.credit=Max(a.credit,5);
+  a.epoch++;a.lateCredit=0;a.credit=Max(a.credit,5);
   a.Send(new(){op="repaired",epoch=a.epoch,hp=1});
   Log($"repair #{a.p.id} x={a.car.x:F1} z={a.car.z:F1}");
  }
