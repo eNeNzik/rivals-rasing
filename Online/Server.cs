@@ -86,6 +86,9 @@ sealed class Peer {
  public Link link;
  public RRCar car=new();
  public int epoch,seq,holdId,gate=1,entryEpoch,healthEpoch;
+ public int retryCourse;
+ public double retryUntil;
+ public System.Numerics.Vector2 retryGrid;
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
  public float credit,lateCredit;
  public double lateUntil;
@@ -137,7 +140,7 @@ sealed partial class Host:IDisposable {
   rules=Wire.Read("races.json",world.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
   foreach(var m in world.courses){
    if(!rules.TryGetValue(m.title,out var r))rules[m.title]=r=new(){botDifficulty=cfg.difficulty};
-   if(r.botDifficulty is <0 or >2||r.minPlayers<1||r.maxPlayers<r.minPlayers||r.maxParticipants<r.minPlayers||r.maxBots<0||r.invitationTime<3||r.startCountdown<1||r.rewardMultiplier is <0 or >100)throw new InvalidDataException("races.json "+m.title);
+   if(r.botDifficulty is <0 or >2||r.minPlayers<1||r.maxPlayers<r.minPlayers||r.maxParticipants<r.minPlayers||r.maxBots<0||r.invitationTime<3||r.startCountdown<1||r.entryCooldown<0||r.rewardMultiplier is <0 or >100)throw new InvalidDataException("races.json "+m.title);
   }
   perms=Wire.Read("permissions.json",new Permissions());
   store=new();

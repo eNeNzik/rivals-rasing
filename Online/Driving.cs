@@ -24,7 +24,7 @@ sealed partial class Host {
   a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
   a.recoverUntil=a.boostUntil=0;
   a.lastInput=Now;a.pendingTouch=false;a.pendingImpulse=V.Zero;a.softDue=0;
-  if(reason!="correction"){a.healthEpoch=a.epoch;a.car.warp++;a.nextSurvey=0;}
+  if(reason!="correction"){a.retryCourse=0;a.healthEpoch=a.epoch;a.car.warp++;a.nextSurvey=0;}
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;

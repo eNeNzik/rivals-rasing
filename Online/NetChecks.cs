@@ -204,9 +204,9 @@ sealed partial class Host {
   }
   return minClear>0&&car.z>15085&&MathF.Abs(car.x-home-15000)<.25f&&!b.passing;
  }
- public Dictionary<int,Vector2> StartField(int n){
+ public Dictionary<int,Vector2> StartField(int n,bool countdown=false){
   lock(gate){
-   var g=games[n];g.close=g.start=Now-.01;
+   var g=games[n];g.close=Now-.01;g.start=countdown?Now+12:g.close;
    AdvanceRaces(Now);
    return ai.Where(b=>b.car.race==n).ToDictionary(b=>b.car.id,b=>Pos(b.car));
   }
@@ -301,6 +301,45 @@ static partial class NetChecks {
   reader=new WreckReader();watcher=new Peer{p=new(),driving=true};
   Check(Observe(15).cars.Single().burnUntil-15==5&&deltas==8,"new observer sees five seconds of fire");
  }
+ static async Task CheckRestart(Options opt){
+  using var host=new Host(opt);var running=host.Run();
+  var (a,hello)=await Join(host,new(),21);var (b,other)=await Join(host,new(),22);
+  using var entrant=a;using var observer=b;
+  try{
+   await Drive(a);await Drive(b);host.Stage(hello.id,1);
+   var pos=await Until(a,"jump");
+   async Task<RRPacket> Start(int epoch){
+    await a.Write(new(){op="create",n=1,epoch=epoch});
+    var grid=await Until(a,"jump",p=>p.text=="grid");await Until(a,"grid");
+    await Until(b,"invite",p=>p.n==1);
+    return grid;
+   }
+   var first=await Start(pos.epoch);
+   await a.Write(new(){op="cancel",epoch=first.epoch});
+   var leave=await Until(a,"cancel");
+   await Until(b,"revoke",p=>p.n==1);
+   Check(leave.sec>0&&!host.Running(1),"empty invitation releases the course and grants retry");
+   var second=await Start(first.epoch);
+   Check(second.epoch>first.epoch,"immediate retry from original grid without driving back");
+   await a.Write(new(){op="cancel",epoch=first.epoch});
+   await a.Write(new(){op="ping",seq=331});await Until(a,"pong",p=>p.seq==331);
+   Check(host.Running(1),"delayed cancellation cannot close the replacement grid");
+   var field=host.StartField(1,true);
+   await Until(b,"revoke",p=>p.n==1);
+   await a.Write(new(){op="cancel",epoch=second.epoch});
+   leave=await Until(a,"cancel");
+   Check(field.Count>0&&leave.sec>0&&!host.Running(1),"last human cancels during populated countdown");
+   var third=await Start(second.epoch);
+   Check(third.epoch>second.epoch,"countdown cancellation also leaves no cooldown");
+   host.StartField(1);
+   await a.Write(new(){op="cancel",epoch=third.epoch});
+   await Until(a,"cancel");
+   await a.Write(new(){op="create",n=1,epoch=third.epoch});
+   var delay=await Until(a,"text");
+   Check(delay.text=="EVENT COOLDOWN"&&delay.sec>0&&delay.sec<=30&&!host.Running(1),"live withdrawal retains configured cooldown");
+   Console.WriteLine("REENTRY_PASS");
+  }finally{host.Stop();await running;}
+ }
  public static async Task Run(){
   await CheckBacklog();RestTraffic();
   var folder=Path.Combine(Path.GetTempPath(),"ValdoriaTest-"+Guid.NewGuid().ToString("N"));
@@ -370,6 +409,8 @@ static partial class NetChecks {
    Check(host.Running(1),"creation, invitation hold and entry survive a soft contact");
    await a.Write(new(){op="cancel",epoch=grid.epoch});await Until(a,"cancel");
    Check(host.Running(1),"rival remains after host cancellation");
+   await a.Write(new(){op="create",n=1,epoch=grid.epoch});
+   Check((await Until(a,"text")).text=="EVENT BUSY","a human still racing keeps the event reserved");
    host.FinishFixture(second.id);
    var won=await Until(b,"finish");
    Check(won.amount>0&&(won.mask&1)!=0,"race award and immediate map progress");
@@ -458,6 +499,7 @@ static partial class NetChecks {
    u.Dispose();host.Stop();await running;
   }
   opt.racers=opt.civilians=0;
+  await CheckRestart(opt);
   foreach(bool started in new[]{false,true}){
    using var host=new Host(opt);var running=host.Run();
    var (driver,login)=await Join(host,new(),7);var (watcher,watch)=await Join(host,new(),8);

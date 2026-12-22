@@ -15,8 +15,15 @@ sealed partial class Host {
  void Create(Peer a,int id){
   if(id<1||id>world.courses.Length||a.car.race!=0||!perms.Has(a.p.id,"race.create"))return;
   var path=world.courses[id-1];var opts=rules[path.title];
-  if(!opts.enabled||games.ContainsKey(id)||available.GetValueOrDefault(id)>Now){a.Tell("EVENT BUSY");return;}
-  if(Vdist(a,Point(path,0))>27||a.car.speed>2||(Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED / STOP AT START");return;}
+  if(!opts.enabled){a.Tell("EVENT DISABLED");return;}
+  if(games.ContainsKey(id)){a.Tell("EVENT BUSY");return;}
+  double delay=available.GetValueOrDefault(id)-Now;
+  if(delay>0){a.Send(new(){op="text",text="EVENT COOLDOWN",sec=(float)delay});return;}
+  // The lead grid slot can lie ahead of the original trigger. Only the
+  // server can grant a brief retry there after an empty pre-start grid.
+  bool retry=a.retryCourse==id&&Now<a.retryUntil&&Vdist(a,a.retryGrid)<=7;
+  if((Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED");return;}
+  if(!retry&&Vdist(a,Point(path,0))>27||Abs(a.car.speed)>2){a.Tell("STOP AT START");return;}
   var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown,rules=opts};
   game.gridShift=ReserveStart(path,a,opts);
   if(game.gridShift>0)Log($"grid shift route={id} metres={game.gridShift:F1}");
@@ -111,8 +118,16 @@ sealed partial class Host {
   if(a.car.race==0)return;
   int n=a.car.race;
   a.car.race=0;a.hold=-1;
-  if(notify){Log($"race cancel player=#{a.p.id}");a.Send(new(){op="cancel",flag=expired,n=n});}
-  if(!games.TryGetValue(n,out var g))return;
+  games.TryGetValue(n,out var g);
+  bool reopen=notify&&!expired&&!finished&&g!=null&&g.players.Count==1&&Now<g.start;
+  if(reopen){
+   a.retryCourse=n;a.retryUntil=Now+15;a.retryGrid=Pos(a.car);
+  }
+  if(notify){
+   Log($"race cancel player=#{a.p.id} route={n} retry={reopen}");
+   a.Send(new(){op="cancel",flag=expired,n=n,sec=reopen?15:0});
+  }
+  if(g==null)return;
   g.players.Remove(a.p.id);
   // A normal finish keeps the field running. A withdrawal by the last
   // human must close even an invitation whose grid has not been filled.
@@ -127,12 +142,16 @@ sealed partial class Host {
  }
  void End(int n,bool expired=false){
   if(!games.Remove(n,out var g))return;
+  bool started=g.finished>0||g.sealedGrid&&Now>=g.start;
   foreach(var id in g.players)Cancel(peers[id],true,expired:expired);
   RevokeInvites(n);
   int released=0;
   foreach(var b in ai)if(b.course==n){FreeDrive(b);released++;}
-  Log($"race close route={n} released={released}");
-  available[n]=Now+g.rules.entryCooldown;
+  // Closing invitations or a populated countdown is not a race start.
+  // A real start (including a DNF) still honours the owner's cooldown.
+  if(started&&g.rules.entryCooldown>0)available[n]=Now+g.rules.entryCooldown;
+  else available.Remove(n);
+  Log($"race close route={n} released={released} started={started} cooldown={(started?g.rules.entryCooldown:0)}");
  }
  void FreeDrive(Bot b){
   var car=b.car;
