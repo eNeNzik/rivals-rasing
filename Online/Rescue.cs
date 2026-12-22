@@ -75,6 +75,7 @@ sealed partial class Host {
  bool ReverseStep(Bot b,RRCar[] cars,float dt,double t){
   var c=b.car;
   if(b.backUp<=.02f){
+   b.backUp=0;
    if(c.reverse){c.reverse=false;c.speed=0;b.planIn=0;}
    return false;
   }

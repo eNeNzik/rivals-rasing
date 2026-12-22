@@ -94,7 +94,7 @@ sealed partial class Host {
   float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
   RRCar leader=null;bool trackBlock=false;
   foreach(var o in traffic){
-   if(o.car==b.skill.target||o.ahead<=0||o.ahead>range||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
+   if(o.car==b.skill.target||o.ahead<=0||o.ahead>range+(!racing&&o.speed< -2?o.speed*o.speed/19:0)||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
    // A crossing car that has cleared the lane by arrival is not a queue.
    if(o.ahead>9&&Abs(V.Dot(o.velocity,Right(along)))>2.5f&&Abs(V.Dot(o.front,along))<.64f){
     float dt=Math.Clamp(o.ahead/Max(3,c.speed),.15f,2);
@@ -135,7 +135,13 @@ sealed partial class Host {
   if(waiting)spacing=reach+1.15f+r.cautious*.79f;
   // Before two acute forks meet head-on, save enough room for a real
   // steering arc. The car still behind its stop line yields to the exit.
-  if(facing)spacing=Max(spacing,reach+5.7f);
+  if(facing){
+   if(cross.backUp>0||leader.reverse){b.limit=0;return;}
+   // Each driver needs braking space. A retreat by the opposing car is
+   // an invitation to hold, not a lead vehicle accelerating away.
+   spacing=Max(spacing,reach+5.7f);
+   if(speed<0)spacing+=Min(45,speed*speed/(leader.kind==1?20:26));
+  }
   if(speed<.15f&&c.speed<.3f&&gap<=8.2f)spacing=Max(spacing,gap);
   float braking=civil?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
@@ -146,7 +152,8 @@ sealed partial class Host {
    var other=cross.approach;
    bool wait=b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4;
    bool theyWait=other.node>=0&&!other.inside&&other.speedLimit<4;
-   if(wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id)return;
+   bool yield=wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id;
+   if(yield){b.limit=0;return;}
    if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
   }
   if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
