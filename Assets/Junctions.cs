@@ -198,6 +198,25 @@ public partial class Rivals {
   }
   b.turnEntry=original;return false;
  }
+ // Two opposing heads may leave together when both swept paths keep
+ // to their own half of a straight, orthogonal junction. Left turns,
+ // passing, dodging a wreck and shared fork mouths retain the whole box.
+ bool NearSide(Vehicle b,out V entry){
+  entry=b.trackDir;
+  if(b.stopLine>14.05f||b.bypass||b.passing||b.rejoining||b.escapeTime>0||
+     b.toGate>20||Abs(b.arcShift)>.05f||Abs(b.offset-b.lane)>.4f||b.lane<2.83f)return false;
+  if(b.cornering){
+   if(b.bend.bow.sqrMagnitude>.001f)return false;
+   entry=b.bend.Tangent(0).normalized;
+  }
+  if(!TurnsHere(b)&&!b.cornering)return true;
+  var road=routes[b.junction.route];
+  StreetAt(road,b.junction.exit,b.junction.sign,out V exit,out _);
+  return road.width>=5.85f&&(V.Dot(entry,exit)>.998f||V.Dot(V.Cross(V.up,entry),exit)>.998f);
+ }
+ bool OncomingSlot(Vehicle b,Vehicle first){
+  return first!=null&&first!=b&&NearSide(b,out var f)&&NearSide(first,out var g)&&V.Dot(f,g)<-.998f;
+ }
  float GateSpeed(Vehicle b,float dt){
   var g=b.gate;
   if(g==null||b.roam<0||b.cornering||b.toGate<b.stopLine-2)return 999;
@@ -211,6 +230,7 @@ public partial class Rivals {
   bool ready=g.first==b&&!b.exitBlocked;
   if(!ready&&!b.exitBlocked&&b.gateWait<=0&&g.first!=null&&!b.bypass&&!g.first.bypass&&!TurnsHere(b)&&!TurnsHere(g.first)&&!g.first.cornering&&
      g.first.roam==b.roam&&Abs(V.Dot(b.trackDir,g.first.trackDir))>.94f)ready=true;
+  if(!ready&&!b.exitBlocked&&b.gateWait<=0&&OncomingSlot(b,g.first))ready=true;
   if(ready&&RedLight(b))ready=false;
   b.heldFor=ready&&b.roadSpeed<.25f?b.heldFor+dt:0;
   if(b.heldFor>1.15f){
