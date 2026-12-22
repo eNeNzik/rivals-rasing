@@ -89,7 +89,7 @@ static partial class NetChecks {
   public int id,epoch,seq,frames,packets,deposits,hit,repaired,invites,grids,corrected,resets;
   public double last,stamp,highLag;
   public float x,z,yaw,hp=1;
-  public int race;
+  public int race,formationFrames,starts;
   public bool parked;
   public long batches;
   public string jump="",lastNotice="";
@@ -146,7 +146,12 @@ static partial class NetChecks {
      if(m.stamp<=stamp)throw new Exception("Reordered frame");
      stamp=m.stamp;frames++;count++;
      host.VerifyView(id,m);
-     if(m.cars.First(c=>c.id==id).parked)parked=true;
+     var own=m.cars.First(c=>c.id==id);
+     if(own.parked)parked=true;
+     if(own.protectedGrid&&own.race>0){
+      x=own.x;z=own.z;yaw=own.yaw;
+      if(own.speed>1)formationFrames++;
+     }
      hp=m.hp;
     }else if(m.op=="prop"){
      foreach(var body in m.props){
@@ -165,6 +170,7 @@ static partial class NetChecks {
     }else if(m.op=="repaired"){repaired++;hp=m.hp;epoch=m.epoch;}
     else if(m.op=="garage"){parked=true;deposits++;}
     else if(m.op=="invite"){invites++;inbound.Add(m.n);}
+    else if(m.op=="race"&&m.sec>=0&&race==m.n)starts++;
     else if(m.op=="revoke")inbound.Remove(m.n);
     else if(m.op=="grid"){race=m.n;grids++;inbound.Clear();}
     else if(m.op is "finish" or "cancel")race=0;
@@ -228,7 +234,11 @@ static partial class NetChecks {
     foreach(var k in pilots)k.Poll();
     double time=timer.Elapsed.TotalSeconds-start;
     double span=Math.Clamp(time+start-last,0,.11);last=time+start;
-    int cycle=(int)(time/45);double sec=time-cycle*45;
+    int cycle=(int)(time/45);double wall=time-cycle*45;
+    // Preserve the 45 s session, including a late join during a live race.
+    // Run the invitation, physical pull-up and countdown on the real clock.
+    // Spend the time on joining instead of the long final cruise.
+    double sec=wall-Math.Clamp(wall-8,0,RRGrid.Duration);
     if(cycle!=previousCycle){
      if(previousCycle>=0)cycles++;
      if(seconds-time<44&&previousCycle>=0){phase=99;previousCycle=cycle;continue;}
@@ -323,13 +333,13 @@ static partial class NetChecks {
      host.StageLane(a.id,-940,-3.24f);
      host.StageLane(b.id,-720,3.18f,-90);
     }
-    if(sec>29.75&&sec<40.45){
+    if(sec>29.75&&wall<40.45){
      double spanA=sec-29.75;
      float u=spanA<6?Min(32,7*(float)spanA):Max(-7,32-12*(float)(spanA-6));
      await a.Move((float)span*u,Abs(u),.22f*Sin((float)spanA*3),spanA>3&&spanA<4);
      await b.Move((float)span*14,14);
     }
-    if(At(17,41.75)){
+    if(At(17,41.75-RRGrid.Duration)){
      host.InspectQueues(cycle);
      int incoming=pilots.Sum(k=>k.frames)-hourFrames;hourFrames+=incoming;
      Metric("session",new{seed,cycle,linked,pump,knocked,withdrawals,collisionLeaves,lateJoins,missed,incoming,seconds=time});
@@ -344,7 +354,8 @@ static partial class NetChecks {
    foreach(var p in pilots)p.Poll();
    Metric("lab",new{seed,tick,elapsed=timer.Elapsed.TotalSeconds-start,cycles=linked,lateJoins,collisionLeaves,withdrawals,missed,tickSend,
     world=host.Progress(),stats=host.ReadMeasurement(),usage=total.Snapshot(),
-    pilots=pilots.Select(k=>new{k.index,k.frames,k.batches,k.highLag,k.repaired,k.deposits,k.invites,k.grids,k.resets,k.hit,k.corrected,parts=k.parts.Count})});
+    pilots=pilots.Select(k=>new{k.index,k.frames,k.batches,k.highLag,k.repaired,k.deposits,k.invites,k.grids,k.starts,k.formationFrames,k.resets,k.hit,k.corrected,parts=k.parts.Count})});
+   Check(pilots.Take(4).All(p=>p.starts>0)&&pilots.Take(4).Sum(p=>p.formationFrames)>0,"formation seen and both races started");
    Check(linked>=1&&lateJoins>=linked&&withdrawals==2*linked,"simultaneous races, join in progress and withdrawal");
    Check(c.repaired>0&&d.deposits>0&&a.resets>0,"server repair deposit and held respawn");
    Check(pilots.All(k=>k.frames>=seconds*5)&&late.batches>0&&late.highLag>3.7,"all clients decode; delayed batch drained");
