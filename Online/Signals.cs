@@ -46,6 +46,23 @@ sealed partial class Host {
  Crossing[] junctions;
  readonly Dictionary<(RRTurn,int),float> stopLines=new();
  readonly Dictionary<(int node,Street road,int sign),Dictionary<Throat,float>> clearance=new();
+ // Where two inbound streets converge before their intersection, the
+ // stopping line belongs before the shared stretch of pavement. Project
+ // lane centres rather than applying a longer headway to all traffic.
+ static float ConvergingLanes(Street entry,float at,int sign,Street branch,float other,int direction){
+  float extent=Min(56,Min(Room(entry,at,-sign),Room(branch,other,-direction)));
+  float conflict=0;
+  for(float d=11;d<extent;d+=1.5f){
+   var a=entry.At(at-sign*d,sign,out var u,out _)+Right(u)*entry.path.width*.49f;
+   var b=branch.At(other-direction*d,direction,out var v,out _)+Right(v)*branch.path.width*.49f;
+   float dist=(a-b).LengthSquared();
+   if(dist<=3.6f*3.6f)conflict=d;
+   if(d-conflict>7)break;
+  }
+  // Do not block a whole neighbourhood when lanes run in parallel
+  // through the next crossing. These are handled by the lane planner.
+  return conflict>0&&extent-conflict>=4?conflict+5.5f:0;
+ }
  void IndexSignals(){
   var arms=world.roads.SelectMany(r=>r.options.Select(t=>(road:streets[r],t.node,t.enter))).Distinct().ToLookup(p=>p.node);
   junctions=Enumerable.Range(0,arms.Max(n=>n.Key)+1).Select(_=>new Crossing()).ToArray();
@@ -63,7 +80,7 @@ sealed partial class Host {
    // A shared node may contain arms without a direct turn between them.
    // Project every crossing exit onto the incoming lane. Both the waiting
    // distance and the distance to clear on departure depend on that pair.
-   Street incoming=streets[r];float stop=14;
+   Street incoming=streets[r];float stop=14,merge=0;
    var center=incoming.At(item.enter,sign,out var f,out _);
    foreach(var arm in arms[item.node]){
     if(arm.road==incoming)continue;
@@ -71,6 +88,8 @@ sealed partial class Host {
     foreach(int side in (ReadOnlySpan<int>)[-1,1]){
      var span=Room(next,arm.enter,side);
      var origin=next.At(arm.enter,side,out var exit,out _);
+     if(V.Dot(f,exit)>.75f)
+      merge=Max(merge,ConvergingLanes(incoming,item.enter,sign,next,arm.enter,side));
      if(V.Dot(f,exit)>-.4f||span<6)continue;
      var key=(item.node,next,side);
      float clear=8;
@@ -91,12 +110,14 @@ sealed partial class Host {
    }
    foreach(var prev in r.options){
     var room=(item.enter-prev.enter)*sign;
-    if(prev.node!=item.node&&room>15)stop=Min(stop,Max(12,room-12));
+    if(prev.node!=item.node&&room>15){
+     stop=Min(stop,Max(12,room-12));merge=Min(merge,Max(12,room-12));
+    }
    }
    // A near-parallel street can share pavement with another across
    // several blocks. Do not stop two opposing queues in the middle of
    // their common lane. The driving planner arbitrates that overlap.
-   stopLines[(item,sign)]=stop>58?22:stop;
+   stopLines[(item,sign)]=Max(merge,stop>58?22:stop);
   }
  }
  // The nearest node stays current until the rear clears it. On a short
