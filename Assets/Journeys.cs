@@ -65,6 +65,7 @@ public partial class Rivals {
   ChooseTurn(b);
  }
  void StartCruise(Vehicle b,V point,V heading){
+  b.completingRun=false;
   V f=Flat(heading).normalized;float best=-100;point=Flat(point);
   Edge edge=default;int sign=1;
   if(ways.TryGetValue(Cell(Tile(point.x),Tile(point.z)),out var choices))foreach(int choice in choices){

@@ -123,7 +123,7 @@ public partial class Rivals {
   foreach(var b in rivals){
    if(!b.inEvent)continue;
    if(b.done){if(racing)rank++;continue;}
-   if(b.hp<=0||b.roam>=0)continue;
+   if(!Contesting(b))continue;
    if(GateReached(b.nextRing,b.beforeMove,b.position,b.trackDir)){
     b.nextRing++;
     if(b.nextRing>m.gates){
@@ -136,6 +136,7 @@ public partial class Rivals {
   }
  }
  void EndEvent(bool success){
+  foreach(var b in rivals)b.completingRun=Contesting(b);
   passed=success;finished=true;resultTime=6;racing=false;Cue(success&&(rank==1||Current.seconds>0)?3:4);finishTime=elapsed;
   award=Prize(active,rank,success);unbanked+=award;resultNote="";
   if(success){

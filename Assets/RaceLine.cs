@@ -4,7 +4,7 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 
 public partial class Rivals {
- bool Contesting(Vehicle b)=>b.inEvent&&!b.done&&!b.civil&&b.hp>0&&b.roam<0;
+ bool Contesting(Vehicle b)=>(racing||b.completingRun)&&b.inEvent&&!b.done&&!b.civil&&b.hp>0&&b.roam<0;
 
  // An interval of unusable car-centre positions at the predicted meeting
  // point. All drivers read the same pre-movement traffic snapshot.
