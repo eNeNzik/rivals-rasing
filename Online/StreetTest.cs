@@ -46,7 +46,11 @@ sealed partial class Host {
   for(int i=0;i<seconds*hz;i++){
    Tick((float)dt,(i+1)*dt);
    foreach(var b in ai){
-    var m=seen[b.car.id];var car=b.car;
+    var car=b.car;
+    if(!seen.TryGetValue(car.id,out var m)){
+     seen.Add(car.id,m=new Witness(b,hz));
+     if(SolidCar(Pos(car),Dir(car.yaw),Specs(car)))bornInside++;
+    }
     var p=Pos(car);float delta=Turn(car.yaw,m.yaw),travel=V.Distance(p,m.prior);
     if(!float.IsFinite(car.x+car.z+car.yaw+car.hp+car.speed+travel))throw new Exception($"Invalid car {car.id} at {i}");
     if(travel>Max(2.1f,car.speed/hz+1.6f)){
@@ -123,8 +127,8 @@ static partial class NetChecks {
   Sandbox("Streets");
   int seed=Argument(args,"--seed",93021,0,int.MaxValue),seconds=Argument(args,"--seconds",66,1,3600);
   int tick=Argument(args,"--tick",30,10,90);
-  int civ=Argument(args,"--civil",50,0,200),racers=Argument(args,"--racers",20,0,100);
-  if(civ+racers==0)throw new ArgumentException("Use --bench for empty test");
+  int civ=Argument(args,"--civil",100,0,int.MaxValue),racers=Argument(args,"--racers",40,0,int.MaxValue);
+  if(civ==0&&racers==0)throw new ArgumentException("Use --bench for empty test");
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=civ,racers=racers,tickRate=tick,emptyServer="always"});
   if(args.Contains("--focus")){
    host.FocusTest();
@@ -132,7 +136,7 @@ static partial class NetChecks {
     using var start=new Host(new Options{port=0,bind="127.0.0.1",civilians=200,racers=100,tickRate=rate,emptyServer="always"});
     start.CheckEarlyCrossing(level);
    }
-  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300),Argument(args,"--node",-1,-1,4000));
+  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,int.MaxValue),Argument(args,"--node",-1,-1,4000));
   Console.WriteLine("STREET_PASS");
  }
 }

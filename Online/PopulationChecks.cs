@@ -1,5 +1,43 @@
 using V=System.Numerics.Vector2;
 sealed partial class Host {
+ internal void CheckPopulationTargets(){
+  // Validate actual placement, not just JSON round-tripping.
+  void Counts(int civ,int race){
+   if(ai.Count(b=>b.car.kind==1)!=civ||ai.Count(b=>b.car.kind==2)!=race||
+      ai.Select(b=>b.car.id).Distinct().Count()!=civ+race)throw new Exception(PopulationStatus());
+  }
+  var defaults=new Options();
+  if(defaults.civilians!=100||defaults.racers!=40)throw new Exception("default population");
+  Counts(375,150);
+  for(int i=0;i<ai.Count;i++){
+   var a=ai[i].car;var sa=Specs(a);
+   if(SolidCar(Pos(a),Dir(a.yaw),sa))throw new Exception("vehicle inside static object");
+   for(int k=0;k<i;k++){
+    var b=ai[k].car;
+    V delta=Pos(a)-Pos(b);if(delta.LengthSquared()>100)continue;
+    var sb=Specs(b);
+    if(BoxesMeet(delta,Dir(a.yaw),sa.half,sa.width,Dir(b.yaw),sb.half,sb.width))throw new Exception("large population overlap");
+   }
+  }
+  foreach(string cmd in new[]{"traffic -1","traffic xyz","racers","racers 2147483648"})
+   if(!Command(cmd).StartsWith("Use "))throw new Exception("Invalid count accepted");
+  if(cfg.civilians!=375||cfg.racers!=150)throw new Exception("Invalid counts modified traffic");
+  var initial=ai[0];int first=initial.car.id;
+  Command("traffic 850");Command("racers 340");
+  for(int i=0;i<25;i++)Tick(1f/30,(i+1)/30d);
+  Counts(850,340);
+  if(ai[0].car.id!=first||!ReferenceEquals(initial,ai[0]))throw new Exception("traffic replaced");
+  Command("traffic 2147483647");Command("racers 2147483647");
+  if((long)queuedCivilians+queuedRacers!=2L*int.MaxValue-1190)throw new Exception("traffic overflow");
+  Tick(1f/30,1);
+  if(ai.Count<=1190||ai.Count>1222)throw new Exception("unbounded work per update");
+  Command("traffic 0");Command("racers 0");
+  Tick(1f/30,Now+1);Counts(0,0);
+  Command("traffic 100");Command("racers 40");
+  for(int i=0;i<5;i++)Tick(1f/30,Now+2+i/30d);
+  Counts(100,40);
+  Console.WriteLine("TRAFFIC_TARGET_PASS defaults=100+40 startup=375+150 live=850+340 overflow=ok empty=0");
+ }
  // Repeat two withdrawals with no intervening time for traffic to move.
  // This exercises production grid placement, release and observer accounting.
  public void TurnoverCheck(){
@@ -186,6 +224,8 @@ static partial class NetChecks{
   h.TestObstructedStart();
   h.TurnoverCheck();
   h.ReleaseGrid(Argument(args,"--tick",30,10,90));
+  using var large=new Host(new Options{bind="127.0.0.1",port=0,civilians=375,racers=150,emptyServer="always"});
+  large.CheckPopulationTargets();
   Console.WriteLine("POPULATION_PASS");
  }
 }

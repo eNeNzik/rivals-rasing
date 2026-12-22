@@ -57,7 +57,7 @@ sealed partial class Host {
   Spawn();
  }
  Random random=Random.Shared;
- bool Vacant(RRCar candidate,V p,V f,float margin){
+ bool Vacant(RRCar candidate,V p,V f,float margin,bool placing=false){
   var shape=Specs(candidate);
   if(SolidCar(p,f,shape)||FallenAt(p,f,shape.half,shape.width))return false;
   foreach(var o in Obstacles(p)){
@@ -70,8 +70,12 @@ sealed partial class Host {
    var other=Specs(c);
    return BoxesMeet(d,f,shape.half+margin,shape.width+.26f,Dir(c.yaw),other.half,other.width);
   }
-  foreach(var a in peers.Values)if(a.driving&&Occupied(a.car))return false;
-  foreach(var b in ai)if(Occupied(b.car))return false;
+  foreach(var a in peers.Values)if(a.driving&&(placing?V.DistanceSquared(p,Pos(a.car))<=825*825:Occupied(a.car)))return false;
+  if(placing){
+   var (i0,j0)=Cell(p-new V(10));var (i1,j1)=Cell(p+new V(10));
+   for(int x=i0;x<=i1;x++)for(int y=j0;y<=j1;y++)
+    if(placementCells.TryGetValue((x,y),out var cell))foreach(var index in cell)if(Occupied(ai[index].car))return false;
+  }else foreach(var b in ai)if(Occupied(b.car))return false;
   foreach(var b in pendingWrecks)if(Occupied(b.car))return false;
   if(storedCount!=0){
    var (x,y)=ViewCell(p);
@@ -80,40 +84,71 @@ sealed partial class Host {
   }
   return true;
  }
- void Spawn(){
-  nextStorage=0;
-  // Configuration changes keep all active drivers, competitors and
-  // wrecks. Only surplus traffic leaves, beyond every observer's range.
+ // These are outstanding requests, not allocations. Large worlds grow
+ // in small batches so even two int.MaxValue settings can be reconfigured.
+ int queuedCivilians,queuedRacers;
+ bool nextIsRacer;
+ double placementRetry;
+ readonly Dictionary<(int,int),List<int>> placementCells=new();
+ readonly Stack<List<int>> vacantPool=new();
+ void Spawn(bool startup=true){
+  nextStorage=0;placementRetry=0;nextIsRacer=false;
   int civilians=0,racers=0;
   foreach(var b in ai){
-   if(b.car.hp<=0||b.course!=0||b.car.race!=0)continue;
-   if(b.retireAfter>0&&b.car.kind!=1)continue;
-   b.retireAfter=0;
-   if(b.car.kind==1){if(++civilians>cfg.civilians)b.retireAfter=Now+.01;}
-   else if(++racers>cfg.racers)b.retireAfter=Now+.01;
+   if(b.car.hp<=0||b.course!=0||b.car.race!=0||b.origin!=0)continue;
+   bool surplus=b.car.kind==1?++civilians>cfg.civilians:++racers>cfg.racers;
+   if(!surplus)b.retireAfter=0;
+   else if(b.retireAfter==0)b.retireAfter=Now+.01;
   }
-  for(int i=0;i<cfg.civilians+cfg.racers;i++){
-   bool civil=i<cfg.civilians;
-   if(civil?i<civilians:i-cfg.civilians<racers)continue;
-   var road=world.roads[i<12?i:random.Next(world.roads.Length)];
-   int ix=random.Next(1,road.x.Length-1);
-   if(i<5){road=world.roads[0];ix=4+i*10;}
-   int sign=i%2==0?1:-1;
-   var body=new RRCar{id=--serial,kind=civil?1:2,model=i%(civil?world.traffic.Length:world.racers.Length),
-     name=civil?"":$"Velo{-serial}",hp=civil?.51f:1};
-   for(int k=0;k<64;k++){
-    // Keep the seeded itinerary of other vehicles unchanged if this
-    // space is taken. Try nearby positions on the same road first.
-    int at=1+(ix-1+k*7)%(road.x.Length-2);
-    V f=Unit(Point(road,at+sign)-Point(road,at));
-    V p=Point(road,at)+Right(f)*road.width*.49f;
-    if(!Vacant(body,p,f,1.75f))continue;
-    body.x=p.X;body.z=p.Y;body.yaw=Yaw(f);
-    ai.Add(new(){car=body,index=at+sign,road=road,sign=sign,lane=road.width*.49f,
-     offset=road.width*.49f,speed=civil?13+i%7:21+i%9});
-    break;
+  queuedCivilians=Max(0,cfg.civilians-civilians);
+  queuedRacers=Max(0,cfg.racers-racers);
+  if(startup)PlaceTraffic(1024,0);
+ }
+ void PlaceTraffic(int budget,double time){
+  if((queuedCivilians|queuedRacers)==0||time<placementRetry)return;
+  Recycle(placementCells,vacantPool);
+  for(int j=0;j<ai.Count;j++)Insert(placementCells,vacantPool,Cell(Pos(ai[j].car)),j);
+  bool share=(long)queuedCivilians+queuedRacers>budget;
+  int placed=0;
+  while(budget-->0&&(queuedCivilians|queuedRacers)!=0){
+   bool civil=queuedRacers==0||queuedCivilians>0&&(!share||!nextIsRacer);
+   nextIsRacer=civil;
+   long index=civil?cfg.civilians-queuedCivilians:(long)cfg.civilians+cfg.racers-queuedRacers;
+   // Preserve the seeded pattern of small sessions. If one street has
+   // no space, try a different street without losing the requested car.
+   var body=new RRCar{kind=civil?1:2,model=(int)(index%(civil?world.traffic.Length:world.racers.Length)),hp=civil?.51f:1};
+   bool added=false;
+   for(int roadTry=0;roadTry<4&&!added;roadTry++){
+    var road=world.roads[roadTry==0&&index<12?(int)index:random.Next(world.roads.Length)];
+    int ix=random.Next(1,road.x.Length-1);
+    if(roadTry==0&&index<5){road=world.roads[0];ix=4+(int)index*10;}
+    int sign=(index+roadTry)%2==0?1:-1;
+    for(int k=0;k<64;k++){
+     int at=1+(ix-1+k*7)%(road.x.Length-2);
+     V f=Unit(Point(road,at+sign)-Point(road,at));
+     V p=Point(road,at)+Right(f)*road.width*.49f;
+     if(!Vacant(body,p,f,1.75f,true))continue;
+     body.id=--serial;body.name=civil?"":$"Velo{-serial}";
+     body.x=p.X;body.z=p.Y;body.yaw=Yaw(f);
+     Insert(placementCells,vacantPool,Cell(p),ai.Count);
+     ai.Add(new(){car=body,index=at+sign,road=road,sign=sign,lane=road.width*.49f,
+      offset=road.width*.49f,speed=civil?13+index%7:21+index%9});
+     if(civil)queuedCivilians--;else queuedRacers--;
+     placed++;added=true;break;
+    }
    }
+   if(!added&&placed==0&&budget<28)break;
   }
+  if(placed==0)placementRetry=time+2;
+ }
+ string PopulationStatus(){
+  int civ=0,race=0,eventCars=0;
+  foreach(var b in ai){
+   if(b.car.hp<=0)continue;
+   if(b.car.race!=0||b.origin!=0){eventCars++;continue;}
+   if(b.car.kind==1)civ++;else race++;
+  }
+  return $"traffic {civ}/{cfg.civilians} racers {race}/{cfg.racers} event cars {eventCars} queued {(long)queuedCivilians+queuedRacers}";
  }
  bool Collision(RRCar a,RRCar b){
   if(a.ghost||b.ghost)return false;
@@ -148,6 +183,7 @@ sealed partial class Host {
   }
   AdvanceRaces(t);
   RetireSurplus(t);
+  PlaceTraffic(32,t);
   StoreWrecks(t);
   var cars=Collect();
   SignalPass(cars,dt);

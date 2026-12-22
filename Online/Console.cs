@@ -4,7 +4,7 @@ sealed partial class Host {
  static readonly Dictionary<string,string> rights=new(){
   ["players"]="players.list",["kick"]="players.kick",["ban"]="players.ban",["unban"]="players.ban",
   ["mute"]="chat.mute",["unmute"]="chat.mute",["clear"]="chat.clear",["weather"]="world.weather",
-  ["cancel"]="race.cancel",["traffic"]="world.traffic",["status"]="server.status",["save"]="server.save",
+  ["cancel"]="race.cancel",["traffic"]="world.traffic",["racers"]="world.traffic",["status"]="server.status",["save"]="server.save",
   ["backup"]="server.backup"
  };
  bool CanAdmin(Peer a)=>rights.Values.Any(x=>perms.Has(a.p.id,x));
@@ -41,10 +41,13 @@ sealed partial class Host {
     switch(cmd){
      case "stop":Stop();break;
      case "players":return string.Join(", ",peers.Values.Select(p=>$"#{p.p.id} {p.p.name}"));
-     case "status":return $"online {peers.Count} / bots {ai.Count} / events {games.Count}";
+     case "status":return $"online {peers.Count} / bots {ai.Count} / events {games.Count} / {PopulationStatus()}";
      case "clear":Broadcast(new(){op="text",k=1});break;
      case "weather":cfg.weather=Arg(1) switch{"rain"=>3,"fog"=>2,"sunset"=>1,"day"=>0,_=>Math.Clamp(id,0,3)};break;
-     case "traffic":cfg.civilians=Math.Clamp(id,0,200);Spawn();break;
+     case "traffic":case "racers":
+      if(id<0||parts.Length!=2)return "Use "+cmd+" <non-negative integer>";
+      if(cmd=="traffic")cfg.civilians=id;else cfg.racers=id;
+      Spawn(false);return "OK "+PopulationStatus();
      case "cancel":if(games.ContainsKey(id))End(id);break;
      case "save":SaveAll();break;
      case "backup":SaveAll();store.Backup();break;

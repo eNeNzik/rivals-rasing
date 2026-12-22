@@ -10,7 +10,7 @@ using static System.Math;
 
 sealed class Options {
  public string serverName="Valdoria Friends",bind="0.0.0.0",economy="hybrid",antiCheat="normal",duplicateNames="suffix",emptyServer="finishRaces";
- public int port=7777,maxPlayers=10,tickRate=30,civilians=50,racers=20,difficulty=1,weather,autosaveSeconds=45,backupMinutes=30;
+ public int port=7777,maxPlayers=10,tickRate=30,civilians=100,racers=40,difficulty=1,weather,autosaveSeconds=45,backupMinutes=30;
  public bool savePosition,sharedMap,requirePassword,whitelist,strictVersionCheck,blockProtection;
  public bool friends=true,showPlayers=true,playerCollision=true,sameRaceCollision=true,crossRaceCollision=true,roamRaceCollision=true;
  public bool damageFree,damageCross,damageMixed,damageSame=true,botCollision=true,civilianCollision=true,wreckCollision=true;
@@ -127,7 +127,7 @@ sealed partial class Host:IDisposable {
  public Host(Options settings=null){
   cfg=settings??Wire.Read("server.json",new Options());
   if(cfg.difficulty is <0 or >2||cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
-    cfg.antiCheat is not ("off" or "relaxed" or "normal" or "strict")||cfg.civilians is <0 or >200||cfg.racers is <0 or >100)throw new InvalidDataException("server.json");
+    cfg.antiCheat is not ("off" or "relaxed" or "normal" or "strict")||cfg.civilians<0||cfg.racers<0)throw new InvalidDataException("server.json");
   world=JsonSerializer.Deserialize<RRWorld>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valdoria.json")),Wire.Json);
   rules=Wire.Read("races.json",world.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
   foreach(var m in world.courses){
@@ -143,7 +143,7 @@ sealed partial class Host:IDisposable {
    salt=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));secret=Wire.Password(pw,salt);
   }
   InitWorld();
-  Log($"config v={Wire.Version} economy={cfg.economy} savePosition={cfg.savePosition} tickRate={cfg.tickRate} civilianCollision={cfg.civilianCollision} botCollision={cfg.botCollision} blockProtection={cfg.blockProtection}");
+  Log($"config v={Wire.Version} economy={cfg.economy} savePosition={cfg.savePosition} tickRate={cfg.tickRate} {PopulationStatus()} civilianCollision={cfg.civilianCollision} botCollision={cfg.botCollision} blockProtection={cfg.blockProtection}");
   server=new TcpListener(IPAddress.Parse(cfg.bind),cfg.port);server.Start();
   Log($"{cfg.serverName} TCP {Port} capacity={(cfg.maxPlayers==0?"unlimited":cfg.maxPlayers)}  PIN {Wire.Finger(cert)}");
  }

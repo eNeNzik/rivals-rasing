@@ -202,7 +202,8 @@ static partial class NetChecks {
   int seconds=Argument(args,"--seconds",soak?3600:47,45,43200);
   int seed=Argument(args,"--seed",93473,0,int.MaxValue-2000);
   int tick=Argument(args,"--tick",30,10,90);
-  using var host=new Host(new Options{bind="127.0.0.1",port=0,maxPlayers=10,civilians=50,racers=20,damageFree=true,
+  int civil=Argument(args,"--civil",100,0,int.MaxValue),racers=Argument(args,"--racers",40,0,int.MaxValue);
+  using var host=new Host(new Options{bind="127.0.0.1",port=0,maxPlayers=10,civilians=civil,racers=racers,damageFree=true,
    economy="dedicated",tickRate=tick,autosaveSeconds=17,backupMinutes=10});
   host.PrepareLab(seed);
   var run=host.Run();

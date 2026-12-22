@@ -108,7 +108,7 @@ static partial class NetChecks {
    int n=Argument(args,"--clients",10,1,200);
    int seconds=Argument(args,"--seconds",12,2,180);
    int tick=Argument(args,"--tick",30,10,90);
-   int civ=Argument(args,"--civil",50,0,200),racers=Argument(args,"--racers",20,0,100);
+   int civ=Argument(args,"--civil",100,0,int.MaxValue),racers=Argument(args,"--racers",40,0,int.MaxValue);
    await LiveBench(n,seconds,tick,civ,racers,seed);
   }
   Console.WriteLine("BENCH_PASS");
