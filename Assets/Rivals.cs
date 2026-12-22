@@ -70,7 +70,13 @@ public partial class Rivals : MonoBehaviour {
   try{Initialize();StartCoroutine(BotSteps());}
   catch(System.Exception ex){Record("bot_failed",ex.GetType().Name+" "+ex.Message.Split('\n')[0]);Debug.LogException(ex);Application.Quit(2);}
 #else
+#if RR_VERIFY
+  try{Initialize();}catch(System.Exception ex){
+   Debug.LogException(ex);Application.Quit(2);
+  }
+#else
   Initialize();
+#endif
 #endif
  }
  void Initialize(){

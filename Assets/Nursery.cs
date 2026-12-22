@@ -160,7 +160,7 @@ public partial class Rivals {
     }
    }
   }
-  texture.LoadRawTextureData(field);texture.Apply(true,true);
+  texture.SetPixelData(field,0);texture.Apply(true,true);
   Shader.SetGlobalTexture("_RRCanopy",texture);
  }
  void OpenNursery(){
