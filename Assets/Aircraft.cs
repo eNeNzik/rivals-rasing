@@ -102,10 +102,10 @@ public partial class Rivals {
      return new V(s*(Sqrt(Max(.01f,r*r-w*w))+offset),y0,z0);
     }
     for(int n=0;n<16;n++){
-     float a=PI*n*.125f,b=PI*(n+1)*.125f;
+     float arcA=PI*n*.125f,arcB=PI*(n+1)*.125f;
      V At(float angle,float size)=>Port(Cos(angle)*size,Sin(angle)*size*1.31f,.019f);
-     V u=At(a,.226f),v=At(b,.226f);
-     f.Quad(alloy,0xB4C4CC,At(a,.257f),u,At(b,.257f),v,1,1);
+     V u=At(arcA,.226f),v=At(arcB,.226f);
+     f.Quad(alloy,0xB4C4CC,At(arcA,.257f),u,At(arcB,.257f),v,1,1);
      f.Quad(43,0x11202D,Port(0,0,.046f),v,u,V.zero,1,1,0,true);
     }
    }
