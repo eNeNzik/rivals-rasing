@@ -135,7 +135,7 @@ sealed partial class Host {
   ai.Clear();
  }
  internal void RunDriving(){
-  TestContacts();TestEscape();TestShoulder();TestService();TestFork();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();
  }
 }
 static partial class NetChecks {
