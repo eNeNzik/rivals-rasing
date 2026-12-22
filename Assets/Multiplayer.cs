@@ -47,7 +47,7 @@ public partial class Rivals {
  }
  void RestoreSave(LocalSave s,bool full){
   if(s==null)return;
-  home=Clamp(s.home,0,3);completed=s.mask&EventMask;difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,CycleWeather);
+  completed=s.mask&EventMask;home=HomeChoice(s.home);difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,CycleWeather);
   if(full){
    if(s.keys?.Length==defaults.Length)assigned=Array.ConvertAll(s.keys,x=>(KeyCode)x);
    if(s.mix?.Length==4)levels=Array.ConvertAll(s.mix,x=>Clamp(x,0,100));
@@ -135,9 +135,9 @@ public partial class Rivals {
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=ServerTitle(p.name);userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
-   completed=p.mask&EventMask;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,CycleWeather);difficulty=Clamp(p.level,0,2);
+   completed=p.mask&EventMask;home=HomeChoice(p.home);weather=Clamp(p.weather,0,CycleWeather);difficulty=Clamp(p.level,0,2);
    if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}
-   RememberServer();pickingGarage=localGarage&&!p.flag;departure=home;pingAt=0;Record("online");return;
+   RememberServer();pickingGarage=localGarage&&!p.flag;SelectDeparture();pingAt=0;Record("online");return;
   }
   if(!online)return;
   switch(p.op){
@@ -169,7 +169,7 @@ public partial class Rivals {
    case "shop":if(!localGarage&&!driving)SetGarage(p.garage);break;
    case "garage":
     if(!netPark||!driving)break;
-    home=Clamp(p.home,0,3);netPark=false;unbanked=0;
+    home=HomeChoice(p.home);netPark=false;unbanked=0;
     if(localGarage){
      offline.garage=CaptureSave().garage;offline.garage.bank=Min(1000000000,offline.garage.bank+(banking?Clamp(p.n,0,RoundToInt(validCash)):0));
      bank=offline.garage.bank;offline.home=home;
@@ -266,7 +266,7 @@ public partial class Rivals {
  void ApplyJump(RRPacket p){
   netPark=false;resetCool=Clamp(p.cool,0,5);
   if(!driving){
-   home=Clamp(p.home,0,3);
+   home=HomeChoice(p.home);
    if(p.n>=0&&p.n<12&&Owned(p.n)&&selected!=p.n)SelectCar(p.n);
    pickingGarage=false;Drive();validCash=0;
    RestoreNetProps();

@@ -111,7 +111,7 @@ public partial class Rivals{
   Debug.Log("CHECK_MIX 9 TRACKS 12 ENGINES");
   Press(132,702);Ensure(pickingGarage&&!driving,"choose departure");yield return Shot("departure");
   Press(1400,54);Ensure(!pickingGarage&&!driving,"cancel departure");
-  Press(132,702);Press(1150,544);Ensure(driving&&home==2&&Flat(loc-exits[2]).magnitude<2,"choose garage row");
+  Press(132,702);Press(1150,GarageRow(2).center.y);Ensure(driving&&home==2&&Flat(loc-exits[2]).magnitude<2,"choose garage row");
   ToGarage();Press(132,702);var pin=GaragePin(0);Press(pin.x,pin.y);Ensure(home==0,"choose garage pin");
   if(!driving)throw new System.Exception("Drive button");showFps=true;yield return Shot("road");showFps=false;Bookmark();Ensure(journal!=null,"journal");markerUntil=0;
   ExitGarage();holding=true;AnimateExit(1.45f);float roll=car.wheelAngle;yield return Shot("exit");

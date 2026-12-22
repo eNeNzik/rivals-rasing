@@ -34,7 +34,7 @@ public partial class Rivals {
     Ensure(Flat(loc-root).sqrMagnitude<.000001f&&damage==0,"handoff displacement "+home);
    }
   }
-  Debug.Log($"HANDOFF_PASS garages=4 rates=30/60/120 bodyMM={bodyJump*1000:F3} cameraMM={cameraJump*1000:F3} degrees={maxAngle:F3}");
+  Debug.Log($"HANDOFF_PASS garages={garages.Length} rates=30/60/120 bodyMM={bodyJump*1000:F3} cameraMM={cameraJump*1000:F3} degrees={maxAngle:F3}");
   Ensure(bodyJump<.004f&&cameraJump<.022f&&maxAngle<.18f,"first input frame");
   home=oldHome;
   // Traverse real edge triangles in both directions, including a wheel

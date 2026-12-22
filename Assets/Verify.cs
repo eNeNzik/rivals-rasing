@@ -81,7 +81,11 @@ public partial class Rivals{
    Ensure(Flat(loc-expect).magnitude<.05f&&vel.sqrMagnitude<.01f&&checkpoint==slot,"R "+i);
   }
   Debug.Log("CHECK_RESET "+routes.Count);
-  for(int i=0;i<4;i++){loc=doors[i];FindSites();Ensure(nearGarage==i,"garage "+i);}
+  for(int i=0;i<doors.Length;i++){
+   loc=doors[i];FindSites();Ensure(nearGarage==i,"garage "+i);
+   Ensure(Zone(doors[i])==Zone(garages[i])&&Zone(doors[i])==Zone(exits[i]),"garage border "+i);
+   Ensure(Flat(exits[i]-garages[i]).sqrMagnitude>16*16,"garage dimensions "+i);
+  }
   for(int i=0;i<meets.Length;i++){loc=meets[i].path[0];FindSites();Ensure(nearMeet==i,"event "+i);}
   Debug.Log($"CHECK_SITES {doors.Length} garages {meets.Length} events");
  }

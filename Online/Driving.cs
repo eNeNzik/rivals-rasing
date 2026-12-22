@@ -60,7 +60,9 @@ sealed partial class Host {
   if(m.op=="chat"||m.op=="team"||m.op=="admin"||m.op=="friend"){Social(a,m);return;}
   if(!a.driving){
    if(m.op=="shop"&&!Local)Purchase(a,m);
-   if(m.op!="drive"||m.home is <0 or >3||m.n is <0 or >11||!Local&&(p.garage.owned&(1<<m.n))==0)return;
+   if(m.op!="drive"||m.home<0||m.home>=world.garages.Length||
+      !Allowed(a,Pos(world.garages[m.home]))||!Allowed(a,Pos(world.exits[m.home]))||
+      m.n<0||m.n>=world.racers.Length||!Local&&(p.garage.owned&(1<<m.n))==0)return;
    p.car=p.garage.car=a.car.model=m.n;p.home=m.home;
    p.level=Local?Math.Clamp(m.level,0,5):(p.garage.tune[p.car]>>6)&7;
    p.paint=a.car.paint=Local?m.v:p.garage.paint[p.car];
@@ -111,7 +113,7 @@ sealed partial class Host {
     bool bank=m.flag;
     if(bank){
      int home=Array.FindIndex(world.doors,d=>V.Distance(Pos(d),Pos(a.car))<20);
-     if(home<0||a.car.speed>5){a.Send(new(){op="depotDenied"});return;}
+     if(home<0||a.car.speed>5||!Allowed(a,Pos(world.doors[home]))){a.Send(new(){op="depotDenied"});return;}
      p.home=home;
     }
     int earned=bank?(int)Round(p.cash):0;

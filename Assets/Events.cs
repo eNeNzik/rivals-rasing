@@ -4,8 +4,12 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals {
- V[] garages=new V[4],doors=new V[4],exits=new V[4];
- string[] depots={"Porto","Centro","Riva","Sierra"};
+ const int GarageCount=13;
+ readonly V[] garages=new V[GarageCount],doors=new V[GarageCount],exits=new V[GarageCount];
+ readonly string[] depots={"Porto","Centro","Riva","Sierra","Pevere","Bellaria","Cima Rosa","San Luca",
+  "Vetra","Ferrovia","Montelago","Sereno","Girasole"};
+ bool DepotUnlocked(int i)=>i>=0&&i<GarageCount&&Accessible(Zone(doors[i]));
+ int HomeChoice(int index)=>DepotUnlocked(index)?index:0;
  long completed;int active,home,award,nearMeet=-1,nearGarage=-1,marked=-1;
  bool passed,mapOpen;string resultNote="";
  GameObject checkpointArch;
@@ -37,36 +41,21 @@ public partial class Rivals {
    if(Clearance(site)<12||Reserved(site))continue;
    garages[i]=site;doors[i]=Ground(a+side*(r.width+4.9f));exits[i]=a;
    Q yaw=Q.LookRotation(side);float deg=yaw.eulerAngles.y;
-   void B(string c,float x,float y,float z,float w,float h,float d){
-    Part(c,site+yaw*new V(x,y,z),new V(w,h,d),deg);
-   }
-   for(int sign=-1;sign<=1;sign+=2)B("223143/Concrete",sign*6.15f,1.5f,0,6.7f,10.5f,11);
-   B("162332",0,1.5f,5,6,10.5f,1);B("223143/Concrete",0,5.82f,0,6,1.6f,11);
-   shutters[i]=Piece(world,"516476/car",site-yaw*V.forward*5.65f+V.up*1.6f,new V(5.65f,6.55f,.24f));shutters[i].rotation=yaw;
-   for(int u=0;u<10;u++)Piece(shutters[i],"273747",new V(0,u*.08f-.33f,-.52f),new V(1,.012f,.1f));
-   B("162332",0,6.86f,0,20,.58f,12);
-   B("3BF6C7/light",0,6.32f,-5.72f,19.6f,.34f,.41f);
-   for(int m=-1;m<=1;m++){
-    if(m==0)continue;
-    B("546372",6*m,1.68f,-5.58f,5.25f,6.1f,.26f);
-    for(int b=0;b<9;b++) B("283746",6*m,b*.54f,-5.78f,5.24f,.084f,.22f);
-    B("4BFFCA/light",6*m,5.21f,-5.74f,2.4f,.18f,.22f);
-   }
-   for(int m=-1;m<=1;m+=2)B("3BF6C7/light",m*9.19f,2.45f,-5.67f,.19f,7.44f,.4f);
-   B("142032",0,9,0,5.3f,4.9f,.45f);
-   foreach(int f in new[]{-1,1}){
-    B("55F5C4/light",-1.38f*f,9,f*.26f,.51f,3.35f,.1f);
-    B("55F5C4/light",0,10.54f,f*.26f,3.08f,.5f,.1f);
-    B("55F5C4/light",0,7.5f,f*.26f,3.08f,.5f,.1f);
-    B("55F5C4/light",1.39f*f,8.27f,f*.26f,.51f,1.64f,.1f);
-    B("55F5C4/light",.71f*f,9,f*.26f,1.8f,.46f,.1f);
-   }
+   BuildDepot(i,site,yaw);
    Block(site,"garage",9.55f,5.84f,deg);return;
   }
   throw new System.Exception("No garage site "+i);
  }
  void Locations(){
   GarageSite(0,1,.026f,-1);GarageSite(1,10,.42f,1);GarageSite(2,7,.51f,-1);GarageSite(3,8,.57f,1);
+  // Sites surveyed against level patches beside existing public roads.
+  // Preserve 0..3 for existing local saves and dedicated profiles.
+  GarageSite(4,133,.3036496f,1);GarageSite(5,49,.9230769f,1);
+  GarageSite(6,142,.9478528f,-1);GarageSite(7,154,.6736215f,1);
+  GarageSite(8,71,.7863248f,1);GarageSite(9,101,.2564103f,-1);
+  GarageSite(10,70,.4285714f,-1);GarageSite(11,184,.6129032f,1);
+  GarageSite(12,190,.2626427f,-1);
+  home=HomeChoice(home);
   ConfigureCourses();
   BuildMarkers();
   checkpointArch.SetActive(false);
@@ -82,7 +71,11 @@ public partial class Rivals {
  }
  void FindSites(){
   nearMeet=nearGarage=-1;
-  for(int i=0;i<meets.Length;i++)if(Flat(loc-meets[i].path[0]).sqrMagnitude<26*26)nearMeet=i;
+  float best=26*26;
+  for(int i=0;i<meets.Length;i++){
+   float dist=Flat(loc-meets[i].path[0]).sqrMagnitude;
+   if(dist<best){nearMeet=i;best=dist;}
+  }
   for(int i=0;i<doors.Length;i++)if(Flat(loc-doors[i]).sqrMagnitude<19*19)nearGarage=i;
  }
  void Begin(int i){

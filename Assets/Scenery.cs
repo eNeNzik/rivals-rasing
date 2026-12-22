@@ -90,7 +90,7 @@ public partial class Rivals{
   R.InitState(928);root=world=new GameObject("Valdoria").transform;
   Geometry();Network();Locations();TerrainTiles();
 #if !RR_BOT
-  OpenShops();
+  OpenShops();MountShutters();
 #endif
   foreach(var rt in routes){if(rt.id<35)Furnish(rt);}
   TrafficLights();

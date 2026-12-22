@@ -28,7 +28,7 @@ public partial class Rivals {
  bool Owned(int i)=>(owned&(1<<i))!=0;
  void Browse(int dir)=>SelectCar((selected+dir+Fleet.Length)%Fleet.Length);
  void AcceptCar(){
-  if(Owned(selected)){pickingGarage=true;departure=home;garageDrag=false;return;}
+  if(Owned(selected)){pickingGarage=true;SelectDeparture();garageDrag=false;return;}
   if(bank<CarSpec.price)return;
   if(confirm!=selected){confirm=selected;return;}
   if(online&&!localGarage){confirm=-1;SendShop("buy");return;}

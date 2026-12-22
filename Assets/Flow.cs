@@ -5,7 +5,6 @@ using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals {
  float resetVisible,siteHold,resultTime,resetHold,resetCool,exitTimer,pulse;
- Transform[] shutters=new Transform[4];
  V exitDir;
  GameObject poles,finishBand,echo;
  Transform Piece(Transform parent,string style,V position,V scale,Mesh shape=null){
@@ -14,7 +13,7 @@ public partial class Rivals {
   g.GetComponent<MeshFilter>().sharedMesh=shape??cube;g.GetComponent<MeshRenderer>().sharedMaterial=Mat(style);return t;
  }
  void CloseDoor(){
-  exitTimer=0;if(shutters[home])shutters[home].position=garages[home]-shutters[home].forward*5.65f+V.up*1.6f;
+  exitTimer=0;LiftDoor(home,0);
   if(echo)echo.SetActive(false);pulse=0;
  }
  const float ExitDuration=3.35f;
@@ -26,7 +25,7 @@ public partial class Rivals {
  void AnimateExit(float dt){
   dt=Min(exitTimer,dt);exitTimer-=dt;float t=ExitDuration-exitTimer;
   float lift=SmoothStep(0,1,t/1.08f)*(1-SmoothStep(0,1,(t-2.47f)/.88f));
-  shutters[home].position=garages[home]+exitDir*5.65f+V.up*(1.6f+lift*4.48f);
+  LiftDoor(home,lift);
   // Distance along a straight, a tangent quarter circle, then a short
   // straight on the lane. The last pose is also the physics start pose.
   const float radius=4f,arc=radius*PI*.5f,runout=.6f;
