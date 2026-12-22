@@ -53,8 +53,19 @@ static partial class NetChecks {
     h.Command($"unmute {one}");h.Command($"user {two} remove @dispatcher");
     Check(h.Command("permissions reload")=="Loaded","reload custom permissions");
     await Until(b,"frame",m=>!m.admin&&m.weather==3);
-    h.Command("save");h.Command("backup");
-    Check(Directory.GetFiles("backups","*.db").Length==1,"consistent SQLite backup");
+    var before=Directory.GetFiles("backups","*.db").ToHashSet();
+    Check(h.Command("save")=="OK"&&h.Command("backup")=="OK","save and backup commands");
+    var after=Directory.GetFiles("backups","*.db").Where(file=>!before.Contains(file)).ToArray();
+    Check(after.Length>0,"new backup produced independently of autosave");
+    foreach(var file in after){
+     using var db=new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Mode=ReadOnly;Pooling=False");
+     db.Open();using var q=db.CreateCommand();
+     q.CommandText="PRAGMA quick_check";
+     Check((string)q.ExecuteScalar()=="ok","SQLite backup integrity");
+     q.CommandText="SELECT COUNT(*) FROM profiles WHERE id IN ($one,$two) AND length(body)>0";
+     q.Parameters.AddWithValue("$one",one);q.Parameters.AddWithValue("$two",two);
+     Check((long)q.ExecuteScalar()==2,"both test drivers saved");
+    }
     if(File.ReadAllText("logs/server.log").Contains(p1.code)||File.ReadAllText("logs/server.log").Contains(token))
      throw new Exception("Private material in test log");
     await a.Write(new(){op="bye"});await b.Write(new(){op="bye"});
