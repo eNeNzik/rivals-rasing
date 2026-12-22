@@ -101,6 +101,16 @@ static partial class NetChecks {
   int first=Argument(args,"--seed",93021,0,2000000000);
   int[] pings=[0,20,50,100,150,250,500],losses=[0,1,3,5,10],jitters=[0,20,50,100,150],
    pauses=[0,500,1000,2500,5000],rates=[15,30,60,120,144],ticks=[10,30,90];
+  // Seed 318509. One visible pose followed by a held TCP batch. Even
+  // when the clock has spent the extrapolation allowance, a single pose
+  // has no velocity vector and is still drawn at its original location.
+  var single=new TrailBuffer();var firstCar=new RRCar();
+  MakePose(firstCar,0);single.Add(firstCar,0);
+  var firstView=single.Sample(.04);
+  for(int i=1;i<=3;i++){MakePose(firstCar,.1*i);single.Add(firstCar,.1*i,.04);}
+  Check(Abs(single.Sample(.04).z-firstView.z)<.001f&&
+    single.Sample(.116).z-firstView.z<=33f/15+.16f&&
+    Abs(single.Sample(.2).z-RoadPosition(.2))<.001f,"first held pose after a delayed batch");
   var normal=new TimelineStats();var strained=new TimelineStats();var interrupted=new TimelineStats();
   int serial=0;
   foreach(int tick in ticks)foreach(int ping in pings)foreach(int loss in losses)
