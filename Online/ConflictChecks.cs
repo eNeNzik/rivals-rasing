@@ -216,7 +216,8 @@ sealed partial class Host {
     passed=group.Count(b=>b.car.z>560&&b.car.hp>0);
     if(passed==count-1)break;
    }
-   Console.WriteLine(FormattableString.Invariant($"RETURN_QUEUE hz={hz} released={passed}/{count-1} seconds={ticks/(double)hz:F2} reversed={backed} leadHp={group[1].car.hp:F3}"));
+   float losses=group.Select((b,i)=>Max(0,spots[i].life-b.car.hp)).Sum();
+   Console.WriteLine(FormattableString.Invariant($"RETURN_QUEUE hz={hz} released={passed}/{count-1} seconds={ticks/(double)hz:F2} reversed={backed} leadHp={group[1].car.hp:F3} damaged={losses:F3}"));
    if(passed!=count-1||!backed){
     foreach(var b in group.Skip(1).Where(x=>x.car.z<=560))DescribeApproach(b,hz,ticks/(double)hz);
     failures++;

@@ -87,6 +87,12 @@ sealed partial class Host {
     if(SlotTaken(b,p,f,at))return false;
     foreach(var o in traffic){
      if(o.ahead< -6&&o.speed<=c.speed)continue;
+     // Sample zero is the current pose, not a move. The rear
+     // follower may be touching the stationary car. Projecting our
+     // body onto the road tangent here creates a fictitious overlap.
+     // Require separation motion, then check every future sample.
+     if(i==0&&o.ahead< -2.7f&&c.speed<.3f&&o.velocity.LengthSquared()<.0225f&&
+        V.Dot(Pos(c)-o.pos,Dir(c.yaw))>spec.half)continue;
      float x=o.ahead+o.speed*horizon;
      if(Abs(x-s)>o.reach+.35f)continue;
      // Use an oriented footprint in tight gaps, including transverse wrecks.
