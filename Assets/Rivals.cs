@@ -214,14 +214,10 @@ public partial class Rivals : MonoBehaviour {
    if(choosing&&pickingGarage)DepartureInput();
    return;
   }
-  if(!testing&&driving&&!paused&&!settings&&Tap(KeyCode.Tab)){mapOpen=!mapOpen;wide=mapAll;mapFocus=-1;}
+  if(!testing&&driving&&!paused&&!settings&&Tap(KeyCode.Tab)){if(mapOpen){mapOpen=false;mapFocus=-1;}else OpenMap();}
   if(mapOpen){resetHold=siteHold=0;
    if(Tap(KeyCode.Escape)){mapOpen=false;mapFocus=-1;return;}
-   if(Tap(KeyCode.DownArrow)||Tap(KeyCode.UpArrow)){
-    mapFocus=mapFocus<0?(Tap(KeyCode.DownArrow)?0:9):(mapFocus+(Tap(KeyCode.DownArrow)?1:9))%10;
-    pointer=new Vector2(-1,-1);
-   }
-   if(Tap(KeyCode.Return)&&mapFocus>=0)ChooseSite(mapFocus);
+   AtlasInput();
    CoastOnline();motor.volume=0;return;
   }
   if(!testing&&Tap(KeyCode.Escape)){

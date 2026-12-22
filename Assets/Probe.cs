@@ -119,10 +119,11 @@ public partial class Rivals{
   AnimateExit(exitTimer-.25f);Ensure(Mathf.Abs(ExitHudAlpha-.5f)<.001f,"half opacity");
   yield return Shot("exitFade");AnimateExit(exitTimer-.01f);yield return Shot("exitReady");
   AnimateExit(1f);Ensure(exitTimer==0&&Clearance(loc)<0,"exit apron");yield return Shot("exitControl");holding=false;
-  ResetAt(0);mapOpen=true;wide=true;yield return Shot("region");wide=false;yield return Shot("map");english=true;yield return Shot("map4x3",960);english=false;Press(1070,686);Ensure(!mapOpen&&marked==7,"Garage list");
+  ResetAt(0);mapOpen=true;wide=true;yield return Shot("region");wide=false;yield return Shot("map");english=true;yield return Shot("map4x3",960);english=false;
+  Press(1270,134);Ensure(mapTab==1,"Garage tab");Press(1070,315);Ensure(!mapOpen&&marked==meets.Length+1,"Garage list");
   mapOpen=true;wide=true;var marker=BadgeAt(4);Press(marker.x,marker.y);Ensure(!mapOpen&&marked==4,"Locked marker");
   mapOpen=true;Press(1100,56);Ensure(mapOpen&&marked<0,"Clear marker");Press(1400,58);Ensure(!mapOpen,"Close map");
-  holding=true;CheckNavigation();ChooseSite(7);yield return Shot("gps");mapOpen=true;wide=false;yield return Shot("route");mapOpen=false;marked=-1;holding=false;
+  holding=true;CheckNavigation();ChooseSite(meets.Length+1);yield return Shot("gps");mapOpen=true;wide=false;yield return Shot("route");mapOpen=false;marked=-1;holding=false;
   holding=true;EmptyStreet();var pump=stations[0];
   PutCar(Ground(pump.point-pump.forward*20-pump.right*2.8f,.04f),pump.forward);chaseReady=false;tipTime=0;FindSites();
   var near=StopDriver(pump,false,11);near.hp=.36f;
@@ -159,7 +160,7 @@ public partial class Rivals{
   EmptyStreet();PutCar(Ground(pump.point-pump.forward*450),pump.forward);
   mapOpen=true;wide=false;Press(845,47);Ensure(wide&&mapAll,"full map choice");Press(588,47);
   Ensure(!wide&&!mapAll&&WorldMap(loc)==new Vector2(503,477),"center on player");
-  StationPins(-1);var dot=stationDots[0];Press(dot.x,dot.y);Ensure(!mapOpen&&marked==FuelStart&&HasGuide,"fuel station GPS");
+  var dot=BadgeAt(FuelStart);Press(dot.x,dot.y);Ensure(!mapOpen&&marked==FuelStart&&HasGuide,"fuel station GPS");
   mapOpen=true;wide=false;yield return Shot("fuelRoute");mapOpen=false;marked=-1;ResetAt(0);holding=false;
   paused=true;yield return Shot("pause");Press(650,406);Ensure(!paused,"Resume");
   CheckDuel();Drive();

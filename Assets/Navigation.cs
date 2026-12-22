@@ -169,19 +169,13 @@ public partial class Rivals{
   var path=gps.path;
   float half=radar?4.6f:wide?3.3f:4.1f;
   float xmin=rect.x+half,xmax=rect.xMax-half,ymin=rect.y+half,ymax=rect.yMax-half;
-  float co=Cos(angle*Deg2Rad),si=Sin(angle*Deg2Rad),factor=rect.width/(wide?19:74);
-  U center=rect.center,player=Map(loc);
-  U Pixel(V point){
-   if(!radar)return WorldMap(point);
-   U d=(Map(point)-player)*factor;
-   return center+new U(co*d.x-si*d.y,-si*d.x-co*d.y);
-  }
+  var view=Reader(rect,radar);
   Use(null);GL.Begin(GL.QUADS);
   for(int pass=0;pass<2;pass++){
-   U a=Pixel(loc);
+   U a=view.Project(loc);
    float thickness=pass==0?half*2:half*2-3;
    for(int i=0;i<path.Count;i++){
-    U b=Pixel(path[i]);U d=b-a;
+    U b=view.Project(path[i]);U d=b-a;
     float u=0,v=1;
     if(d.sqrMagnitude>.0001f&&ClipGuideAxis(a.x,d.x,xmin,xmax,ref u,ref v)&&ClipGuideAxis(a.y,d.y,ymin,ymax,ref u,ref v)){
      U left=a+d*u,right=a+d*v;

@@ -186,7 +186,7 @@ public partial class Rivals {
   Label(226,222,439,40,netTitle+"   ·   "+ping+" ms",20,Muted,true);
   Label(226,259,442,40,T("Гра триває","Still driving")+"   /   "+RoundToInt(unbanked)+" CR",19,Gold,true);
   if(ActionButton(224,318,431,63,Play,T("Продовжити","Resume"),true,"ESC"))paused=false;
-  if(ActionButton(224,393,431,59,Pin,T("Карта","Map"))){paused=false;mapOpen=true;wide=mapAll;}
+  if(ActionButton(224,393,431,59,Pin,T("Карта","Map"))){paused=false;OpenMap();}
   if(ActionButton(224,466,431,59,Gear,T("Налаштування","Settings")))settings=true;
   if(racing){
    if(ActionButton(224,542,431,58,Cross,T("Скасувати гонку","Cancel race")))CancelRace();
