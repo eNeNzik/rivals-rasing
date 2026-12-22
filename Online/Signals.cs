@@ -86,6 +86,7 @@ sealed partial class Host {
     if(arm.road==incoming)continue;
     Street next=arm.road;
     foreach(int side in (ReadOnlySpan<int>)[-1,1]){
+     if(DuplicateArm(next,item.node,side))continue;
      var span=Room(next,arm.enter,side);
      var origin=next.At(arm.enter,side,out var exit,out _);
      if(V.Dot(f,exit)>.75f)
@@ -190,7 +191,7 @@ sealed partial class Host {
   var old=(j.node,j.next,j.direction,j.entry,j.exit,j.remaining,j.cornerLimit,a.blockId);
   var current=j.road;
   bool turning=a.turning;
-  if(turning&&Room(current,j.metres,b.sign)>a.toGate+a.sharedLength+24){
+  if(turning&&!DuplicateArm(current,a.node,b.sign)&&Room(current,j.metres,b.sign)>a.toGate+a.sharedLength+24){
    j.node=-1;j.next=null;j.remaining=j.cornerLimit=float.MaxValue;
    if(ClearExit(b,cars,from,a.toGate+a.sharedLength+14)){
     // SelectBranch ignores the current turn within the last 23 m.
@@ -207,7 +208,7 @@ sealed partial class Host {
     next.At(arm.exit,1,out var plus,out _);
     int right=V.Dot(Right(forward),plus)>0?1:-1;
     int direction=i==0?right:-right;
-    if(old.next==next&&old.direction==direction||Room(next,arm.exit,direction)<22)continue;
+    if(old.next==next&&old.direction==direction||Room(next,arm.exit,direction)<22||DuplicateArm(next,a.node,direction))continue;
     float cos=V.Dot(forward,plus*direction);
     if(cos<-.56f||cos>.96f)continue;
     float extra=Max(0,-cos)*6;

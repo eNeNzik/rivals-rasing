@@ -69,17 +69,18 @@ sealed partial class Host {
    if(t.node==skip)continue;
    float distance=(t.enter-s)*b.sign;
    bool last=Abs(t.enter-end)<1.5f&&road.id!=0;
-   if(!last&&distance<23||distance< -1)continue;
+   bool merge=DuplicateArm(road,t.node,b.sign);
+   if(!last&&distance<(merge?13:23)||distance< -1)continue;
    var next=streets[world.roads[t.target]];
    int roll=j.Roll();
-   if(!last&&(roll&255)>145)continue;
+   if(!last&&!merge&&(roll&255)>145)continue;
    road.At(t.enter,b.sign,out var forward,out _);
    for(int n=0;n<=1;n++){
     int side=((roll>>8&1)==n?1:-1);
-    if(Room(next,t.exit,side)<19)continue;
+    if(Room(next,t.exit,side)<19||DuplicateArm(next,t.node,side))continue;
     next.At(t.exit,side,out var outgoing,out _);
     float cos=V.Dot(forward,outgoing);
-    if(cos<=-.6f||!last&&cos>.98f)continue;
+    if(cos<=-.6f||!last&&!merge&&cos>.98f)continue;
     j.direction=side;j.node=t.node;j.next=next;
     float extra=Max(0,-cos)*6;
     j.entry=Math.Clamp(t.enter-b.sign*(Min(11.5f,road.path.width+4.7f)+extra),0,road.length);

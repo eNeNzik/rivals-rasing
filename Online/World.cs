@@ -53,7 +53,7 @@ sealed partial class Host {
     list.Add(o);
    }
   }
-  PrepareStreets();IndexTrafficLengths();IndexSignals();IndexRoadEnds();
+  PrepareStreets();IndexSharedBlocks();IndexTrafficLengths();IndexSignals();IndexRoadEnds();
   Spawn();
  }
  Random random=Random.Shared;
@@ -116,6 +116,7 @@ sealed partial class Host {
  }
  bool CrossingSpace(RRPath road,int index,int sign){
   float at=streets[road].distance[index];
+  if(DuplicateGuide(streets[road],at))return true;
   foreach(var turn in road.options){
    float distance=(turn.enter-at)*sign;
    if(distance>=-16&&distance<stopLines[(turn,sign)]+5)return true;
