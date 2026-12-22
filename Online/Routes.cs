@@ -77,6 +77,7 @@ sealed partial class Host {
   if(b.planIn<=0){
    if(racing)PickOpponent(b,cars,p,along,t);
    PlanLane(b,cars,p,along);
+   MergeSpacing(b,along);
    EscapeHeadOn(b,along);
    Deadlock(b,cars);
    b.response.service=b.lane;

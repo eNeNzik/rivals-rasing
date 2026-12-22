@@ -112,6 +112,32 @@ sealed partial class Host {
   }
   return Corridor(b,lane,length,seconds,gap,false);
  }
+ // In a two-wide queue the driver in the through lane has priority
+ // over a car next to it, and a second returner follows the first.
+ // Include the current lane as well as the common target. Testing
+ // only the destination lets two cars accelerate into the same gap.
+ void MergeSpacing(Bot b,V along){
+  var c=b.car;
+  if(c.race!=0||b.passing||b.trip.bending||b.backUp>0||b.response.evade>0)return;
+  float outside=Abs(b.offset-b.lane);
+  foreach(var o in traffic){
+   if(o.ahead< -14||o.ahead>25||o.wreck||o.car.id>=0||
+      !botsById.TryGetValue(o.car.id,out var other)||other.car!=o.car||
+      other.road!=b.road||other.sign!=b.sign||other.passing||
+      Abs(other.lane-b.lane)>.9f||V.Dot(o.front,along)<.25f)continue;
+   float adjacent=Abs(o.side-b.lane);
+   if(Max(outside,adjacent)<.65f)continue;
+   float stagger=outside>adjacent+.45f?3.7f:adjacent>outside+.45f?-3.7f:0;
+   float delta=o.ahead+stagger;
+   if(delta<0){
+    if(outside<1.1f||adjacent>1.1f||o.speed<1.5f||o.ahead+o.speed*.92f< -o.reach)continue;
+    b.limit=0;return;
+   }
+   float required=Max(6.5f,o.reach+1.65f);
+   float cap=Max(0,(o.ahead-required)*1.15f+Max(0,o.speed));
+   b.limit=Min(b.limit,cap);
+  }
+ }
  void PlanLane(Bot b,RRCar[] cars,V p,V along){
   RRCar c=b.car;bool racing=c.race!=0,civil=c.kind==1;
   var r=b.response;var spec=Specs(c);
