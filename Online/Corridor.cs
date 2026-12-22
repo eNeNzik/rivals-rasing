@@ -17,7 +17,8 @@ sealed partial class Host {
   public readonly Claim reservation=new();
   public float stopped,reverseLock,frustration,react,evade,evadeTarget,mergeWait;
   public double checking,looseUntil;
-  public int leader,stops,attempts,threat;
+  public int leader,stops,attempts,threat,offeredTo;
+  public double offeredUntil;
   public float service;
   public double alert;
   public float cautious;

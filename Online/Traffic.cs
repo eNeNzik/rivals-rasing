@@ -190,6 +190,7 @@ sealed partial class Host {
   // A lead car that just started accelerating is still clearing the lane.
   if(!racing&&speed>.35f&&r.react<.85f&&leader!=null&&V.Dot(Dir(leader.yaw),along)>.55f)return;
   bool blockedFace=facing&&leader.speed<.4f&&cross.backUp<=0&&gap<15&&r.react>.23f&&c.speed<4;
+  bool invited=blockedFace&&cross.response.offeredTo==c.id&&cross.response.offeredUntil>r.now;
   if(blockedFace){
    // Give a car already leaving the shared pavement room to get out.
    // A driver on the approach cannot pass through an occupied junction.
@@ -200,7 +201,9 @@ sealed partial class Host {
    }
    bool wait=MustWait(b),theyWait=MustWait(cross);
    bool yield=wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id;
-   if(yield){b.limit=0;return;}
+   if(!b.passing&&(cross.passing||r.offeredTo==leader.id&&r.offeredUntil>r.now||yield&&!invited)){
+    b.limit=0;return;
+   }
    if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
   }
   if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
@@ -250,7 +253,15 @@ sealed partial class Host {
    Try(b.road.width+1.6f);Try(-b.road.width-1.6f);
    Try(b.road.width+3.6f);Try(-b.road.width-3.6f);
   }
-  if(best==float.MaxValue)return;
+  if(best==float.MaxValue){
+   // Right of way cannot help a driver whose own escape is blocked.
+   // Offer the opposing driver one uninterrupted planning window.
+   // Both still check actual clearances and make a normal reservation.
+   if(blockedFace&&!invited&&!b.passing&&r.stopped>1.65f&&r.now>r.offeredUntil+1.25){
+    r.offeredTo=leader.id;r.offeredUntil=r.now+3.25;
+   }
+   return;
+  }
   if(gap<7.35f)OrderReverse(b,cars,8.15f-gap);
   if(gap<6.45f&&b.backUp<=0)return;
   Corridor(b,choice,length,seconds,gap,true);
