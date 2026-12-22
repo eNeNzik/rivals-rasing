@@ -1,6 +1,33 @@
 static partial class NetChecks {
+ // Frozen pre-0.9.3 JSON shape, no generated wear or new defaults.
+ // This fixture never opens the data directory of an installed server.
+ static void LegacyStorage(){
+  string home=Directory.GetCurrentDirectory();
+  try{
+   Directory.CreateDirectory("legacy/data");Directory.SetCurrentDirectory("legacy");
+   using(var db=new Microsoft.Data.Sqlite.SqliteConnection("Data Source=data/players.db;Pooling=False")){
+    db.Open();using var q=db.CreateCommand();
+    q.CommandText="CREATE TABLE profiles(id INTEGER PRIMARY KEY,body TEXT NOT NULL);"+
+     "INSERT INTO profiles VALUES(0,'31'); INSERT INTO profiles VALUES(82,$row)";
+    int[] parts=[0,0,0,1,0,0,0,0,0,0,0,0];
+    q.Parameters.AddWithValue("$row",Wire.Encode(new{id=82,mask=7,home=2,car=3,paint=4,level=2,
+      key="synthetic",name="Pilot82",recoveryHash="test-only",x=37f,z=-42.25f,yaw=35f,hp=.5f,cash=182.25f,
+      nos=.625f,cooldown=0L,onRoad=true,garage=new{owned=11,bank=7384,car=3,tune=parts,paint=parts,parts},friends=new[]{3}}));
+    q.ExecuteNonQuery();
+   }
+   for(int pass=0;pass<2;pass++){
+    using var data=new Store();
+    var p=data.users[82];
+    bool ok=p.id==82&&p.friends.SetEquals(new[]{3})&&p.wear==null&&p.onRoad&&p.hp==.5f&&p.cash==182.25f&&p.nos==.625f&&
+     p.x==37&&p.z==-42.25f&&p.home==2&&p.car==3&&p.paint==4&&p.level==2&&p.garage.car==3&&p.garage.bank==7384&&
+     p.garage.owned==11&&p.garage.tune[3]==1&&p.garage.paint[3]==1&&p.garage.parts[3]==1&&data.mask==31&&p.mask==7;
+    Check(ok,"0.9.2 synthetic SQLite "+(pass==0?"open":"rewrite and reopen"));
+    if(pass==0)data.Flush([p]);
+   }
+  }finally{Directory.SetCurrentDirectory(home);}
+ }
  public static async Task PolicyCheck(){
-  Sandbox("Policy");
+  Sandbox("Policy");LegacyStorage();
   var token=Guid.NewGuid().ToString("N");
   var identity=new Vault();var friend=new Vault();
   var config=new Options{bind="127.0.0.1",port=0,civilians=0,racers=0,maxPlayers=2,strictVersionCheck=true};
