@@ -62,7 +62,7 @@ public partial class Rivals {
  }
  IEnumerator ReviewGalleries(){
   BeginFrameSet("Tunnels",1600,900,2);
-  SelectCar(2);Drive();EmptyStreet();int tested=0;
+  SelectCar(1);Drive();Ensure(driving,"tunnel drive");EmptyStreet();int tested=0;
   foreach(var g in bores){
    var road=g.route;
    for(int i=g.from;i<=g.to;i++){
