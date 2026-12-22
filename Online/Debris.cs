@@ -3,6 +3,7 @@ using V=System.Numerics.Vector2;
 sealed partial class Host {
  sealed class Loose {
   public RRDebris state;
+  public DebrisOutline outline;
   public V root,tip,centre;
   public float width,half;
   public (int,int) cell;
@@ -34,7 +35,7 @@ sealed partial class Host {
   return x*x+z*z<=obj.w*obj.w;
  }
  static bool BodyMeets(V p,V f,float half,float width,Loose body)=>
-  BoxesMeet(p-body.centre,f,half,width,body.tip,body.half,body.width);
+  BoxesMeet(p-body.centre,f,half,width,body.tip,body.half,body.width)&&body.outline.Contact(p,f,half,width,body);
  bool FallenAt(V p,V f,float half,float width){
   if(broken.Count==0)return false;
   var (x,y)=Cell(p);
@@ -49,10 +50,8 @@ sealed partial class Host {
   float t=System.Math.Clamp((float)((now-s.born)/s.duration),0,1);
   float span=Min(1,t*t*1.7f)*PI/2;
   body.root=Pos(s);body.tip=Dir(s.yaw);
-  float length=s.kind switch{"lamp"=>9.64f,"citylamp"=>7.44f,"trafficlamp"=>4.591f,"speed"=>2.86f,"marker"=>.99f,"sign"=>2.89f,"loungers"=>2.36f,_=>1.08f};
-  body.width=s.kind switch{"lamp" or "citylamp" or "trafficlamp"=>.24f,"speed"=>.418f,"marker"=>.11f,"sign"=>.54f,"bench"=>1.05f,"bin"=>.32f,_=>1.52f};
-  body.half=Max(.15f,length*.5f*Sin(span));
-  body.centre=body.root+body.half*body.tip;
+  float rebound=Abs(Sin(Max(0,t-.7669f)*27))*(1-t)*42*(PI/180);
+  body.outline.Project(body,span-rebound);
   (int,int) key=Cell(body.centre);
   if(fresh||key!=body.cell){
    if(!fresh){
@@ -73,7 +72,7 @@ sealed partial class Host {
   bool heavy=obj.kind.EndsWith("lamp",StringComparison.Ordinal);
   var state=new RRDebris{id=obj.id,kind=obj.kind,x=obj.x,z=obj.z,yaw=Yaw(dir),born=now,
    duration=heavy?1.06f:.65f,arc=heavy?.4f:Min(2,speed*.063f)};
-  var body=new Loose{driver=driver.id,cool=now+.45,state=state};
+  var body=new Loose{driver=driver.id,cool=now+.45,state=state,outline=new DebrisOutline(debrisTemplates[obj.kind],obj.yaw,state.yaw)};
   broken.Add(obj.id,body);Wake(body);UpdatePart(body,now,true);
  }
  void DebrisStep(float dt,double now){

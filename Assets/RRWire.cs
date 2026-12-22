@@ -46,7 +46,13 @@ public static class RRCrossing {
 [Serializable] public class RRSpec {
  public float width,half,wheelbase,accel,brake,speed,handling;
 }
+[Serializable] public class RRMould {
+ public string name;
+ public int[] ends;
+ public float[] xyz;
+}
 [Serializable] public class RRWorld {
+ public RRMould[] moulds;
  public int version;
  public RRSpec[] racers,traffic;
  public float[] forest;

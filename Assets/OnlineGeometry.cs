@@ -24,7 +24,18 @@ public partial class Rivals {
   foreach(var g in groves.Values)foreach(var p in g.trees)if(p.trunk>0){
    forest.Add(p.p.x);forest.Add(p.p.z);forest.Add(p.trunk);
   }
+  RRMould FormOf(string kind){
+   var shapes=fallenKits[kind];
+   var ends=new int[shapes.Length];
+   var points=new System.Collections.Generic.List<float>();
+   for(int i=0;i<shapes.Length;i++){
+    foreach(var pt in shapes[i]){points.Add(pt.x);points.Add(pt.y);points.Add(pt.z);}
+    ends[i]=points.Count;
+   }
+   return new RRMould{name=kind,ends=ends,xyz=points.ToArray()};
+  }
   var data=new RRWorld{
+   moulds=loose.Keys.Select(k=>barriers[k].kind).Distinct().Select(FormOf).ToArray(),
    version=RRPacket.Map,forest=forest.ToArray(),
    racers=Fleet.Select((_,i)=>SpecOf(i)).ToArray(),traffic=civilianNames.Select((name,i)=>SpecOf(civilTypes[i],name)).ToArray(),
    roads=routes.Select(r=>{
