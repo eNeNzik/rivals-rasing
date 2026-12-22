@@ -6,19 +6,6 @@ using static UnityEngine.Mathf;
 public partial class Rivals {
  // All roads and suspension samples share this elevation field.
  static float Hill(float x,float z,float w,float d) => Exp(-x*x/(w*w)-z*z/(d*d));
- static float Height(float x,float z){
-  if(x< -1135)return Dune(x,z);
-  float inland=SmoothStep(0,1,(x+1180)/670);
-  float urban=Hill(x-645,z,490,460);
-  float ridge=212*Hill(x-3070,z-946,570,680)+152*Hill(x-1960,z-770,750,700)+100*Hill(x-1140,z+1080,600,450)
-   +65*Hill(x+200,z-640,550,410)+44*Hill(x+510,z+370,330,450);
-  float waves=11*Sin(x*.007f+z*.002f)+9*Cos(z*.009f)+6*Sin((x-z)*.012f)+2*Sin(.021f*x+.014f*z);
-  float frontier=SmoothStep(0,1,(Max(Abs(z),x-1720)-2000)/740);
-  float terrain=2.2f+7*Sin(.009f*z)*SmoothStep(0,1,(x+1170)/180)*(1-inland)+inland*(33+ridge+waves*(1-urban*.95f)
-    +frontier*(43+194*PerlinNoise(x*.00062f+30,z*.00062f+24)+36*Sin(x*.0025f+z*.002f)));
-  // Dune reaches 2.2 m with a horizontal tangent at the inland edge of the beach.
-  return x< -1105?Lerp(2.2f,terrain,SmoothStep(0,1,(x+1135)/30)):terrain;
- }
  static V Flat(V p)=>new V(p.x,0,p.z);
  static V Ground(V p,float plus=0)=>new V(p.x,Height(p.x,p.z)+plus,p.z);
  static V Up(V p)=>new V(Height(p.x-1,p.z)-Height(p.x+1,p.z),2,Height(p.x,p.z-1)-Height(p.x,p.z+1)).normalized;
@@ -116,6 +103,7 @@ public partial class Rivals {
   AddWay(width,path);
  }
  void Network(){
+  ReadRelief();
   var loop=new List<V>();
   for(int i=0;i<N;i++){
    float t=i*2*PI/N; road[i]=Ground(XZ(-1040*Cos(t)+86*Sin(t*3)-45*Sin(t*6),815*Sin(t)+88*Sin(t*4)));
@@ -179,6 +167,10 @@ public partial class Rivals {
   Street(6,XZ(5980,8120),XZ(5310,5510),XZ(6490,2900),XZ(6060,-370),XZ(5270,-2500),XZ(5640,-4320),XZ(7220,-6830),XZ(7620,-9180));
   ConnectTowns();
   ConnectProvinces();
+#if RR_VERIFY
+  if(!ReviewOption("-rrsurvey"))
+#endif
+  landform.Check(this);
   IndexCrossings();
   float total=0,mn=999,mx=-999;
   foreach(var e in edges){total+=e.len;float h=Height(e.a.x,e.a.z);mn=Min(mn,h);mx=Max(mx,h);}

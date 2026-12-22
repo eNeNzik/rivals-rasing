@@ -97,6 +97,10 @@ public partial class Rivals{
    V before=loc;
    loc+=vel*(dt/steps);
    V bounds=new V(Clamp(loc.x,-1265,11200),loc.y,Clamp(loc.z,-9800,9800));
+   if(Submerged(bounds,out float river)){
+    drowned=true;damage=1;loc=new V(bounds.x,river-.79f,bounds.z);
+    car.Show(loc,Incline(loc,f)*Q.Euler(12,0,6),0,0);Record("river");return;
+   }
    if(loc.x<Shore(loc.z)-9.5f){
     drowned=true;damage=1;loc=Ground(bounds,-.54f);car.Show(loc,Incline(loc,f)*Q.Euler(12,0,6),0,0);Record("sea");return;
    }

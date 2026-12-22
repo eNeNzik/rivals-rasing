@@ -29,7 +29,9 @@ public partial class Rivals{
    float elevation=Height(east,north);
    Color bg=Color.Lerp(low,high,Clamp01(elevation/225f));
    if(Repeat(elevation,19)<.67f)bg=Color.Lerp(bg,grid,.13f);
+   float waterline=landform.Level(east,north);
    if(east<Shore(north))bg=sea;
+   else if(waterline> -32&&waterline>=elevation-.48f)bg=Color.Lerp(C(0x0A5070),C(0x348497),Clamp01(1-(waterline-elevation)*.33f));
    if(Abs(east-Shore(north))<4)bg=Color.Lerp(grid,sea,.4f);
    if(y%100==0||x%100==0)bg=Color.Lerp(bg,grid,.066f);
    px[y*W+x]=bg;

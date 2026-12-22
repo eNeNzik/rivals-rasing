@@ -1,0 +1,69 @@
+#if RR_VERIFY
+using System.Collections;
+using UnityEngine;
+using V=UnityEngine.Vector3;
+using static UnityEngine.Mathf;
+public partial class Rivals {
+ void CheckLevels(){
+  float max=0,worst=0,gap=100;int count=0;
+  foreach(var r in routes){
+   for(int k=1;k<r.path.Length;k++){
+    V p=r.path[k];
+    float run=Flat(p-r.path[k-1]).magnitude;
+    if(run>.32f)max=Max(max,Abs(p.y-r.path[k-1].y)/run);
+    float water=landform.Level(p.x,p.z);
+    if(water> -10)gap=Min(gap,p.y-water);
+    Ensure(!Submerged(p,out _),"wet route "+r.id+" "+p);
+    worst=Max(worst,Abs(SurfaceHeight(p)-p.y-.015f));count++;
+   }
+  }
+  Debug.Log($"GRADE_CHECK max={max:F4} levelError={worst:F3} clearance={gap:F2} spans={landform.spans.Length} nodes={count}");
+  Ensure(max<.18f&&gap>3&&worst<.19f,"road slope, bridge headroom or tyre height");
+  foreach(var a in landform.spans){
+   var way=routes[a.route];
+   V p=way.path[a.mid],d=way.Side(a.mid);
+   for(int s=-1;s<=1;s+=2){
+    V edge=p+d*s*(way.width+.13f);
+    Ensure(!Submerged(edge,out _)&&SurfaceHeight(edge)>landform.Level(p.x,p.z)+3,"deck width "+a.route);
+   }
+  }
+  foreach(V p in new[]{XZ(4520,6900),XZ(7300,7900),XZ(7660,3650),XZ(2000,-6760),XZ(4220,-5980),XZ(8990,-3410),XZ(3600,4620),XZ(7060,-8580),XZ(978,3595)}){
+   Ensure(Submerged(p,out float y),"dry lake "+p);
+   V saved=loc;loc=Ground(p);
+   MoveVehicle(V.forward,.012f);
+   Ensure(drowned&&damage>=1&&loc.y<y,"water contact "+p);
+   loc=saved;Repair();
+  }
+  Debug.Log("RIVER_PASS lakes=9 twoSided="+landform.spans.Length);
+ }
+ IEnumerator ReviewValleys(){
+  BeginFrameSet("Valleys",1600,900,2);
+  SelectCar(0);Drive();EmptyStreet();CheckLevels();
+  foreach(var a in landform.spans){
+   var way=routes[a.route];
+   V pt=way.path[a.mid],f=Flat(way.path[a.mid+1]-pt).normalized,d=way.Side(a.mid);
+   yield return SetScene(pt,f,0);
+   var at=pt-52*d-24*f;
+   FrameAt(new V(at.x,Max(pt.y+15,Height(at.x,at.z)+8),at.z),pt-V.up*5,54);
+   ReviewCapture("span"+a.route+"-"+a.mid);
+   if(a.route==40||a.route==127||a.route==184){
+    FrameAt(pt-f*7.1f+V.up*2.16f,pt+f*7+V.up*.31f,56);
+    ReviewCapture("deck"+a.route+"-"+a.mid);
+   }
+  }
+  foreach(var p in new[]{XZ(4520,6900),XZ(7300,7900),XZ(7660,3650),XZ(2000,-6760),XZ(4220,-5980),XZ(8990,-3410),XZ(3600,4620),XZ(7060,-8580),XZ(978,3595),
+    XZ(4132,6950),XZ(3486,4327),XZ(7060,5330),XZ(8750,-3080),XZ(1105,3392),XZ(-1165,4490),XZ(2626,-6618)}){
+   float level=landform.Level(p.x,p.z);V center=new V(p.x,level,p.z);
+   bool lake=level-Height(p.x,p.z)>4.3f&&!(p.z>6800&&p.x<4210);
+   var river=landform.Lookup(p.x,p.z,out int k,out _,out _);
+   float angle=(river.flow[k]-1)*(PI/127)-PI;
+   var downstream=new V(Cos(angle),0,Sin(angle));
+   V at=center+(lake?new V(330,198,-212):downstream*39+V.up*5f);
+   at.y=Max(at.y,Height(at.x,at.z)+3.05f);
+   weather=0;LightSetup();loc=at;
+   for(int j=0;j<5;j++)yield return null;
+   FrameAt(at,center,58);ReviewCapture("basin"+(int)p.x);
+  }
+ }
+}
+#endif

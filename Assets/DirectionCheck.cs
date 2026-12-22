@@ -6,7 +6,8 @@ using V=UnityEngine.Vector3;
 public partial class Rivals {
  void CheckBackOut(){
   // Isolate a single broad-phase cell without changing the generated map.
-  V at=XZ(16,16),f=V.forward,r=V.right;
+  // Via Isola now uses the former (16,16) patch. Keep the fixture on open grass.
+  V at=XZ(-304,336),f=V.forward,r=V.right;
   int cell=Cell(Tile(at.x),Tile(at.z)),first=barriers.Count,priorId=contactId;
   blocks.TryGetValue(cell,out var old);
   var walls=new List<int>();

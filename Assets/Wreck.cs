@@ -30,7 +30,7 @@ public partial class Rivals{
   Window(420,188,760,526);
   Icon(Warn,506,281,66,Fire);
   RaceText(571,233,554,85,drowned?T("АВТО ЗАТОНУЛО","SUBMERGED"):wentOut?T("ЗА МЕЖАМИ КАРТИ","OUT OF BOUNDS"):T("АВАРІЯ","WRECKED"),58,White);
-  Label(483,335,625,48,drowned?T("Авто впало в море. Заробіток за виїзд втрачено.","Car lost at sea. This run’s earnings are lost."):T("Машина розбита. Заробіток за виїзд втрачено.","Car wrecked. This run’s earnings are lost."),22,Muted,true);
+  Label(483,335,625,48,drowned&&landform.Level(loc.x,loc.z)> -10?T("Авто під водою. Заробіток за виїзд втрачено.","Car underwater. This run’s earnings are lost."):drowned?T("Авто впало в море. Заробіток за виїзд втрачено.","Car lost at sea. This run’s earnings are lost."):T("Машина розбита. Заробіток за виїзд втрачено.","Car wrecked. This run’s earnings are lost."),22,Muted,true);
   Rule(483,400,634);
   Label(483,411,340,48,T("Втрачено","Lost"),20,White);
   Label(849,410,267,48,"−"+lost+" CR",24,Fire,true,Rt);

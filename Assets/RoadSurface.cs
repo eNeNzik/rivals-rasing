@@ -63,11 +63,16 @@ public partial class Rivals {
   ref var entry=ref groundCache[(x&31)+((z&31)<<5)];
   if(entry.id!=id){
    V p=XZ(OriginX+x*SubStep,OriginZ+z*SubStep);
-   entry.height=Height(p.x,p.z)+PavementLift(p);entry.id=id;
+   entry.height=RoadLevel(p.x,p.z)+PavementLift(p);entry.id=id;
   }
   return entry.height;
  }
  float SurfaceHeight(V point){
+  float top=PlaneAt(point);
+  float cut=landform.Cut(point.x,point.z,out float margin);
+  return margin>BridgeEdge?top-cut:top;
+ }
+ float PlaneAt(V point){
   int a=Min(sizeX-1,Max(0,FloorToInt(point.x/10)-OriginX/10));
   int b=Min(sizeZ-1,Max(0,FloorToInt(point.z/10)-OriginZ/10));
   int n=Divisions(a,b),s=4/n;
@@ -128,6 +133,11 @@ public partial class Rivals {
   }
  }
  void MarkSurfaceDetail(List<int>[] coverage){
+  for(int j=0;j<landform.beds.Length;j++){
+   if(landform.beds[j]==null)continue;
+   int x=j%Highlands.U*10,z=j/Highlands.U*10;
+   for(int b=z;b<z+10;b++)for(int a=x;a<x+10;a++)groundDetail[b*sizeX+a]=4;
+  }
   for(int j=0;j<edges.Count;j++){
    Edge e=edges[j];
    float reach=e.width+15+e.len*.5f;
@@ -199,7 +209,7 @@ public partial class Rivals {
     roadInfo.Add(new UV(s.d,town,apron,s.other));
     paintInfo.Add(new UV(s.across,s.along,s.width,s.width>0&&s.owner>=0&&routes[s.owner].gravel?1:0));
    }
-   positions.Add(new V(east,Height(east,north)+lift,north));return id;
+   positions.Add(new V(east,RoadLevel(east,north)+lift,north));return id;
   }
   void Triangle(int a,int b,int c){tri.Add(a);tri.Add(b);tri.Add(c);}
   // On the low resolution side, reuse every high resolution border vertex.
@@ -244,6 +254,7 @@ public partial class Rivals {
 #if RR_VERIFY
    AuditGround(x0,z0,positions,tri,roadInfo,ids,indexAt);
 #endif
+   if(paved)SplitAbutments(tx,tz,positions,tri,roadInfo,paintInfo);
    var mesh=new Mesh{name="Terrain "+tx+" "+tz};
    mesh.SetVertices(positions);
    if(paved){mesh.SetUVs(0,roadInfo);mesh.SetUVs(1,paintInfo);}
@@ -251,7 +262,7 @@ public partial class Rivals {
    Surface(paved?"PavedGround":"OpenGround",mesh);
   }
 #endif
-  Swell();
+  Swell();Watercourses();
  }
 
 #if RR_VERIFY
@@ -261,7 +272,7 @@ public partial class Rivals {
  void AuditSample(List<V> verts,List<int> tris,int k){
   V a=verts[tris[k]],b=verts[tris[k+1]],c=verts[tris[k+2]];
   V p=a+(b-a)*.25f+(c-a)*.5f;
-  float error=Abs(SurfaceHeight(p)-p.y);
+  float error=Abs(PlaneAt(p)-p.y);
   if(!(error<.001f))Ensure(false,"surface height "+p+" error "+error);
   surfaceError=Max(surfaceError,error);checkedSamples++;
  }
