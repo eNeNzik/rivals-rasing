@@ -201,9 +201,10 @@ sealed partial class Host {
    }
    bool wait=MustWait(b),theyWait=MustWait(cross);
    bool yield=wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id;
-   if(!b.passing&&(cross.passing||r.offeredTo==leader.id&&r.offeredUntil>r.now||yield&&!invited)){
-    b.limit=0;return;
-   }
+   // A lane change cannot override a closed junction. A car partway
+   // through a lane change may itself be waiting for our exit.
+   if(!b.passing&&(cross.passing&&!theyWait||r.offeredTo==leader.id&&r.offeredUntil>r.now&&!theyWait||
+      yield&&(!invited||wait))){b.limit=0;return;}
    if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
   }
   if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
