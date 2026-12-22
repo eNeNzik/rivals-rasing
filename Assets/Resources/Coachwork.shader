@@ -6,6 +6,7 @@ Shader "Valdoria/Coachwork" {
   _Rubber ("Sidewall",Color)=(.09,.11,.13,1)
   _LED ("Running lights",Color)=(.92,.95,1,1)
   _Bodykit ("Splitter",Color)=(.1,.1,.1,1)
+  _Filaments ("Right and left bulbs",Vector)=(1,1,1,1)
   _Condition ("Dust, braking, wear, charring",Vector)=(0,0,0,0)
   _Hit ("Dominant dent",Vector)=(0,0,0,0)
   _Prior ("Second dent",Vector)=(0,0,0,0)
@@ -34,6 +35,7 @@ Shader "Valdoria/Coachwork" {
     UNITY_DEFINE_INSTANCED_PROP(float4,_LED)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Bodykit)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Condition)
+    UNITY_DEFINE_INSTANCED_PROP(float4,_Filaments)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Hit)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Prior)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Old)
@@ -68,6 +70,11 @@ Shader "Valdoria/Coachwork" {
     else if(key==3)swatch.rgb=READ(_Alloy).rgb;
     else if(key==4)swatch.rgb=READ(_Rubber).rgb;
     else if(key==7)swatch.rgb=READ(_LED).rgb;
+    float4 bulbs=READ(_Filaments);
+    if(key==7||key==8||key==30){
+     float functional=key==7?(v.vertex.x>0?bulbs.x:bulbs.y):(v.vertex.x>0?bulbs.z:bulbs.w);
+     swatch.rgb*=lerp(.169,1,functional);
+    }
     o.display=float2((frac(v.texcoord.x)-.0625)/.875,v.texcoord.y);
     o.baseCol=swatch;
     o.state=READ(_Condition);
@@ -230,7 +237,7 @@ Shader "Valdoria/Coachwork" {
      }
     }
     float brake=i.state.y;
-    float running=saturate(indoor+_RRClimate.x+.69*_Rain+.46*_RRClimate.w);
+    float running=saturate(indoor+_RRClimate.x+.41*_RRClimate.y+.69*_Rain+.46*_RRClimate.w);
     float glow=0;
     if(id==7)glow=.749+.791*running;
     if(id==8)glow=.524+.393*running+.922*brake;

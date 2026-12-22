@@ -30,7 +30,7 @@ public partial class Rivals {
   var cache=frame;
   try{
    frame=withHud?screenTest:null;
-   cam.targetTexture=screenTest;FlameLights();DrawGrounding();if(!sampleBare)DrawWildland(cam);cam.Render();
+   cam.targetTexture=screenTest;Headlamps();FlameLights();DrawGrounding();if(!sampleBare)DrawWildland(cam);cam.Render();
    RenderTexture.active=screenTest;
    int w=screenTest.width,h=screenTest.height;
    reviewImage.ReadPixels(new Rect(0,0,w,h),0,0);
@@ -103,7 +103,8 @@ public partial class Rivals {
   bots=traffic=false;freeLimit=civilLimit=0;quality=range=2;
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
-  if(ReviewOption("-rrpitshop"))yield return ReviewShop();
+  if(ReviewOption("-rrnight"))yield return ReviewLamps();
+  else if(ReviewOption("-rrpitshop"))yield return ReviewShop();
   else if(ReviewOption("-rrformation"))yield return ReviewFormations();
   else if(ReviewOption("-rrcircuit"))yield return RaceFilm();
   else if(ReviewOption("-rrsplits"))yield return ReviewRace();

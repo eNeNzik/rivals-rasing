@@ -120,8 +120,8 @@ public partial class Rivals {
   if(g==null)return;
   g.hit2=g.hit1;g.hit1=g.hit;
   g.hit=new Vector4(stamp.at.x,stamp.at.y,stamp.at.z,force);
-  g.wear=damage;g.Sync();
-  MountPieces(subject,stamp,force,effects);ShiftExhaust(g,stamp);
+  g.wear=damage;
+  MountPieces(subject,stamp,force,effects);ShiftExhaust(g,stamp);ShiftLights(g,stamp);g.Sync();
   if(effects)CollisionFX(subject,stamp,force,damage);
  }
 }

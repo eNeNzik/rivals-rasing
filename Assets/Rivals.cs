@@ -320,6 +320,9 @@ public partial class Rivals : MonoBehaviour {
  void LateUpdate(){
   AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();
   PositionLens();
+#if !RR_BOT
+  Headlamps();
+#endif
   Reflections();
 #if !RR_BOT
   StudioLights();FlameLights();DrawGrounding();TagDepth();OtherShutters(Time.unscaledDeltaTime);

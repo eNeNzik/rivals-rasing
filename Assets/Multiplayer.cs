@@ -356,7 +356,7 @@ public partial class Rivals {
     CivilSkid(b,pt,q,skid,skid);
    }
    b.hp=Clamp01(c.hp);b.trackDir=b.heading=f;b.roadSpeed=pose.speed;b.inEvent=c.race>0;
-   b.driftYaw=pose.drift;
+   b.driftYaw=pose.drift;b.rig.remotePedals=true;b.rig.brakeSignal=pose.braking&&!ruined;
    b.Show(pt,q,ruined?0:pose.reverse?-pose.speed:pose.speed,b.wheelSteer,dt);
    if(ruined)DrawBurn(b,c.burnUntil,playback.cursor,dt);
    b.rig.networkBoost=c.boost&&!ruined;

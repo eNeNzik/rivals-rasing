@@ -67,7 +67,20 @@ public partial class Rivals {
   public bool looseGround;
   public int nozzle;
   public V lastWake;
-  public bool networkBoost;
+  public bool networkBoost,remotePedals,brakeSignal;
+  public int coachId;
+  public Vector4 filaments;
+  public readonly V[] bulb=new V[4];
+  public float litStop;
+  public void Wire(){
+   var sockets=lightPairs[coachId];
+   for(int k=0;k<4;k++){
+    V seat=k<2?sockets.head:sockets.tail;
+    if((k&1)!=0)seat.x=-seat.x;
+    bulb[k]=seat;
+   }
+   filaments=Vector4.one;
+  }
   public readonly V[] shift=new V[4];
   public bool raised;
   public Fit fit;
@@ -90,7 +103,9 @@ public partial class Rivals {
   public readonly Attachment[] mounts=new Attachment[3];
   public Q axis;
   public void Sync(){
+   litStop=stop;
    tint.SetVector("_Condition",new Vector4(soil,stop,wear,burn));
+   tint.SetVector("_Filaments",filaments);
    tint.SetVector("_Hit",hit);tint.SetVector("_Prior",hit1);tint.SetVector("_Old",hit2);
    panels.SetPropertyBlock(tint);
    if(!local){street.SetPropertyBlock(tint);far.SetPropertyBlock(tint);}
@@ -113,8 +128,9 @@ public partial class Rivals {
     if((car.frontMask&(1<<j))!=0)caliper.localRotation=direction;
    }
    if(dt>0&&!local&&burn==0){
-    float newStop=MoveTowards(stop,speed>1&&lastSpeed-speed>dt*1.74f?1:0,dt*9);
-    if(Abs(newStop-stop)>.034f||newStop!=stop&&(newStop==1||newStop==0)){stop=newStop;Sync();}
+    bool pedal=remotePedals?brakeSignal:Abs(lastSpeed)-Abs(speed)>dt*1.74f;
+    stop=MoveTowards(stop,car.hp>0&&pedal?1:0,dt*9);
+    if(Abs(stop-litStop)>.034f||litStop!=stop&&(stop==1||stop==0))Sync();
    }
    lastSpeed=speed;
   }
@@ -145,7 +161,8 @@ public partial class Rivals {
   }
   int model=commuter==null?v.type:Fleet.Length+System.Array.IndexOf(civilianNames,commuter);
   var fit=coachFit[model];v.radius=fit.radius;
-  var g=v.rig=new Rig{local=local,fit=fit,axis=Q.Euler(-fit.windshield,0,0)};
+  var g=v.rig=new Rig{local=local,fit=fit,coachId=model,axis=Q.Euler(-fit.windshield,0,0)};
+  g.Wire();
 #if !RR_BOT
   PrepareCoatings();
   FixColour(g.tint,"_Basecoat",special?Coat(0,Fleet[v.type].color):v.civil?fleetColors[color]:paints[color]);
@@ -212,7 +229,7 @@ public partial class Rivals {
  static void Polish(Vehicle v){
   if(v.rig==null)return;
   var g=v.rig;g.soil=g.visibleSoil=g.wear=g.burn=g.spray=0;g.hit=g.hit1=g.hit2=Vector4.zero;
-  foreach(var joint in g.mounts)joint?.Reset();
+  g.Wire();foreach(var joint in g.mounts)joint?.Reset();
   System.Array.Clear(g.shift,0,g.shift.Length);g.distorted=null;g.Sync();
   foreach(var r in g.finishes)if(r)r.SetPropertyBlock(g.tint);
  }

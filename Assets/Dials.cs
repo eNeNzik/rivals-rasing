@@ -55,7 +55,7 @@ public partial class Rivals{
  }
  void OnDestroy(){
 #if !RR_BOT
-  ReleaseFloor();
+  ReleaseFloor();ReleaseBeams();headlights.Dispose();runningBulbs.Dispose();
 #endif
   SaveClaim();CloseLink();Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
 }

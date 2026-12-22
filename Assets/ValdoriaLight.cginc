@@ -81,7 +81,9 @@ float3 rrSpec(float3 n,float3 v,float3 l,float rough,float3 baseF){
  float g=.25/((nv*(1-k)+k)*(nl*(1-k)+k));
  return min(18.0,d*g)*(baseF+(1-baseF)*rr5(1-vh))*nl;
 }
-sampler2D _RRStreets;
+UNITY_DECLARE_TEX2D(_RRStreets);
+UNITY_DECLARE_TEX2D_NOSAMPLER(_RRTrafficLight);
+float4 _RRCover;
 float4 _RRStreetOrigin;
 float3 rrPavementLight(float3 p,float3 n){
  float fade=saturate(_RRClimate.x+.49*_RRClimate.y+.25*_Rain+.48*_RRClimate.w);
@@ -90,7 +92,7 @@ float3 rrPavementLight(float3 p,float3 n){
  float2 limit=abs(coord-.5);
  float edge=1-smoothstep(.344,.487,max(limit.x,limit.y));
  if(edge<.001)return 0;
- float4 watt=tex2Dlod(_RRStreets,float4(coord,0,0));
+ float4 watt=UNITY_SAMPLE_TEX2D_LOD(_RRStreets,coord,0);
  float3 lamp=watt.r*float3(1.45,.85,.345)+watt.g*float3(.66,.81,1.15);
  float h=watt.b*510-p.y;
  float reach=smoothstep(-2.5,1.67,h)*(1-smoothstep(12,25,h));
@@ -115,20 +117,38 @@ float3 rrNearLight(float3 p,float3 n){
  }
  return outLight;
 }
+float4 _RRBeamTint, _RRBeamPair;
+float3 rrOtherLights(float3 world,float3 normal){
+ if(_RRCover.z<=0)return 0;
+ float2 coord=(world.xz-_RRCover.xy)*_RRCover.z;
+ float2 pad=abs(coord-.5);
+ float edge=1-smoothstep(.386,.489,max(pad.x,pad.y));
+ if(edge<=0)return 0;
+ float4 spot=UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRTrafficLight,_RRStreets,coord,0);
+ float lampY=(spot.a-.5)*112+_RRCover.w;
+ float dy=world.y-lampY;
+ float cutoff=(1-smoothstep(1.26,3.07,abs(dy)))*(1-smoothstep(.441,1.06,dy));
+ return spot.rgb*(edge*cutoff*(.48+.477*saturate(normal.y)));
+}
 float3 rrHeadlights(float3 world,float3 normal){
- if(_Studio>.1||(_RRCar.y+_Rain+_RRClimate.w)<.02)return 0;
+ if(_Studio>.1||(_RRCar.y+_Rain+_RRClimate.w+_RRCover.z)<.0001)return 0;
+ float3 other=rrOtherLights(world,normal);
  float2 delta=world.xz-_RRHead.xy;
  float lengthwise=dot(delta,_RRHead.zw);
- float side=abs(dot(delta,float2(_RRHead.w,-_RRHead.z)));
+ float signedSide=dot(delta,float2(_RRHead.w,-_RRHead.z));
+ float side=abs(signedSide);
  float range=max(.1,lengthwise);
- float dh=world.y-_RRCar.x-.72;
- float fall=saturate(1-side/(range*.42+1.24))*smoothstep(1.45,3.65,lengthwise)*
+ float dh=world.y-_RRCar.x-.68-_RRBeamTint.w*range;
+ float fall=saturate(1-side/(range*.42+1.24))*smoothstep(1.68,3.7,lengthwise)*
   (1-smoothstep(22,67,range));
- fall*=1-smoothstep(.15,2.9+range*.12,abs(dh+.026*range));
+ float gate=smoothstep(-.71,.71,signedSide);
+ float2 strength=_RRBeamPair.xy*(1-smoothstep(_RRBeamPair.zw-1.7,_RRBeamPair.zw,lengthwise));
+ fall*=lerp(strength.y,strength.x,gate);
+ fall*=1-smoothstep(.089,2.24+range*.068,abs(dh+.036*range));
  float facing=saturate(dot(-normal.xz,_RRHead.zw)+normal.y*.54);
  float beams=.31+.69*(1-smoothstep(.06,1.54+range*.151,abs(side-.76-range*.099)));
  beams*=1.24+.28*_RRClimate.x;
- return float3(.87,.943,1)*fall*beams*(.44+facing*.85)*saturate(_RRCar.y+_Rain*.33+_RRClimate.w*.52);
+ return other+_RRBeamTint.rgb*fall*beams*(.44+facing*.85)*saturate(_RRCar.y+_Rain*.33+_RRClimate.w*.52);
 }
 float3 rrTone(float3 c){
  float3 shoulder=max(c-.76,0.0);
