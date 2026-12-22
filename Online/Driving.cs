@@ -73,12 +73,13 @@ sealed partial class Host {
   }
   // A hit can cross an in-flight garage request. Never bank at a
   // stale pose, but explicitly release the client from its waiting UI.
-  // A touch changes the movement epoch. Race intent carries no pose
-  // and remains valid within the same trip. Recheck every requirement
-  // (including current server speed and distance) in Create or Join.
+  // A touch changes the movement epoch without invalidating a key
+  // press from this trip. Neither type of request supplies a pose.
+  // Create/Join use current conditions. A reset still checks sequence,
+  // elapsed server time and cooldown, and picks the current free road.
   // A respawn, drive, resume or grid placement invalidates old intent.
   bool sameTrip=m.epoch>=a.healthEpoch&&m.epoch<=a.epoch&&
-    m.op is "create" or "inviteStart" or "inviteAbort" or "join";
+    m.op is "create" or "inviteStart" or "inviteAbort" or "join" or "begin" or "end" or "abort";
   if(m.epoch!=a.epoch&&!sameTrip){
    if(m.op=="depot")a.Send(new(){op="depotDenied"});
    if(m.op=="begin")a.Send(new(){op="reset",cool=Cool(a)});
