@@ -14,6 +14,7 @@ public partial class Rivals {
   trackHalf=Abs(hubs[0].x);axleHalf=Abs(hubs[0].z);
  }
  void RestSuspension(){
+  car.rig.dynamics=default;car.rig.driveSpeed=0;
   for(int j=0;j<hubs.Length;j++)car.wheels[j].localPosition=hubs[j];
  }
  // Four contact patches define one gently damped plane for the sprung mass.
@@ -30,6 +31,7 @@ public partial class Rivals {
   float y=(fl+fr+rl+rr)*.25f+.016f;
   V travel=Flat(loc-lastRide);
   if(snap||travel.sqrMagnitude>36){
+   car.rig.dynamics=default;
    rideGrade=grade;
   }else{
    float predicted=lastRide.y+V.Dot(travel,rideGrade);
@@ -41,7 +43,8 @@ public partial class Rivals {
   rideRotation=Q.LookRotation(f+V.up*V.Dot(rideGrade,f),V.up-rideGrade);
  }
  void ShowOnWheels(float speed,float steering,float dt){
-  var rotation=rideRotation*Q.Euler(0,0,Clamp(-spin*.034f,-2.5f,2.5f));
+  var rotation=rideRotation;
+  car.rig.driveSpeed=exitTimer>0?actual:V.Dot(vel,rideRotation*V.forward);
   if(online){EasePose(dt);rotation=Q.Euler(0,yawResidual,0)*rotation;}
   car.Show(loc+drawResidual,rotation,speed,steering,dt);
 #if !RR_BOT
@@ -53,8 +56,10 @@ public partial class Rivals {
    V mount=hubs[j];
    V foot=loc+pose*Flat(mount);
    float offset=(SurfaceHeight(foot)+.006f-foot.y)/lift;
-   mount.y+=Clamp(offset,-.107f,.107f);
+   float liftHub=car.rig.dynamics.rise;
+   mount.y+=Max(liftHub-.073f,Clamp(offset,-.107f,.107f));
    car.wheels[j].localPosition=mount;
+   if(car.rig.brakes[j])car.rig.brakes[j].localPosition=mount;
   }
 #endif
  }

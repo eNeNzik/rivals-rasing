@@ -76,7 +76,7 @@ public partial class Rivals {
  void CollisionFX(Vehicle v,Crush stamp,float power,float total){
 #if !RR_BOT
   if(!driving||!sparks||power<.088f)return;
-  V p=v.body.TransformPoint(stamp.at);
+  V p=v.rig.frame.TransformPoint(stamp.at);
   V normal=v.body.rotation*stamp.into;
   V velocity=v==car?vel:v.trackDir*Max(v.roadSpeed,0);
   Scatter(p,normal,V.ClampMagnitude(velocity,52)*.25f,power,

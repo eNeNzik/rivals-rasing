@@ -95,9 +95,9 @@ public partial class Rivals {
   }
   if(mirrorTime>Time.time)return;
   mirrorTime=Time.time+(quality==2?.029f:quality==1?.05f:.091f);
-  var q=car.body.rotation*Q.Inverse(car.correction);
+  var q=car.rig.frame.rotation*Q.Inverse(car.correction);
   V eye=car.rig.fit.eye;
-  rearCamera.transform.SetPositionAndRotation(car.body.position+q*new V(0,eye.y+.107f,-CarSpec.half*.7f),q*Q.Euler(2,180,0));
+  rearCamera.transform.SetPositionAndRotation(car.rig.frame.position+q*new V(0,eye.y+.107f,-CarSpec.half*.7f),q*Q.Euler(2,180,0));
   rearCamera.farClipPlane=quality==2?396:quality==1?213:136;
   Shader.SetGlobalFloat("_RRInside",0);Shader.SetGlobalTexture("_RRRear",null);
   rearCamera.Render();

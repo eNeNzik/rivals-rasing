@@ -57,20 +57,22 @@ public partial class Rivals {
   float sweep=(100-cameraFollow)*.34f;
   return -sweep*Clamp(spin/56,-1,1)*InverseLerp(2,12,actual);
  }
+ float jetLevel;
  void ChasePose(float dt,out V cameraPos,out Q cameraRotation){
   bool snap=!chaseReady;
   float w=snap?1:1-Exp(-dt*9.3f);
   chaseReady=true;
   orbitOffset=cameraFollow==100?0:Lerp(orbitOffset,CornerOffset(),snap?1:1-Exp(-dt*6.3f));
   V f=Q.Euler(0,angle+orbitOffset,0)*V.forward;
-  V p=loc-f*7.32f;
+  float flight=car.rig.dynamics.rise;
+  V p=loc-f*(7.32f+jetLevel*.436f);
   float ground=Height(p.x,p.z);
   float horizon=Height(loc.x+f.x*6,loc.z+f.z*6);
-  float dest=loc.y+2.69f+Clamp((ground-loc.y)*.76f,-1.8f,2.5f);
+  float dest=loc.y+2.69f+flight*.51f+jetLevel*.11f+Clamp((ground-loc.y)*.76f,-1.8f,2.5f);
   if(Abs(viewY-dest)>4)w=1;
   viewY=Lerp(viewY,dest,w);
   p.y=Max(ground+1.15f,viewY,loc.y+1.04f);
-  eyeAim=Lerp(eyeAim,loc.y+.83f+Clamp((horizon-loc.y)*.62f,-1.28f,1.66f),w);
+  eyeAim=Lerp(eyeAim,loc.y+.83f+flight*.62f+Clamp((horizon-loc.y)*.62f,-1.28f,1.66f),w);
   cameraPos=p+V.up*shake*Sin(Time.time*89);
   cameraRotation=Q.LookRotation(Flat(loc)+V.up*eyeAim+f*5.7f-p,V.up);
  }
@@ -81,7 +83,7 @@ public partial class Rivals {
  void ChaseCamera(float dt){
   ChasePose(dt,out V p,out Q rotation);
   cam.transform.SetPositionAndRotation(p+drawResidual,rotation);
-  cam.fieldOfView=Lerp(cam.fieldOfView,54+actual*.15f+(boost?8:0),dt*6);
+  cam.fieldOfView=Lerp(cam.fieldOfView,54+actual*.15f+jetLevel*7.64f,1-Exp(-dt*7.9f));
  }
  void MarkerMotion(){
   if(!racing){ClearStart();return;}

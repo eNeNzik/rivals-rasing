@@ -31,7 +31,7 @@ public partial class Rivals {
   ResetAt(80);ClearTraffic();spawnIndex=0;
   for(int i=0;i<12;i++)SpawnTraffic();
   Ensure(commuters.Count>=3,"traffic spawning");
-  foreach(var v in commuters)Ensure(v.body.Find("Shell").GetComponent<MeshFilter>().sharedMesh.isReadable&&v.civil&&v.hp<1&&v.wheels.Count==4,"civilian model");
+  foreach(var v in commuters)Ensure(v.rig.panels.transform.GetComponent<MeshFilter>().sharedMesh.isReadable&&v.civil&&v.hp<1&&v.wheels.Count==4,"civilian model");
   var b=commuters[0]; actual=25;vel=f*25;
   foreach(int gap in new int[]{5,-1,-6}){
    b.Show(loc+f*gap+r*(gap==-6?1:3),Q.LookRotation(f),0,0);NearPass(b,.1f,f);

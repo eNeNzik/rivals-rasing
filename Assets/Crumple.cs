@@ -91,14 +91,14 @@ public partial class Rivals {
  }
  void Dent(Vehicle subject,ref Mesh panel,ref V[] undamaged,V normal,V f,float axle,float force,float damage,bool effects=true){
   if(!panel){
-   var mf=subject.body.Find("Shell").GetComponent<MeshFilter>();
+   var mf=subject.rig.panels.transform.GetComponent<MeshFilter>();
    panel=mf.mesh;undamaged=panel.vertices;panel.MarkDynamic();
   }
   var g=subject.rig;
   V n=Q.Inverse(Q.LookRotation(f))*normal;
   if(!subject.forwardZ)n=Q.Euler(0,180,0)*n;
   Crush stamp=new Crush(n,axle,force,subject);
-  var shell=subject.body.Find("Shell");
+  var shell=subject.rig.panels.transform;
   // Authoring and QA enforce an unscaled, zero-origin Shell. Only child parts
   // have non-zero pivots. No world-position subtraction at map boundaries.
   V[] working=g?.distorted;

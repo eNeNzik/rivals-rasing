@@ -57,7 +57,7 @@ public partial class Rivals {
   Burn(b,17.8f);
   Ensure(!b.charred&&b.burn>0,"traffic fire duration");
   Burn(b,.3f);
-  var shell=b.body.Find("Shell").GetComponent<MeshRenderer>();
+  var shell=b.rig.panels.transform.GetComponent<MeshRenderer>();
   Ensure(b.burn==0&&b.charred&&b.rig.burn==1&&shell.sharedMaterial==vehicleFinish&&b.body.gameObject.activeSelf,"charred civilian body");
   at=b.position;loc=at-f*3.55f;vel=f*18;b.cool=.2f;
   ContactBot(b,Flat(loc-at),f,r,b.heading,V.zero);

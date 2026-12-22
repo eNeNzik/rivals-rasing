@@ -131,7 +131,7 @@ public partial class Rivals : MonoBehaviour {
   if(panel){Destroy(panel);panel=null;} if(car!=null){Destroy(car.body.gameObject);}
   selected=n;SetMotor(n);confirm=-1;if(Owned(n))lastOwned=n;car=Make(n,-1);MeasureChassis();car.Show(V.zero,Q.identity,0,0);Save();
  }
- void ToGarage(){pickingGarage=false;ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
+ void ToGarage(){pickingGarage=false;ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();jetLevel=0;resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
   driving=racing=paused=settings=finished=false;
   ClearRivals();
   studio.gameObject.SetActive(true);world.gameObject.SetActive(false);car.Show(V.zero,Q.identity,0,0);
@@ -324,10 +324,10 @@ public partial class Rivals : MonoBehaviour {
   if(cameraMode!=0)chaseReady=false;
   Q q=rideRotation;
   if(cameraMode==2){
-   t.position=loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+drawResidual+V.up*.78f);cam.fieldOfView=47;
+   t.position=loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+drawResidual+V.up*(.78f+car.rig.dynamics.rise*.82f));cam.fieldOfView=47;
   }else if(cameraMode==1){
-   Q cabin=car.body.rotation*Q.Inverse(car.correction);
-   t.position=car.body.position+cabin*car.rig.fit.eye;
+   Q cabin=car.rig.frame.rotation*Q.Inverse(car.correction);
+   t.position=car.rig.frame.position+cabin*car.rig.fit.eye;
    t.rotation=cabin*Q.Euler(5.7f,0,0);cam.fieldOfView=76;
   }else{
    // Online menus leave the car rolling. The chase height and aim must

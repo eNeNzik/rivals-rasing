@@ -78,7 +78,7 @@ public partial class Rivals {
   // and Repair paths, including both long player tags and short bot tags.
   void Check(Vehicle v,Mesh mesh,bool rear,bool front){
    V[] points=mesh.vertices;
-   Matrix4x4 toCar=PlateSpace(v,v.body.Find("Shell"));
+   Matrix4x4 toCar=PlateSpace(v,v.rig.panels.transform);
    int size=v.plates.childCount/2;
    for(int end=0;end<2;end++){
     Transform plate=v.plates.GetChild(end*size);

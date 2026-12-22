@@ -101,7 +101,7 @@ public partial class Rivals {
   if(!plateInk)plateInk=new Material(Resources.Load<Shader>("PlateInk"));
   v.tag=LayoutName(v.nick,17,132);
   v.plates=new GameObject("Identification").transform;
-  v.plates.SetParent(v.body,false);v.plates.localRotation=Q.Inverse(v.correction);
+  v.plates.SetParent(v.rig.frame,false);v.plates.localRotation=Q.Inverse(v.correction);
   const float inkWidth=.388f;
   NameLines rows=LayoutName(v.nick,64,inkWidth*10/.0144f);
   float charSize=rows.Two?.0074f:.0144f;
@@ -110,7 +110,7 @@ public partial class Rivals {
   Mount();
   ResetPlates(v);
   // A rename replaces only the lettering, not the state of the bumper.
-  if(v==car&&panel)FitPlates(v,v.body.Find("Shell"),undamaged,panel.vertices,false);
+  if(v==car&&panel)FitPlates(v,v.rig.panels.transform,undamaged,panel.vertices,false);
   plateInk.mainTexture=face.material.mainTexture;
   void Mount(){
    Transform plate=Piece(v.plates,"EBF1E9/light",V.zero,new V(.455f,.115f,.014f));

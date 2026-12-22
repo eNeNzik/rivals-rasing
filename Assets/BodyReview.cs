@@ -74,6 +74,10 @@ public partial class Rivals {
   for(int t=0;t<=100;t++){
    float dt=t<29?.021f:.306f;
    Burn(b,dt);
+   // Advance fast-forwarded emitters by the same accelerated clock during QA.
+   foreach(var sys in new[]{flame,ash,sparks}){
+    sys.Simulate(dt,false,false,false);
+   }
    yield return null;
    if(t==28||t==59||t==100){
     FrameAt(at+look*new V(-4.97f,1.43f,6.41f),at+V.up*1.04f,32);

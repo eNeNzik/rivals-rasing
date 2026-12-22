@@ -60,6 +60,10 @@ public partial class Rivals {
   vehicleGlass=new Material(Resources.Load<Shader>("Windshield")){name="Valdoria • safety glass"};
  }
  sealed class Rig {
+  public Transform frame;
+  public readonly V[] rest=new V[4];
+  public SpringRig dynamics;
+  public bool raised;
   public Fit fit;
   public bool local;
   public MeshRenderer panels,street,far;
@@ -67,7 +71,7 @@ public partial class Rivals {
   public Transform steering,left,right;
   public Arms[] hands;
   public Transform driver;
-  public float gripAngle;
+  public float gripAngle,driveSpeed;
   public void VisibleDriver(bool seated,bool throughEyes){
    if(driver&&driver.gameObject.activeSelf!=(seated&&!throughEyes))driver.gameObject.SetActive(seated&&!throughEyes);
    if(hands!=null)foreach(var arm in hands)arm.Visible(seated);
@@ -86,6 +90,9 @@ public partial class Rivals {
    if(!local){street.SetPropertyBlock(tint);far.SetPropertyBlock(tint);}
   }
   public void Motion(Vehicle car,float speed,float steer,float dt){
+   #if !RR_BOT
+   RideArt(car,local?driveSpeed:speed,dt);
+   #endif
    Q direction=Q.AngleAxis(steer,V.up);
    float turn=Clamp(-steer*4.32f,-103,103);
    if(steering&&Mathf.Abs(gripAngle-turn)>.025f){
@@ -173,11 +180,13 @@ public partial class Rivals {
 #if !RR_BOT
   if(!v.civil)g.hands=new[]{new Arms(v.body,"L",-1),new Arms(v.body,"R",1)};
 #endif
+  MountChassis(v);
   if(local){g.VisibleDriver(false,false);g.street.enabled=false;g.far.enabled=false;}
  }
  void RigTick(){
 #if !RR_BOT
   if(car==null||car.rig==null)return;
+  jetLevel=MoveTowards(jetLevel,driving&&boost&&!wrecked?1:0,ChaseStep(Time.deltaTime,Time.unscaledDeltaTime)*(boost?6.2f:3.95f));
   bool first=driving&&cameraMode==1&&exitTimer<=0&&arrivalTime<=0;
   car.rig.VisibleDriver(driving,first);
   CabinTick(first);
