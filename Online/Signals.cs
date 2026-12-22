@@ -108,16 +108,24 @@ sealed partial class Host {
      map[throat]=Max(clear,map.GetValueOrDefault(throat));
     }
    }
+   // A shallow fork can still share a lane beyond the old fixed
+   // cut-off. Keep the measured stop line when the lanes separate
+   // within the scan and there is room for a queue before this block.
+   const float queueRoom=48; // turn-out, three cars and braking room
+   float available=Room(incoming,item.enter,-sign);
+   bool separated=stop<92;
    foreach(var prev in r.options){
     var room=(item.enter-prev.enter)*sign;
     if(prev.node!=item.node&&room>15){
+     available=Min(available,room);
      stop=Min(stop,Max(12,room-12));merge=Min(merge,Max(12,room-12));
     }
    }
    // A near-parallel street can share pavement with another across
    // several blocks. Do not stop two opposing queues in the middle of
    // their common lane. The driving planner arbitrates that overlap.
-   stopLines[(item,sign)]=Max(merge,stop>58?22:stop);
+   bool shared=stop>58&&(!separated||available<stop+queueRoom);
+   stopLines[(item,sign)]=Max(merge,shared?22:stop);
   }
  }
  // The nearest node stays current until the rear clears it. On a short
