@@ -38,7 +38,8 @@ public partial class Rivals {
   }
  }
  class Route {
-  public bool sharedApproach;
+  public bool sharedApproach,gravel;
+  public string title;
   public int id; public float width;public V[] path; public float[] metres; public List<TurnOption> choices=new List<TurnOption>();
   public V Side(int i){
    int n=path.Length-1;
@@ -177,6 +178,7 @@ public partial class Rivals {
   Street(6.4f,XZ(-661,-5340),XZ(1180,-4720),XZ(3240,-5360),XZ(5640,-4320),XZ(7690,-5380),XZ(9150,-5760));
   Street(6,XZ(5980,8120),XZ(5310,5510),XZ(6490,2900),XZ(6060,-370),XZ(5270,-2500),XZ(5640,-4320),XZ(7220,-6830),XZ(7620,-9180));
   ConnectTowns();
+  ConnectProvinces();
   IndexCrossings();
   float total=0,mn=999,mx=-999;
   foreach(var e in edges){total+=e.len;float h=Height(e.a.x,e.a.z);mn=Min(mn,h);mx=Max(mx,h);}

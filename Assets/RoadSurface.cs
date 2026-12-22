@@ -197,7 +197,7 @@ public partial class Rivals {
     float town=UrbanRoad(east,north),apron=DrivePad(east,north);
     lift=PavedGrade(s.d,town,apron);
     roadInfo.Add(new UV(s.d,town,apron,s.other));
-    paintInfo.Add(new UV(s.across,s.along,s.width,0));
+    paintInfo.Add(new UV(s.across,s.along,s.width,s.width>0&&s.owner>=0&&routes[s.owner].gravel?1:0));
    }
    positions.Add(new V(east,Height(east,north)+lift,north));return id;
   }

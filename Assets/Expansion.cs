@@ -103,8 +103,8 @@ public partial class Rivals{
    if(id==1||id==5||id==6)for(int j=0;j<9;j++)Mill(center+XZ(-680+j*80,460+40*Sin(j)));
    Flush();
   }
-  for(int k=40;k<routes.Count;k++){
-   Route route=routes[k];bool town=k>=oldRoads;int n=route.path.Length;
+  for(int k=40;k<originalWays;k++){
+   Route route=routes[k];bool town=k>=oldRoads&&k<originalWays;int n=route.path.Length;
    int gap=town?10:29;
    for(int j=6;j<n-1;j+=gap){
     V p=route.path[j],side=route.Side(j)*(j%3==0?1:-1);

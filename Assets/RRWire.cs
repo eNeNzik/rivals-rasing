@@ -59,7 +59,7 @@ using System;
 [Serializable] public class RRVelocity { public float x,z; }
 [Serializable] public class RRPacket {
  public RRVelocity after;
- public const int Protocol=4,Map=2,Content=1;
+ public const int Protocol=4,Map=3,Content=2;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
  public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;

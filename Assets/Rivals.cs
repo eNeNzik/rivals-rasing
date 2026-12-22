@@ -74,6 +74,9 @@ public partial class Rivals : MonoBehaviour {
 #endif
  }
  void Initialize(){
+#if RR_VERIFY
+  if(ReviewOption("-rrsurvey")){testing=true;Survey();return;}
+#endif
 #if RR_VERIFY || RR_BOT
   testing=true;
   int Read(string k,int val)=>val;
