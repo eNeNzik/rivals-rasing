@@ -108,23 +108,30 @@ sealed partial class Host {
   }
  }
  bool Crash(RRCar a,RRCar b,double t)=>CrashFrom(a,b,t,V.Zero);
- bool CrashFrom(RRCar a,RRCar b,double t,V previous){
+ bool CrashFrom(RRCar a,RRCar b,double t,V previous,float oldA=float.NaN,float oldB=float.NaN){
   if(a.parked||b.parked||!Collision(a,b))return false;
   V delta=Pos(a)-Pos(b),f=Dir(a.yaw),g=Dir(b.yaw);
   var sa=Specs(a);var sb=Specs(b);
   float depth=float.MaxValue,entered=-1;V normal=default;
-  foreach(V axis in (ReadOnlySpan<V>)[f,g,Right(f),Right(g)]){
+  var oldF=float.IsNaN(oldA)||oldA==a.yaw?f:Dir(oldA);
+  var oldG=float.IsNaN(oldB)||oldB==b.yaw?g:Dir(oldB);
+  ReadOnlySpan<V> axes=[f,g,Right(f),Right(g)],prior=[oldF,oldG,Right(oldF),Right(oldG)];
+  for(int i=0;i<axes.Length;i++){
+   var axis=axes[i];
    float reach=Extent(f,sa.half,sa.width,axis)+Extent(g,sb.half,sb.width,axis);
    float gap=V.Dot(delta,axis),penetration=reach-Abs(gap);
    if(penetration<=0)return false;
    // The last separating plane crossed in this substep determines
    // the impact face. A fast head-on hit can already overlap farther
    // lengthwise than across the car by the end of the substep.
-   float startGap=V.Dot(previous,axis);
-   if(Abs(startGap)>=reach){
+   // Rotating the original boxes to the final yaw before testing can
+   // eliminate the last few millimetres of free space and lose the face.
+   V before=prior[i];
+   float startGap=V.Dot(previous,before);
+   float space=Abs(startGap)-Extent(oldF,sa.half,sa.width,before)-Extent(oldG,sb.half,sb.width,before);
+   if(space>=0){
     float side=startGap<0?-1:1;
-    float travel=Abs(startGap)-side*gap;
-    float entry=(Abs(startGap)-reach)/travel;
+    float entry=space/(space+(reach-side*gap));
     if(entry>entered){
      entered=entry;normal=side*axis;depth=reach-side*gap;
     }

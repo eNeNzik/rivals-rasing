@@ -45,12 +45,13 @@ sealed partial class Host {
   for(int i=x;i<=xx;i++)for(int j=y;j<=yy;j++)if(nearby.TryGetValue((i,j),out var cell))visible.AddRange(cell);
   return System.Runtime.InteropServices.CollectionsMarshal.AsSpan(visible);
  }
- V[] beforeCars=[];
+ readonly record struct CarPose(V pos,float yaw);
+ CarPose[] beforeCars=[];
  void SaveCarCentres(RRCar[] cars){
-  if(beforeCars.Length<cars.Length)beforeCars=new V[Math.Max(cars.Length,beforeCars.Length*2)];
-  for(int i=0;i<cars.Length;i++)beforeCars[i]=Pos(cars[i]);
+  if(beforeCars.Length<cars.Length)beforeCars=new CarPose[Math.Max(cars.Length,beforeCars.Length*2)];
+  for(int i=0;i<cars.Length;i++)beforeCars[i]=new(Pos(cars[i]),cars[i].yaw);
  }
- void ResolveCars(RRCar[] cars,double time,V[] centres=null){
+ void ResolveCars(RRCar[] cars,double time,CarPose[] centres=null){
   // A second and third sweep resolve stacked contacts after another car
   // pushed an earlier pair together. Cooldowns belong to pairs, not cars.
   for(int pass=0;pass<3;pass++){
@@ -67,8 +68,9 @@ sealed partial class Host {
       var other=cars[n];
       if(V.DistanceSquared(Pos(car),Pos(other))>36)continue;
       // The later passes are resolving penetration, not simulating travel.
-      var previous=pass==0&&centres!=null?centres[k]-centres[n]:V.Zero;
-      if(CrashFrom(car,other,time,previous))changed=true;
+      if(pass==0&&centres!=null
+       ?CrashFrom(car,other,time,centres[k].pos-centres[n].pos,centres[k].yaw,centres[n].yaw)
+       :Crash(car,other,time))changed=true;
      }
     }
     Insert(grid,spareCells,Cell(Pos(car)),k);
