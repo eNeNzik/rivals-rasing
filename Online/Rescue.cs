@@ -84,6 +84,11 @@ sealed partial class Host {
   if(!CanBack(c,cars,back)){
    b.backUp=0;c.speed=0;c.reverse=false;b.planIn=0;return false;
   }
+  if(b.trip.road!=null){
+   var street=b.trip.road;
+   float s=street.Project(b.index,b.sign,back);
+   b.index=street.Segment(s,b.sign);
+  }
   // Keep fractional distance even in the outer districts where float
   // coordinates are spaced about a millimetre apart.
   b.backUp=Max(0,b.backUp-step*dt);Props(p,back,c,t);Place(c,back);

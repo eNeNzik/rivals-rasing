@@ -170,8 +170,12 @@ sealed partial class Host {
   if(!racing&&!blockedFace&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
     r.stopped<(r.fromMiddle?1.2f:4.6f+r.cautious))return;
   float length=last+7+Max(9,c.speed*1.25f);
+  if(!racing&&!blockedFace&&!b.approach.inside&&b.approach.node>=0&&leader!=null&&leader.hp>0&&
+     botsById.TryGetValue(leader.id,out var lineHead)&&lineHead.approach.node==b.approach.node&&
+     b.approach.toGate<b.approach.line+length+5)return;
   float seconds=TrafficPhysics.PassingTime(civil,c.speed,length,b.speed);
   float edge=b.road.width-spec.width-.28f;
+  if(blockedFace&&b.trip.bending)edge=Max(edge,3.6f);
   NearbyReservations(b,p);
   float choice=0,best=float.MaxValue;
   void Try(float candidate){

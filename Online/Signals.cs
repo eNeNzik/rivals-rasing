@@ -137,6 +137,10 @@ sealed partial class Host {
     }
     if(!a.open||a.retry>0||junctions[a.node].Leaving())continue;
    }
+   // A vehicle can already be beyond the line on entry from a nearby
+   // merge. If it cannot move, it must let the vehicle in front clear.
+   // Other paths still need a swept, unobstructed outlet.
+   if(b.response.stopped>.65f&&b.response.leader!=0&&b.limit<.4f)continue;
    var gate=junctions[a.node];
    float score=a.inside?-500:a.admitted?-400:a.toGate-a.line-Min(340,a.wait*3);
    if(score>gate.score||score==gate.score&&gate.first!=null&&b.car.id<gate.first.car.id)continue;
