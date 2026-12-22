@@ -1,5 +1,6 @@
 using System;
 #pragma warning disable 0649
+public static class RRGrid { public const float Duration=5.25f; }
 // The sign denotes the axis. Identical clock and dilemma-zone rule for
 // local commuters and the dedicated simulation. Never stop in the box.
 public static class RRCrossing {

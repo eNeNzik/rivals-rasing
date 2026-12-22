@@ -18,7 +18,7 @@ sealed class Options {
  public float freezeDelay=60,emptyTimeout=600,blockingSeconds=8;
 }
 sealed class RaceRules {
- public bool enabled=true,fillWithBots=true,allowNitro=true,allowRepair=true,repairOnJoin,allowRamming=true;
+ public bool enabled=true,animateGrid=true,fillWithBots=true,allowNitro=true,allowRepair=true,repairOnJoin,allowRamming=true;
  public int maxParticipants=8,maxPlayers=8,maxBots=4,minPlayers=1,invitationTime=15,startCountdown=3,entryCooldown=0,botDifficulty=1;
  public float rewardMultiplier=1;
 }

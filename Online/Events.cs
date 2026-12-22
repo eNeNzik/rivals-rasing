@@ -6,7 +6,10 @@ sealed partial class Host {
   public float gridShift;
   public RaceRules rules;
   public double close,start;
-  public bool sealedGrid;
+  public bool sealedGrid,formed;
+  public float run;
+  public double rollStamp;
+  public readonly List<Entrant> rows=new();
   public HashSet<int> players=new();
  }
  readonly Dictionary<int,Race> games=new();
@@ -24,7 +27,7 @@ sealed partial class Host {
   bool retry=a.retryCourse==id&&Now<a.retryUntil&&Vdist(a,a.retryGrid)<=7;
   if((Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED");return;}
   if(!retry&&Vdist(a,Point(path,0))>27||Abs(a.car.speed)>2){a.Tell("STOP AT START");return;}
-  var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown,rules=opts};
+  var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown+(opts.animateGrid?RRGrid.Duration:0),rules=opts};
   game.gridShift=ReserveStart(path,a,opts);
   if(game.gridShift>0)Log($"grid shift route={id} metres={game.gridShift:F1}");
   Join(a,id,true);
@@ -49,7 +52,7 @@ sealed partial class Host {
   Vector2 mid=streets[path].At(GridMetres(path,slot)+shift,1,out var f,out _);
   return (mid+Right(f)*(slot%2==0?2.2f:-2.2f),Yaw(f));
  }
- int GridStripe(int race)=>(int)Round((GridMetres(world.courses[race-1],0)+games[race].gridShift+3.5f)*10);
+ int GridStripe(int race)=>(int)Round((GridMetres(world.courses[race-1],0)+games[race].gridShift+games[race].run+3.5f)*10);
  // Keep the original stripe whenever the regular rows have enough
  // room. Choose one shared offset BEFORE sending invitations. No one
  // already waiting is moved, even if another car arrives later.
@@ -110,6 +113,7 @@ sealed partial class Host {
   var (pt,yaw)=open;
   if(!Allowed(a,pt))return;
   a.car.race=n;a.inviteHold=-1;a.invited.Clear();a.gate=1;g.players.Add(a.p.id);
+  g.rows.Add(new(a.car,slot-1));
   if(g.rules.repairOnJoin){a.p.hp=a.car.hp=1;a.car.wear=a.p.wear=null;}
   Jump(a,pt.X,pt.Y,yaw,"grid");a.entryEpoch=a.epoch;
   a.Send(new(){op="grid",n=n,rank=g.players.Count,sec=(float)(g.start-Now),flag=g.rules.allowNitro});
@@ -120,15 +124,16 @@ sealed partial class Host {
   a.car.race=0;a.hold=-1;
   games.TryGetValue(n,out var g);
   bool reopen=notify&&!expired&&!finished&&g!=null&&g.players.Count==1&&Now<g.start;
+  if(g!=null&&Now<g.start){a.car.speed=a.car.steering=0;a.car.braking=false;}
   if(reopen){
    a.retryCourse=n;a.retryUntil=Now+15;a.retryGrid=Pos(a.car);
   }
   if(notify){
    Log($"race cancel player=#{a.p.id} route={n} retry={reopen}");
-   a.Send(new(){op="cancel",flag=expired,n=n,sec=reopen?15:0});
+   a.Send(new(){op="cancel",flag=expired,n=n,sec=reopen?15:0,listed=g!=null&&Now<g.start,x=a.car.x,z=a.car.z,yaw=a.car.yaw,tier=a.car.level});
   }
   if(g==null)return;
-  g.players.Remove(a.p.id);
+  g.players.Remove(a.p.id);g.rows.RemoveAll(row=>row.car==a.car);
   // Once nobody needs a result, the remaining drivers can follow their
   // current route independently. They never enter a later race's scores.
   if(g.players.Count==0)End(n,rollOut:finished);
@@ -205,8 +210,10 @@ sealed partial class Host {
      entrant.x=free.pos.X;entrant.z=free.pos.Y;entrant.yaw=free.yaw;
      ai.Add(new(){road=route,course=g.id,origin=g.id,index=streets[route].Segment(GridMetres(route,slot-1)+g.gridShift,1),start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
       car=entrant});
+     g.rows.Add(new(entrant,slot-1,ai[^1]));
     }
    }
+   FormGrid(g,route,now);
    bool expired=route.deadline>0&&now>g.start+route.deadline;
    if(expired||route.deadline<=0&&now>g.start+Max(900,streets[route].length/12)||
       g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id,expired);
@@ -245,6 +252,8 @@ sealed partial class Host {
   }
   int bots=0;
   foreach(var b in ai.Where(b=>b.car.race==g.id&&b.car.hp>0)){bots++;if(b.checkpoint>a.gate||b.checkpoint==a.gate&&Vector2.Distance(Pos(b.car),Point(path,k))<Vdist(a,Point(path,k)))rank++;}
-  a.Send(new(){op="race",n=g.id,gate=a.gate,rank=rank,k=g.players.Count+bots+g.finished,sec=(float)(t-g.start),amount=(float)Max(0,g.close-t),flag=g.rules.allowNitro});
+  a.Send(new(){op="race",n=g.id,gate=a.gate,rank=rank,k=g.players.Count+bots+g.finished,sec=(float)(t-g.start),amount=(float)Max(0,g.close-t),flag=g.rules.allowNitro,
+   cool=g.rules.animateGrid&&g.sealedGrid?(float)Max(0,g.close+RRGrid.Duration-t):0,
+   v=GridStripe(g.id),stamp=t});
  }
 }

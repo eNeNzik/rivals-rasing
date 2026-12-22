@@ -57,6 +57,7 @@ public partial class Rivals {
      maxStep=Max(maxStep,Flat(b.position-old[j]).magnitude);
      loss=Max(loss,1-b.hp);
      if(V.Dot(Flat(b.position-centre),b.trackDir)>22){
+      if(trial==9)Debug.Log($"CROSS_CLEAR id={b.driverId} seconds={elapsedSteps*.04f} from={j}");
       passed.Add(b.driverId);
       if(b.hp<.999f)hits++;
      }

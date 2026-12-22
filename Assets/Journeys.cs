@@ -127,7 +127,8 @@ public partial class Rivals {
   // rate is v * curvature, so the chassis can always follow the wheels.
   float turn=b.bend.Curvature(b.turnU);
   for(int i=1;i<=4;i++)turn=Max(turn,b.bend.Curvature(Min(1,b.turnU+i*.036f)));
-  return Min(bend,(b.civil?.92f:1.08f)/Max(.001f,turn));
+  float rate=b.bypass?(b.civil?1.06f:1.21f):(b.civil?.92f:1.08f);
+  return Min(bend,rate/Max(.001f,turn));
  }
  // An optional lateral bow has zero displacement and slope at both ends.
  // Its analytic derivatives are used for both distance integration and braking.

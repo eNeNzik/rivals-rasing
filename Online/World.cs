@@ -60,14 +60,14 @@ sealed partial class Host {
   Spawn();
  }
  Random random=Random.Shared;
- bool Vacant(RRCar candidate,V p,V f,float margin,bool placing=false){
+ bool Vacant(RRCar candidate,V p,V f,float margin,bool placing=false,int convoy=0){
   var shape=Specs(candidate);
   if(SolidCar(p,f,shape)||FallenAt(p,f,shape.half,shape.width))return false;
   foreach(var o in Obstacles(p)){
    if(!string.IsNullOrEmpty(o.kind)&&!broken.ContainsKey(o.id)&&BodyMeets(p,f,shape,o))return false;
   }
   bool Occupied(RRCar c){
-   if(c==candidate||c.parked)return false;
+   if(c==candidate||c.parked||convoy>0&&c.race==convoy&&c.hp>0)return false;
    var d=p-Pos(c);
    if(d.LengthSquared()>100)return false;
    var other=Specs(c);
