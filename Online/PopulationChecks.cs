@@ -36,6 +36,55 @@ sealed partial class Host {
    Console.WriteLine("TURNOVER_PASS visible packs held, distant traffic retired after grace, both grids reopened");
   }finally{peers.Remove(91);}
  }
+ internal void InspectQueues(int wave){
+  lock(gate){
+   foreach(int id in new[]{1,2}){
+    V at=Point(world.courses[id-1],0);
+    var recent=ai.Where(b=>b.origin==id&&b.retireAfter>0&&b.car.hp>0).ToArray();
+    var line=recent.Where(b=>b.car.speed<2&&V.DistanceSquared(at,Pos(b.car))<80*80).ToArray();
+    Console.WriteLine($"DISPERSAL wave={wave} course={id} leaving={recent.Length} near={line.Length} damaged={recent.Count(b=>b.car.hp<1)}");
+    if(recent.Length>24)throw new Exception("Departing groups exceeded the safety bound");
+    if((wave<5||wave%20==0)&&line.Length>0)
+     foreach(var b in ai.Where(b=>V.DistanceSquared(at,Pos(b.car))<90*90))DescribeApproach(b,wave,Now);
+   }
+  }
+ }
+ // An empty road with a two-wide starting pack and two driver slots in
+ // front. Marking the observer outside the carriageway keeps the AI in
+ // view even after the invitation ends. No cars are moved after release.
+ public void ReleaseGrid(int tick){
+  int failed=0;
+  for(int id=1;id<=world.courses.Length;id++){
+   ai.Clear();stored.Clear();storedCount=0;games.Clear();serial=0;
+   var path=world.courses[id-1];
+   var observer=peers[91]=new Peer{p=new(){id=91},driving=true,car=new(){id=91}};
+   var other=peers[92]=new Peer{p=new(){id=92},driving=true,car=new(){id=92}};
+   try{
+    var g=games[id]=new(){id=id,rules=new(),close=0,start=1};
+    Place(observer.car,Grid(path,0).pos);Place(other.car,Grid(path,1).pos);
+    g.players.Add(91);g.players.Add(92);
+    AdvanceRaces(.1);
+    if(ai.Count!=4)throw new Exception("Open grid entrant count "+id);
+    Place(observer.car,Point(path,0)+new V(260,-310));other.driving=false;
+    var pack=ai.ToArray();
+    double dt=1d/tick;
+    for(int i=0;i<3*tick;i++)Tick((float)dt,1+i*dt);
+    g.players.Clear();End(id);
+    var end=pack.Select(x=>Pos(x.car)).ToArray();
+    for(int i=0;i<44*tick;i++)Tick((float)dt,4+i*dt);
+    int detached=0;
+    for(int k=0;k<pack.Length;k++){
+     var b=pack[k];var car=b.car;
+     if(car.hp>0&&V.Distance(Pos(car),end[k])>70)detached++;
+     else DescribeApproach(b,id,48);
+    }
+    Console.WriteLine($"RELEASE course={id} tick={tick} left={detached}/{pack.Length}");
+    failed+=pack.Length-detached;
+   }finally{peers.Remove(91);peers.Remove(92);}
+  }
+  if(failed!=0)throw new Exception("Cars stuck after withdrawal "+failed);
+  Console.WriteLine("RELEASE_PASS");
+ }
  public void PopulationCheck(int seed){
   int overlaps=0,inside=0,bad=0,vehicles=0;
   for(int i=0;i<48;i++){
@@ -91,6 +140,7 @@ static partial class NetChecks{
   using var h=new Host(new Options{bind="127.0.0.1",port=0,civilians=200,racers=100});
   h.PopulationCheck(Argument(args,"--seed",93615,0,int.MaxValue-50));
   h.TurnoverCheck();
+  h.ReleaseGrid(Argument(args,"--tick",30,10,90));
   Console.WriteLine("POPULATION_PASS");
  }
 }

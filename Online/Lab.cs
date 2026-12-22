@@ -319,6 +319,7 @@ static partial class NetChecks {
      await b.Move((float)span*14,14);
     }
     if(At(17,41.75)){
+     host.InspectQueues(cycle);
      int incoming=pilots.Sum(k=>k.frames)-hourFrames;hourFrames+=incoming;
      Metric("session",new{seed,cycle,linked,pump,knocked,withdrawals,collisionLeaves,lateJoins,missed,incoming,seconds=time});
     }
