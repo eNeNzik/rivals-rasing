@@ -86,12 +86,13 @@ sealed partial class Host {
     if(arm.road==incoming)continue;
     Street next=arm.road;
     foreach(int side in (ReadOnlySpan<int>)[-1,1]){
-     if(DuplicateArm(next,item.node,side))continue;
      var span=Room(next,arm.enter,side);
      var origin=next.At(arm.enter,side,out var exit,out _);
-     if(V.Dot(f,exit)>.75f)
+     // An incoming branch occupies the interval on the other side of
+     // its travel direction. Its outbound arm can be shared independently.
+     if(V.Dot(f,exit)>.75f&&!DuplicateArm(next,item.node,-side))
       merge=Max(merge,ConvergingLanes(incoming,item.enter,sign,next,arm.enter,side));
-     if(V.Dot(f,exit)>-.4f||span<6)continue;
+     if(V.Dot(f,exit)>-.4f||span<6||DuplicateArm(next,item.node,side))continue;
      var key=(item.node,next,side);
      float clear=8;
      for(float x=5;x<=Min(92,Room(incoming,item.enter,-sign));x+=1.5f){
