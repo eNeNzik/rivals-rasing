@@ -13,12 +13,12 @@ Shader "Valdoria/Course Paint" {
    #include "../ValdoriaLight.cginc"
    float4 _Ribbon;
    float _Kind;
-   struct v2f {float4 pos:SV_POSITION;float3 point:TEXCOORD0;float2 mat:TEXCOORD1;};
+   struct v2f {float4 pos:SV_POSITION;float3 worldP:TEXCOORD0;float2 mat:TEXCOORD1;};
    v2f vert(appdata_base v){
     v2f o;
     o.pos=UnityObjectToClipPos(v.vertex);
     o.mat=v.texcoord.xy*_Ribbon.xy;
-    o.point=mul(unity_ObjectToWorld,v.vertex).xyz;
+    o.worldP=mul(unity_ObjectToWorld,v.vertex).xyz;
     return o;
    }
    float stroke(float x,float halfWidth,float aa){
@@ -27,7 +27,7 @@ Shader "Valdoria/Course Paint" {
    float4 frag(v2f i):SV_Target {
     float t=_Ribbon.z,focus=_Ribbon.w;
     float2 p=i.mat;
-    float3 ray=_WorldSpaceCameraPos-i.point;
+    float3 ray=_WorldSpaceCameraPos-i.worldP;
     float dist=max(length(ray),.001);
     float3 mint=float3(.127,1,.759),pearl=float3(.927,1,.996);
     float3 rgb;
