@@ -60,6 +60,27 @@ sealed partial class Host {
   return false;
  }
  bool Solid(V q)=>SolidAt(q,Obstacles(q));
+ // The final passing lane may already be clear while the front overhang
+ // still sweeps through a wreck. Follow the steering arc for the first few
+ // metres using the real wheelbase, then brake before a tight contact.
+ void WreckTurn(Bot b,V p,V axis,float goal,RRSpec spec,ref float wanted){
+  if(b.car.race!=0||!b.passing||b.car.speed>8||b.clear<0)return;
+  V heading=Dir(b.car.yaw);
+  float maxRate=Tan(.69f)*180/(PI*spec.wheelbase);
+  float limit=b.response.pullOutUntil>b.response.now?1.21f:.82f;
+  float delta=Math.Clamp(Atan2(goal-b.offset,2.45f),-limit,limit);
+  float angle=Turn(Yaw(axis)+delta*(180/PI),b.car.yaw);
+  foreach(var o in traffic){
+   if(!o.wreck||V.DistanceSquared(p,o.pos)>11*11||V.Dot(o.pos-p,heading)<0)continue;
+   for(float s=.26f;s<=4.21f;s+=.26f){
+    float t=Math.Clamp(angle,-maxRate*s,maxRate*s);
+    var future=p+Dir(b.car.yaw+t*.5f)*s;
+    if(!BoxesMeet(future-o.pos,Dir(b.car.yaw+t),spec.half+.174f,spec.width+.121f,o.front,o.size.half,o.size.width))continue;
+    wanted=Min(wanted,Max(1.26f,(s-.45f)*1.06f));
+    break;
+   }
+  }
+ }
  void DriveBot(Bot b,RRCar[] cars,float dt,double t){
   RRCar c=b.car;V p=Pos(c);
   if(t<b.start)return;
@@ -103,6 +124,7 @@ sealed partial class Host {
   V axis=Unit(Ahead(b,p,j.bending?.8f:2+c.speed*.18f,out _)-centre);
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
+  WreckTurn(b,p,axis,goal,spec,ref wanted);
   c.braking=wanted<c.speed-.6f;
   float yaw;V next;
   bool unsealed=b.road.gravel||b.road.loose!=null&&b.index>=0&&b.index<b.road.loose.Length&&b.road.loose[b.index]!=0;
