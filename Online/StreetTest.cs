@@ -21,7 +21,14 @@ sealed partial class Host {
   success&=CheckQueue(2,false,true);
   if(!success)throw new Exception("Blocked queue");
  }
- internal void StreetTest(int seed,int seconds,int trace){
+ // Record the actual right of way together with a driver's longitudinal
+ // controller. A stationary head with a clear route is not a valid queue.
+ void DescribeApproach(Bot b,int tick,double now){
+  var a=b.approach;var j=b.trip;var r=b.response;var c=b.car;
+  var winner=a.node<0?null:junctions[a.node].first;
+  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1}"));
+ }
+ internal void StreetTest(int seed,int seconds,int trace,int junction){
   SeedTraffic(seed);
   int hz=cfg.tickRate,stalls=0,pass=0,changes=0,waits=0,swings=0,teleports=0,loops=0;
   double dt=1d/hz;
@@ -37,6 +44,7 @@ sealed partial class Host {
     if(travel>Max(2.1f,car.speed/hz+1.6f)){
      if(++teleports<=8)Console.WriteLine($"STEP #{car.id} t={i*dt:F1} distance={travel:F3} speed={car.speed:F2} hp={car.hp:F2}");
     }
+    if(junction>=0&&b.approach.node==junction&&i%Math.Max(1,hz/5)==0)DescribeApproach(b,i,i*dt);
     if(car.hp>0){
      if(Abs(delta)>90*dt+.01||travel<.0001f&&Abs(delta)>.1f){
       if(++swings<=8)Console.WriteLine($"SWING #{car.id} at={i*dt:F2} pos={p} v={car.speed:F2} angle={delta:F3} move={travel:F5}");
@@ -80,7 +88,7 @@ static partial class NetChecks {
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=civ,racers=racers,tickRate=tick,emptyServer="always"});
   if(args.Contains("--focus")){
    host.FocusTest();
-  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300));
+  }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300),Argument(args,"--node",-1,-1,4000));
   Console.WriteLine("STREET_PASS");
  }
 }
