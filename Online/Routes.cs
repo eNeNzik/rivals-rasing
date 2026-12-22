@@ -72,6 +72,7 @@ sealed partial class Host {
   float lateral=V.Dot(p-centre,Right(along));
   b.offset=lateral;
   if(ReverseStep(b,cars,dt,t))return;
+  bool pullOut=b.response.pullOutUntil>t;
   b.planIn-=dt;
   if(b.planIn<=0){
    if(racing)PickOpponent(b,cars,p,along,t);
@@ -84,6 +85,7 @@ sealed partial class Host {
   }
   float goal=b.response.evade>0?b.response.evadeTarget:b.passing?b.avoid:b.response.service;
   float wanted=Min(Min(b.limit,b.speed),b.approach.speedLimit);
+  if(pullOut)wanted=b.passing?Min(wanted,3.4f):0;
   TechniqueStep(b,along,p,dt,t,ref goal,ref wanted);
   if(!civil&&!racing&&b.response.looseUntil>t)wanted=Min(wanted,3.6f);
   var spec=Specs(c);
@@ -113,6 +115,12 @@ sealed partial class Host {
    float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,
      !b.passing&&Abs(goal-lateral)>1,racing&&b.passing);
    V travel=axis*forward+Right(axis)*(offset-lateral);
+   // Steer out of the pocket at walking speed. Do not try to align
+   // with the road first when still facing a stationary obstacle.
+   if(pullOut&&b.passing&&Abs(goal-lateral)>3.5f){
+    float arc=Math.Clamp(Atan2(goal-lateral,2.45f),-1.21f,1.21f);
+    travel=axis*Cos(arc)+Right(axis)*Sin(arc);
+   }
    yaw=c.yaw;
    if(c.speed>.001f){
     float wheelbase=spec.wheelbase;

@@ -102,11 +102,12 @@ sealed partial class Host {
    // Never count on the oncoming vehicle stopping for us.
    if(approaching&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
    if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+ClearanceMargin(b.car)+.1f)return false;
-   // A stationary follower wholly behind the rear bumper is not
-   // crossing our pull-out. The swept footprint below still checks
+   // A stationary follower offset behind the car may leave room to
+   // pull out. The swept footprint below still checks
    // its actual corners, any predicted motion and every other car.
    if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6&&
-      (b.response.stopped<1.75f||Abs(o.speed)>.15f||o.ahead> -o.reach))return false;
+      (b.response.stopped<1.75f&&b.response.pullOutUntil<=b.response.now||
+       Abs(o.speed)>.15f||o.ahead> -Min(o.reach,2.7f)))return false;
    if((lane-o.side)*(b.lane-o.side)<0&&Abs(o.ahead-length)<6)return false;
   }
   return Corridor(b,lane,length,seconds,gap,false);
@@ -130,6 +131,13 @@ sealed partial class Host {
   float range=Max(24,c.speed*1.4f+c.speed*c.speed/(racing?40:19));
   RRCar leader=null;bool trackBlock=false;
   foreach(var o in traffic){
+   // Do not fill space that a stationary leader has just made to
+   // turn away from a wreck. Expire the courtesy if it cannot pull out.
+   if(!racing&&!b.passing&&c.speed<2&&o.ahead>0&&o.ahead<16&&o.car.id<0&&!o.wreck&&
+      botsById.TryGetValue(o.car.id,out var pathOwner)&&pathOwner.response.pullOutUntil>r.now&&
+      pathOwner.road==b.road&&pathOwner.sign==b.sign&&o.speed<3.6f){
+    b.limit=0;return;
+   }
    if(o.car==b.skill.target||o.ahead<=0||o.ahead>range+(!racing&&o.speed< -2?o.speed*o.speed/19:0)||o.ahead>=gap||Abs(o.side-line)>o.radius+ClearanceMargin(c))continue;
    // A crossing car that has cleared the lane by arrival is not a queue.
    if(o.ahead>9&&Abs(V.Dot(o.velocity,Right(along)))>2.5f&&Abs(V.Dot(o.front,along))<.64f){
@@ -220,6 +228,7 @@ sealed partial class Host {
      !b.trip.bending&&Abs(b.offset)<b.road.width+.3f&&c.speed<.25f){
    float projection=V.Dot(along,Dir(c.yaw));
    if(projection>.54f&&OrderReverse(b,cars,Math.Clamp((reach+3.3f-gap)/projection,1.3f,5.2f))){
+    r.pullOutUntil=r.now+9.5;
     b.passing=false;b.clear=0;r.reservation.Release();b.planIn=0;return;
    }
   }
