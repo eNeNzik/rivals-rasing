@@ -65,7 +65,7 @@ Shader "Valdoria/Headwaters" {
     clarity*=lerp(float3(.91,.9,.79),float3(.84,1.13,1.21),glacier);
     float3 hemi=rrGamma(rrIrradiance(n,_SunDir.xyz,shadow));
     float3 sky=rrReflection(r,.12+.16*_Rain);
-    float foam=(.98-smoothstep(-.14,.74,deep+.32*eddy.y))*stream*.56+drop*.93;
+    float foam=(.98-smoothstep(-.14,.74,deep+.32*eddy.y))*stream*.39+drop*.83;
     foam*=smoothstep(.18,.69,eddy.a*.66+eddy.g*.34);
     foam+=smoothstep(.68,.83,eddy.b)*(.055+.23*stream+.67*drop);
     float3 water=lerp(clarity*hemi,sky,saturate(.156+edge*.773+change.x*.169));

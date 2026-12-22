@@ -220,6 +220,8 @@ def water_map(paths,check=False):
    dist,j=near.query(pts)
    shape=point.shape[:2]
    gap=(dist-p[j,3]).reshape(shape)
+   # Sandbars and outside bends change only the wet edge, leaving the bed level intact.
+   gap+=1.32*np.sin(point[:,:,0]*.142+point[:,:,1]*.091)+.96*np.sin(point[:,:,1]*.39-point[:,:,0]*.081)
    level=p[j,2].reshape(shape)
    spans=np.diff(p[:,2])
    tilt=ndi.gaussian_filter1d(np.abs(np.r_[spans,0])/2.4,1.53)
@@ -334,9 +336,14 @@ def shape_grid(paths,widths,tags):
  # Incise channels into the graded floor. The road skin is kept as a second
  # layer at crossings. No painted water or invisible bridge extends past road edges.
  waterDepth=np.minimum(4.7,np.maximum(0,-margin)*.315)
- bank=level+np.maximum(0,margin)*.278-waterDepth
- influence=1-ramp(16,57,margin)
+ bankWidth=np.maximum(0,margin)
+ shelves=np.sin(X*.043+Z*.076)*np.sin(Z*.118-X*.087)*2.1
+ bank=level+bankWidth*(.25+np.sin(X*.011-Z*.024)*.087)-waterDepth
+ bank+=ramp(1,13,margin)*(shelves+.26*np.sin(X*.62+Z*.46))
+ influence=1-ramp(9,72+13*np.sin(X*.024+Z*.038),margin)
  floor=mix(top,bank,influence)
+ # An irregular apron of rock interrupts the upper valley wall.
+ floor+=ramp(6,34,margin)*(1-ramp(47,94,margin))*ramp(7,31,gap)*shelves*.91
  floor=np.minimum(floor,top)
  floor=mix(top,floor,ramp(-1255,-1210,X))
  cut=mix(floor,top,1-ramp(7,21,gap))
@@ -360,7 +367,7 @@ def shape_grid(paths,widths,tags):
  depth=np.maximum(cut-floor,0)
  top=cut
  # Quantise to centimetres and dry out isolated outlying level cells.
- wet=(margin<15)&(X>-1260)
+ wet=(margin<18)&(X>-1260)
  levels=np.where(wet,level,-200)
  slope=np.where(wet,np.maximum(0,steep),0)
  assert top.max()<615 and top.min()>-32

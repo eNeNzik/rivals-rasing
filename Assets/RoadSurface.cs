@@ -257,6 +257,7 @@ public partial class Rivals {
    if(paved)SplitAbutments(tx,tz,positions,tri,roadInfo,paintInfo);
    var mesh=new Mesh{name="Terrain "+tx+" "+tz};
    mesh.SetVertices(positions);
+   MarkRiverbank(mesh,positions,tx,tz);
    if(paved){mesh.SetUVs(0,roadInfo);mesh.SetUVs(1,paintInfo);}
    mesh.SetTriangles(tri,0);mesh.RecalculateNormals();mesh.UploadMeshData(true);
    Surface(paved?"PavedGround":"OpenGround",mesh);

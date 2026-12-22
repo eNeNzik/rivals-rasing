@@ -26,7 +26,7 @@ public partial class Rivals {
  static bool AboveSoil(float a,float b,float c,float x0,float x1,float z0,float z1)=>
   a+(b-a)*(b<a?x1:x0)+(c-a)*(c<a?z1:z0)>0;
  bool PlantFits(V p,float rx,float rz){
-  if(Reserved(p)||Flat(p-overlook).sqrMagnitude<27*27)return false;
+  if(WaterMargin(p)||Reserved(p)||Flat(p-overlook).sqrMagnitude<27*27)return false;
   float left=(p.x-rx)/SubStep,right=(p.x+rx)/SubStep;
   float bottom=(p.z-rz)/SubStep,top=(p.z+rz)/SubStep;
   for(int j=FloorToInt(bottom);j<=top;j++)for(int i=FloorToInt(left);i<=right;i++){
@@ -71,7 +71,7 @@ public partial class Rivals {
   return 2;
  }
  void Trees(V at,float h,bool oak){
-  if(Flat(at-XZ(3076,1113)).sqrMagnitude<10000||Reserved(at)||at.x< -1157||Clearance(at)<Max(2,h*.235f))return;
+  if(WaterMargin(at,2.34f)||Flat(at-XZ(3076,1113)).sqrMagnitude<10000||Reserved(at)||at.x< -1157||Clearance(at)<Max(2,h*.235f))return;
   int zone=oak&&InTown(at)?(at.z>7000?1:2):Biome(at);
   if(zone==3)return;
   if(zone==2&&!oak&&R.value<.24f)zone=0;

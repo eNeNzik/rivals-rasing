@@ -36,11 +36,12 @@ Shader "Valdoria/Regional terrain" {
     float4 surface:TEXCOORD2;
     float4 lane:TEXCOORD3;
     SHADOW_COORDS(4)
+    float bank:TEXCOORD5;
    };
    v2f vert(appdata_full v){
     v2f o;o.pos=UnityObjectToClipPos(v.vertex);
     o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
-    o.normal=UnityObjectToWorldNormal(v.normal);
+    o.normal=UnityObjectToWorldNormal(v.normal);o.bank=(v.color.r*255-88)/18;
     o.surface=v.texcoord;o.lane=v.texcoord1;
     TRANSFER_SHADOW(o);return o;
    }
@@ -49,8 +50,10 @@ Shader "Valdoria/Regional terrain" {
     float pixel=clamp(fwidth(x)*.55,.008,.64);
     return (1-smoothstep(width-pixel,width+pixel,abs(x)))*saturate(1.91*width/pixel);
    }
-   float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist){
-    float2 uv=p.xz;
+   float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist,float bank){
+    float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ay-.5)*5.79;
+    // Drift the material domain on two distant scales. Detail at the tyre
+    // stays sharp and the long alpine exposures lose their repetition.
     float speck=rrNoise(uv*.187).a;
     float alt=p.y+20*(broad.z-.5)+8*macro.g+3*speck;
     float slope=saturate((1-n.y)*6+macro.b*.38-.12);
@@ -63,19 +66,43 @@ Shader "Valdoria/Regional terrain" {
     float3 sod=lerp(fresh,float3(.659,.566,.313),dry*.437);
     sod=lerp(sod,float3(.274,.356,.221),smoothstep(103,217,alt)*.58);
     float3 grass=sod*mult*(.74+.25*broad.g+.19*macro.a+.11*speck);
-    float stone=smoothstep(.37,.86,slope+max(0,alt-146)*.0067);
+    float alpine=smoothstep(4190,6000,p.z)*smoothstep(2300,4940,p.x);
+    float moraine=max(0,alt-lerp(212,173,alpine))*.0041;
+    float stone=smoothstep(.36,.94,slope+moraine+speck*.18);
+    float east=smoothstep(6390,8050,p.x)*smoothstep(620,1810,-p.z)*(1-smoothstep(3720,5620,-p.z));
+    float dust=smoothstep(.33,.86,east*.83+.32*macro.g+.16*speck);
+    if(dust>.001){
+     float3 mesa=tex2D(_Sand,uv*.156).rgb*lerp(float3(1.22,.88,.616),float3(1.02,.996,.866),broad.a);
+     grass=lerp(grass,mesa*(.71+.43*macro.a),dust);
+    }
     if(stone>.002){
      float2 u=rotateGround(uv*.097)+p.y*float2(.036,.071);
      float3 rock=tex2D(_Rock,u).rgb*float3(.829,1.0,1.135);
-     rock*=.9+.27*macro.g;
+     float3 strata=tex2D(_Rock,uv.yx*.023-p.y*float2(.018,.031)).rgb;
+     rock=lerp(rock,strata*float3(.81,.96,1.036),.25+.33*smoothstep(27,340,dist))*(.89+.25*macro.g);
+     rock*=lerp(float3(1,1,1),float3(1.26,.82,.57),dust*.79);
+     rock*=.96+.063*sin(p.y*.96+macro.r*2.66+dot(p.xz,float2(.034,.016)));
      grass=lerp(grass,rock,stone);
      if(_RRQuality>.5){
       float2 facets=tex2D(_RockRelief,u).rg*2-1;
       n=normalize(n+float3(facets.x,0,facets.y)*.64*stone);
      }
     }
-    float snow=smoothstep(205,248,alt)*(1-smoothstep(.16,.68,1-n.y));
-    if(snow>.01)grass=lerp(grass,tex2D(_Snow,uv*.102).rgb*float3(1.076,1.12,1.17),snow);
+    float snowLine=lerp(338,292,alpine)+macro.a*34+broad.r*13-14;
+    float snow=smoothstep(snowLine-28,snowLine+9,alt)*(1-smoothstep(.132,.68,1-n.y+.09*speck));
+    if(snow>.01){
+     float3 drift=tex2D(_Snow,rotateGround(uv*.113)).rgb;
+     drift=lerp(drift,.773+.113*broad.g+.055*speck,.54*smoothstep(40,218,dist));
+     grass=lerp(grass,drift*float3(1.021,1.073,1.123),snow);
+    }
+    if(bank<8.3){
+     float wetness=1-smoothstep(.06,1.72,bank-.38*speck);
+     float3 pebbles=tex2D(_Rock,uv*.225).rgb;
+     float3 shallows=lerp(float3(.673,.607,.491),float3(.482,.531,.50),saturate(macro.b+stone*.44));
+     shallows*=.34+pebbles.g*1.4+.16*speck;
+     shallows*=1-.46*wetness;
+     grass=lerp(grass,shallows,1-smoothstep(.7,3.95,bank-speck*1.3-macro.r*1.1));
+    }
     float sand=1-smoothstep(-1155,-1116,p.x+sin(p.z*.064)*6+macro.r*9);
     if(sand>.001){
      float3 strand=tex2D(_Sand,uv*.164).rgb*float3(1.22,1.19,1.12);
@@ -113,7 +140,7 @@ Shader "Valdoria/Regional terrain" {
     float fray=(rrNoise(q*2.25).x-.5)*.134+(macro.g-.5)*.18;
     float street=max(apron,1-smoothstep(width-aa,width+aa,verge+fray));
     road=1-smoothstep(-aa,aa,verge+fray*.34);
-    if(street<.999)albedo=natural(p,n,macro,broad,dist);
+    if(street<.999)albedo=natural(p,n,macro,broad,dist,i.bank);
     if(street>.001){
      float lateral=i.lane.x,station=i.lane.y,lanewidth=i.lane.z;
      float junction=smoothstep(.01,1.36,i.surface.w);
@@ -192,7 +219,7 @@ Shader "Valdoria/Regional terrain" {
      reflectivity=street*(.151+_Rain*.38+water*.42)*(1-unsealed*.65);
     }
     #else
-    albedo=natural(p,n,macro,broad,dist);
+    albedo=natural(p,n,macro,broad,dist,i.bank);
     #endif
     float3 h=rrHeadlights(p,n);
     float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);

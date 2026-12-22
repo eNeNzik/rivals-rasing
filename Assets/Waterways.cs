@@ -112,7 +112,21 @@ public partial class Rivals {
    }
   }
  }
+ void MarkRiverbank(Mesh mesh,List<V> xyz,int tx,int tz){
+  bool wet=false;
+  for(int j=0;j<4;j++)for(int i=0;i<4;i++)if(landform.beds[(tz*4+j)*Highlands.U+tx*4+i]!=null)wet=true;
+  if(!wet)return;
+  var depths=new Color32[xyz.Count];
+  for(int i=0;i<xyz.Count;i++){
+   V pt=xyz[i];
+   float y=landform.Level(pt.x,pt.z);
+   // White is the default vertex colour of an entirely dry tile.
+   depths[i]=new Color32((byte)Clamp(RoundToInt(88+(pt.y-y)*18),0,255),255,255,255);
+  }
+  mesh.SetColors(depths);
+ }
  void Watercourses(){
+  RiverBluffs();
   foreach(var s in landform.spans)Viaduct(routes[s.route],s.start,s.end,s.mid);
 #if !RR_BOT
   var surf=new Material(Resources.Load<Shader>("FreshWater"));

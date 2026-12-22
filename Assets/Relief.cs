@@ -113,6 +113,12 @@ public partial class Rivals {
   }
   return y;
  }
+ static bool WaterMargin(V p,float clearance=.96f){
+  float y=landform.Level(p.x,p.z);
+  if(y< -11)return false;
+  var depth=landform.Cut(p.x,p.z,out _);
+  return y+clearance>RoadLevel(p.x,p.z)-depth;
+ }
  static bool Submerged(V q,out float water){
   water=landform.Level(q.x,q.z);
   return water> -10&&Height(q.x,q.z)<water-.96f;

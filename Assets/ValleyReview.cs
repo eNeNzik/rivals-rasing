@@ -62,7 +62,7 @@ public partial class Rivals {
    at.y=Max(at.y,Height(at.x,at.z)+3.05f);
    weather=0;LightSetup();loc=at;
    for(int j=0;j<5;j++)yield return null;
-   FrameAt(at,center,58);ReviewCapture("basin"+(int)p.x);
+   FrameAt(at,center,58);ReviewCapture("basin"+(int)p.x+"-"+(int)p.z);
   }
  }
 }

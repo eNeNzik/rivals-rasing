@@ -59,7 +59,7 @@ public partial class Rivals{
   // where every solid tree in a streamed patch is decided.
   for(int i=0;i<(export?31:270);i++){
    V p=XZ((id.x+R.value)*144,(id.y+R.value)*144);
-   if(p.x< -1135||UrbanRoad(p.x,p.z)>=.99f||Reserved(p)||Flat(p-overlook).sqrMagnitude<27*27)continue;
+   if(p.x< -1135||WaterMargin(p,2.2f)||UrbanRoad(p.x,p.z)>=.99f||Reserved(p)||Flat(p-overlook).sqrMagnitude<27*27)continue;
    float gap=Clearance(p);
    if(gap<4||gap<10&&!PlantFits(p,1.38f,1.38f))continue;
    int biome=Biome(p);float yaw=R.value*360;
