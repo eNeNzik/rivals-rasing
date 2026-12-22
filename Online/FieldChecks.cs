@@ -68,9 +68,41 @@ sealed partial class Host{
   if(released<events||misses>0||delayed>0)throw new Exception("Unfinished field runs");
  }
 }
+sealed partial class Host {
+ internal void ExpireTrial(int driver,bool withPacket){
+  lock(gate){
+   var a=peers[driver];var g=games[a.car.race];var path=world.courses[g.id-1];
+   if(path.deadline<=0)throw new Exception("Expected timed course");
+   g.sealedGrid=true;g.close=Now-300;g.start=Now-path.deadline-1;
+   if(withPacket){
+    a.gate=path.gates.Length-1;
+    var pt=Point(path,path.gates[^1]);
+    CheckGate(a,pt-new V(1,0),pt+new V(1,0));
+   }else AdvanceRaces(Now);
+   if(a.p.cash!=0||Mask(a)!=1||a.car.race!=0||games.ContainsKey(g.id))throw new Exception("Expired award");
+  }
+ }
+}
 static partial class NetChecks{
+ static async Task DeadlineTest(bool packet){
+  Sandbox(packet?"ExpiredGate":"ExpiredTick");
+  using var host=new Host(new Options{bind="127.0.0.1",port=0,civilians=0,racers=0});
+  var running=host.Run();
+  try{
+   var (link,w)=await Join(host,new Vault());
+   using var driver=link;
+   await Drive(driver);host.DepotProgress(w.id,1);host.Stage(w.id,3);
+   var jump=await Until(driver,"jump");
+   await driver.Write(new(){op="create",n=3,epoch=jump.epoch});
+   await Until(driver,"grid");
+   host.ExpireTrial(w.id,packet);
+   var ended=await Until(driver,"cancel");
+   Check(ended.n==3&&ended.flag&&ended.amount==0,"trial timeout at "+(packet?"late crossing":"tick"));
+  }finally{host.Stop();await running;}
+ }
  public static async Task ProgressTest(){
   await CheckRegionalGarages();
+  await DeadlineTest(false);await DeadlineTest(true);
   foreach(bool shared in new[]{false,true}){
    Sandbox(shared?"TeamCalendar":"SoloCalendar");
    var opt=new Options{bind="127.0.0.1",port=0,racers=0,civilians=0,sharedMap=shared};
