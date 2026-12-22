@@ -86,7 +86,16 @@ public partial class Rivals {
   var path=new List<V>();
   for(int i=0;i<controls.Length-1;i++){
    V a=controls[Max(0,i-1)],b=controls[i],c=controls[i+1],d=controls[Min(i+2,controls.Length-1)];
-   int n=CeilToInt(Flat(b-c).magnitude/3.9f);
+   // Keep the original switchback and control-point stations. The old
+   // sampler included altitude in its count, so terrain edits moved props
+   // and changed checkpoint indices. New ways use horizontal metres.
+   int n=(routes.Count,i==0,i==controls.Length-2) switch {
+    (2,true,_)=>58,(3,true,_)=>133,(4,_,true)=>65,
+    (5,true,_)=>89,(5,_,true)=>130,(6,true,_)=>122,(6,_,true)=>118,
+    (7,true,_)=>103,(7,_,true)=>127,(10,true,_)=>110,
+    (13,_,true)=>58,(14,_,true)=>61,(15,_,true)=>35,
+    _=>CeilToInt(Flat(b-c).magnitude/3.9f)
+   };
    for(int k=0;k<n;k++){
     float u=(float)k/n;
     path.Add(Ground(.5f*(2*b+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u)));
