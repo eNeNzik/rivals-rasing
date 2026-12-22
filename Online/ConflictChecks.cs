@@ -290,8 +290,11 @@ sealed partial class Host {
     Navigate(bot,p);
     var j=bot.trip;
     if(guide==0&&row.id is 184 or 185){
-     j.next=streets[world.roads[7]];j.node=1;j.direction=1;
-     j.entry=road.options.First(o=>o.node==1).enter-11.5f;
+     // Use the captured 0 -> 7 fork, even when a new street earlier on
+     // the loop changes the runtime numbering of junctions.
+     var turn=road.options.First(o=>o.target==7);
+     j.next=streets[world.roads[7]];j.node=turn.node;j.direction=1;
+     j.entry=turn.enter-11.5f;
      j.exit=10.7f;BuildCorner(bot);
     }
    }
