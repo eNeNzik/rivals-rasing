@@ -252,6 +252,9 @@ Shader "Valdoria/Townscape"{
      color*=tex2D(_CityPosters,(cell+.006+uv*.988)*.25).rgb;
      glow+=rrSquare(color)*i.uv.w*(.047+dusk*.719);
      gloss=.081;
+    }else if(k==43){
+     gloss=.214;
+     glow=hot*saturate(dusk-.39)*.159;
     }else if(k==41||k==42){
      float t=k==41?uv.y*151:183*length(uv-.5);
      float ring=.84+sin(t+variation.r*7)*.101+sin(t*1.721)*.042;

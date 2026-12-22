@@ -41,11 +41,13 @@ Shader "Valdoria/Regional terrain" {
     float4 lane:TEXCOORD3;
     SHADOW_COORDS(4)
     float bank:TEXCOORD5;
+    float2 scree:TEXCOORD6;
    };
    v2f vert(appdata_full v){
     v2f o;o.pos=UnityObjectToClipPos(v.vertex);
     o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
     o.normal=UnityObjectToWorldNormal(v.normal);o.bank=(v.color.r*255-88)/18;
+    o.scree=v.color.gb;
     o.surface=v.texcoord;o.lane=v.texcoord1;
     TRANSFER_SHADOW(o);return o;
    }
@@ -288,6 +290,26 @@ Shader "Valdoria/Regional terrain" {
     #ifdef RR_AERODROME
     rrApron(p.xz,macro.bg,rainfall,albedo,reflectivity,rough,water);
     #endif
+    [branch] if(min(i.scree.x,i.scree.y)<.999){
+     float path=i.scree.x*31.875;
+     float weathering=i.scree.y;
+     float2 activeUv=q+float2(p.y*.61,p.y*.124);
+     float3 stone=tex2D(_Rock,activeUv*.113).rgb;
+     float3 rock=stone*float3(1.155,1.136,1.161);
+     float3 clay=tex2D(_Sand,q*.183).rgb*float3(.944,.857,.716);
+     float banding=sin(p.y*3.12+macro.a*2.2+dot(q,float2(.027,.039)));
+     rock*=.929+.103*banding+.088*macro.r;
+     float slope=smoothstep(.736,.931,n.y);
+     float3 chalk=lerp(rock,clay*(.664+.148*macro.b),slope);
+     float track=1-smoothstep(5.41,6.81,path+.51*macro.a);
+     float tire=1-smoothstep(.96,1.418,abs(path-3.38));
+     float3 dirt=lerp(clay*float3(.965,.916,.893),stone,.21);
+     dirt*=.844-.13*tire-.12*macro.g;
+     float3 pit=lerp(chalk,dirt,track)*(.88+.22*broad.g);
+     float patch=max(1-weathering,track)*(1-road);
+     albedo=lerp(albedo,pit*(1-.21*rainfall),patch);
+     reflectivity=max(reflectivity,patch*rainfall*.16);
+    }
     float3 h=rrHeadlights(p,n);
     float3 illum=rrLining(p,n,rrIrradiance(n,l,s),indoor)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);
     float3 color=rrSquare(albedo)*illum;

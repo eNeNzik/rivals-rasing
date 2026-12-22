@@ -97,6 +97,7 @@ public partial class Rivals {
   if(!asset)throw new InvalidDataException("Land.bytes missing");
   landform=new Highlands(asset.bytes);
   Resources.UnloadAsset(asset);
+  CutBenches();
  }
  static float RoadLevel(float x,float z){
   if(x< -1135){

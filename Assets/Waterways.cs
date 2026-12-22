@@ -115,13 +115,16 @@ public partial class Rivals {
  void MarkRiverbank(Mesh mesh,List<V> xyz,int tx,int tz){
   bool wet=false;
   for(int j=0;j<4;j++)for(int i=0;i<4;i++)if(landform.beds[(tz*4+j)*Highlands.U+tx*4+i]!=null)wet=true;
-  if(!wet)return;
+  bool mine=Abs(OriginX+tx*400+200-7550)<615&&Abs(OriginZ+tz*400+200+3060)<555;
+  if(!wet&&!mine)return;
   var depths=new Color32[xyz.Count];
   for(int i=0;i<xyz.Count;i++){
    V pt=xyz[i];
    float y=landform.Level(pt.x,pt.z);
    // White is the default vertex colour of an entirely dry tile.
-   depths[i]=new Color32((byte)Clamp(RoundToInt(88+(pt.y-y)*18),0,255),255,255,255);
+   byte pit=mine?(byte)Min(255,RoundToInt(HaulGap(pt)*8)):(byte)255;
+   byte quarry=mine?(byte)RoundToInt(255*SmoothStep(0,1,(MineRadius(pt)-227)*.015f)):(byte)255;
+   depths[i]=new Color32((byte)Clamp(RoundToInt(88+(pt.y-y)*18),0,255),pit,quarry,255);
   }
   mesh.SetColors(depths);
  }

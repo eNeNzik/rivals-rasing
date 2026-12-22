@@ -133,6 +133,11 @@ public partial class Rivals {
   }
  }
  void MarkSurfaceDetail(List<int>[] coverage){
+  // Follow the spiral mine ramp and the private connector to San Carlo.
+  for(int z=-3400;z< -2710;z+=10)for(int x=7160;x<7900;x+=10)
+   groundDetail[(z-OriginZ)/10*sizeX+(x-OriginX)/10]=4;
+  for(int z=1130;z<1400;z+=10)for(int x=4470;x<4510;x+=10)
+   groundDetail[(z-OriginZ)/10*sizeX+(x-OriginX)/10]=4;
   for(int j=0;j<landform.beds.Length;j++){
    if(landform.beds[j]==null)continue;
    int x=j%Highlands.U*10,z=j/Highlands.U*10;

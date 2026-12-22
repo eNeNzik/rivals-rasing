@@ -60,8 +60,8 @@ public partial class Rivals {
   for(int k=0;k<z.Length-1;k++)for(int j=0;j<steps;j++){
    float v=Sin((j+.5f)*2*PI/steps);
    int pigment=v<-.47f?blue:v<-.243f?fin:white;
-   bool glass=k==6&&v>.174f&&v<.84f;
-   f.Quad(glass?shopGlass:alloy,glass?0x364956:pigment,Ring(k,j),Ring(k,j+1),Ring(k+1,j),Ring(k+1,j+1),1,1);
+   bool glass=k==6&&v>.05f&&v<.91f;
+   f.Quad(glass?43:alloy,glass?0x183243:pigment,Ring(k,j),Ring(k,j+1),Ring(k+1,j),Ring(k+1,j+1),1,1);
   }
   f.Tube(alloy,blue,Ring(10,0)-V.right*.066f,Ring(10,0)-V.right*.066f+V.forward*.036f,.071f,.043f);
   // A tall swept fin and rudder.
@@ -91,9 +91,23 @@ public partial class Rivals {
    if(far)continue;
    f.Tube(alloy,0xAFB3B0,axle-V.right*.176f,axle+V.right*.176f,.214f,.214f,14);
    for(int j=0;j<9;j++){
-    V pane=new V((j<2?.979f:1.038f)*s,2.469f,4.518f-.895f*j);
-    f.Disc(0,0xBCC4C7,pane,V.forward*s,V.up*1.32f,.246f,16);
-    f.Disc(shopGlass,0x213847,pane+V.right*(.021f*s),V.forward*s,V.up*1.32f,.214f,16);
+    float zc=4.47f-.896f*j;
+    V Port(float lat,float lon,float offset){
+     float z0=zc+lat*s,y0=2.476f+lon;
+     int k=1;
+     while(z[k]<z0&&k<9)k++;
+     float t=InverseLerp(z[k-1],z[k],z0);
+     float center=Lerp(y[k-1],y[k],t),r=Lerp(key[k-1],key[k],t);
+     float w=(y0-center)/1.06f;
+     return new V(s*(Sqrt(Max(.01f,r*r-w*w))+offset),y0,z0);
+    }
+    for(int n=0;n<16;n++){
+     float a=PI*n*.125f,b=PI*(n+1)*.125f;
+     V At(float angle,float size)=>Port(Cos(angle)*size,Sin(angle)*size*1.31f,.019f);
+     V u=At(a,.226f),v=At(b,.226f);
+     f.Quad(alloy,0xB4C4CC,At(a,.257f),u,At(b,.257f),v,1,1);
+     f.Quad(43,0x11202D,Port(0,0,.046f),v,u,V.zero,1,1,0,true);
+    }
    }
    V post=new V(.951f*s,1.41f,4.886f);
    f.Beam(alloy,0xACAFB1,post,post+V.up*1.451f,.074f,.059f);

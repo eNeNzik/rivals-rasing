@@ -22,6 +22,7 @@ public partial class Rivals {
   int first=barriers.Count;
   V hub=AirPt(4628,1144);
   FlightHall(hub);
+  GroundCrew();
   FlightTower(AirPt(4748,1147));
   for(int i=0;i<4;i++)AircraftHangar(AirPt(4862+i*62,1149),i);
   for(int k=-1;k<=1;k+=2){
@@ -104,6 +105,11 @@ public partial class Rivals {
    B(alloy,0xABBDC2,k*3.16f,4.36f,0,.168f,9.163f,26.491f);
    float w=3.19f;
    for(int s=-1;s<=1;s+=2){
+    if(k<21){
+     V glassWall=p+new V(k*3.16f+1.58f,6.839f,s*13.221f);
+     f.Plane(12,0xB4D5D5,glassWall,V.left*(s*3.134f),V.up*3.951f,1,1,0);
+     if((k+22)%5!=0)f.Plane(13,0x5D8287,glassWall-V.up*4.06f,V.left*(s*3.134f),V.up*3.911f,1,1,0);
+    }
     V post=p+new V(k*3.16f,4.82f,s*13.423f);
     close.Beam(0,0x718189,post-V.up*3.942f,post+V.up*3.976f,.165f,.162f);
     close.Box(neon,0xEDDFBD,post+V.up*1.115f,new V(w-.429f,.064f,.112f),Q.identity);
@@ -135,6 +141,12 @@ public partial class Rivals {
    for(int k=-6;k<6;k++){
     V Arch(int x)=>q+new V(x*1.25f,2.34f*Cos(x*.2617994f),0);
     V a=Arch(k),b=Arch(k+1);
+    for(int s=-1;s<=1;s+=2){
+     V over=V.forward*(15.528f*s);
+     V l=(s<0?a:b)+over,r=(s<0?b:a)+over;
+     f.Quad(shopGlass,0x345264,new V(l.x,p.y+10.661f,l.z),l,new V(r.x,p.y+10.661f,r.z),r,1,1);
+     f.Beam(0,0x586879,l,new V(l.x,p.y+10.625f,l.z),.094f,.105f);
+    }
     var tilt=Q.Euler(0,0,Atan2(b.y-a.y,1.25f)*Rad2Deg);
     f.Box(k%5==1?shopGlass:industrialSheet,k%5==1?0x375066:0xDBE0DF,(a+b)/2+V.up*.194f,new V((b-a).magnitude+.078f,.187f,31.69f),tilt);
    }

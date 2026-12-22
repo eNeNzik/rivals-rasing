@@ -32,6 +32,8 @@ public partial class Rivals{
    float waterline=landform.Level(east,north);
    if(east<Shore(north))bg=sea;
    else if(waterline> -32&&waterline>=elevation-.48f)bg=Color.Lerp(C(0x0A5070),C(0x348497),Clamp01(1-(waterline-elevation)*.33f));
+   if(OnApron(XZ(east,north)))bg=C(0x58768A);
+   if(east>7170&&north< -2700&&east<7890&&north> -3410&&HaulGap(XZ(east,north))<8)bg=C(0x8F826C);
    if(Abs(east-Shore(north))<4)bg=Color.Lerp(grid,sea,.4f);
    if(y%100==0||x%100==0)bg=Color.Lerp(bg,grid,.066f);
    px[y*W+x]=bg;
