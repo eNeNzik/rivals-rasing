@@ -64,6 +64,9 @@ sealed partial class Host {
   bool mutual=q.leader==c.id;
   bool intrusion=b.offset<-.4f||b.trip.bending&&r.frustration>4;
   if(!mutual&&!intrusion)return;
+  // The coordinated pull-out owns the reverse decision for intersecting
+  // road guides. Do not cancel that manoeuvre in the same planning tick.
+  if(other.road!=b.road&&V.Dot(Dir(c.yaw),Dir(other.car.yaw))<-.55f)return;
   if(!intrusion&&other.car.id>c.id&&q.attempts==0&&
     CanBack(other.car,cars,Pos(other.car)-Dir(other.car.yaw)))return;
   if(other.backUp>0||!OrderReverse(b,cars,Math.Clamp(10-V.Distance(Pos(c),Pos(other.car)),1.4f,4.1f)))return;

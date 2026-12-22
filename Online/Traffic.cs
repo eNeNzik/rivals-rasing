@@ -128,17 +128,31 @@ sealed partial class Host {
   }
   bool waiting=leader!=null&&botsById.TryGetValue(leader.id,out var ahead)&&ahead.car==leader&&
     (ahead.approach.speedLimit<4||ahead.approach.node>=0&&ahead.approach.toGate<24);
+  Bot cross=null;
+  bool facing=!racing&&leader!=null&&leader.hp>0&&botsById.TryGetValue(leader.id,out cross)&&
+    cross.road!=b.road&&cross.car==leader&&V.Dot(Dir(c.yaw),Dir(leader.yaw))<-.55f;
   float spacing=Max(reach+1.2f,(racing?5.8f:civil?7.95f:7.71f)+r.cautious*.84f);
   if(waiting)spacing=reach+1.15f+r.cautious*.79f;
+  // Before two acute forks meet head-on, save enough room for a real
+  // steering arc. The car still behind its stop line yields to the exit.
+  if(facing)spacing=Max(spacing,reach+5.7f);
   if(speed<.15f&&c.speed<.3f&&gap<=8.2f)spacing=Max(spacing,gap);
   float braking=civil?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
-  if(b.trip.bending&&r.frustration<3)return;
-  if(!racing&&b.approach.node>=0&&!b.approach.inside&&
+  bool blockedFace=facing&&leader.speed<.4f&&cross.backUp<=0&&gap<15&&r.react>.23f&&c.speed<4;
+  if(blockedFace){
+   var other=cross.approach;
+   bool wait=b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4;
+   bool theyWait=other.node>=0&&!other.inside&&other.speedLimit<4;
+   if(wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id)return;
+   if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
+  }
+  if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
+  if(!racing&&!blockedFace&&b.approach.node>=0&&!b.approach.inside&&
     (b.approach.speedLimit<4||waiting||b.approach.toGate<b.approach.line+gap+5&&leader?.hp>0&&leader.id<0))return;
-  if(!racing&&waiting&&r.stopped<5)return;
+  if(!racing&&!blockedFace&&waiting&&r.stopped<5)return;
   if(b.passing&&gap>12&&b.clear+6<gap)return;
   if(r.react<((racing?.10f:civil?.27f:.18f)+r.cautious*.14f)&&gap>reach+1.35f)return;
   if(r.checking>r.now)return;
@@ -152,8 +166,8 @@ sealed partial class Host {
    }
   }
   if(last>=100)return;
-  if(!racing&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
-  if(!racing&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
+  if(!racing&&!blockedFace&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
+  if(!racing&&!blockedFace&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
     r.stopped<(r.fromMiddle?1.2f:4.6f+r.cautious))return;
   float length=last+7+Max(9,c.speed*1.25f);
   float seconds=TrafficPhysics.PassingTime(civil,c.speed,length,b.speed);
@@ -171,6 +185,7 @@ sealed partial class Host {
    Try(Math.Clamp(line+side*3.65f,-edge,edge));
    Try(side*edge);
    Try(side*b.road.width*.49f);
+   if(blockedFace){Try(Math.Clamp(line+side*3.1f,-edge,edge));Try(side*1.4f);}
    if(racing){Try(Math.Clamp(line+side*2.55f,-edge,edge));Try(side*.2f);}
   }
   if(best==float.MaxValue&&racing){

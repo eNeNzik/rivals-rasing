@@ -46,17 +46,21 @@ sealed partial class Host {
      if(V.Dot(f,exit)>-.4f||span<6)continue;
      var key=(item.node,next,side);
      float clear=clearance.GetValueOrDefault(key,8);
-     for(float x=5;x<=Min(56,Room(incoming,item.enter,-sign));x+=1.5f){
+     for(float x=5;x<=Min(92,Room(incoming,item.enter,-sign));x+=1.5f){
       V lane=incoming.At(item.enter-sign*x,sign,out var u,out _)+Right(u)*r.width*.49f;
       float s=Math.Clamp(V.Dot(lane-origin,exit),0,span);
       var onRoad=next.At(arm.enter+side*s,side,out var g,out _);
       s=Math.Clamp(s+V.Dot(lane-onRoad,g),0,span);
       V across=next.At(arm.enter+side*s,side,out g,out _)+Right(g)*next.path.width*.49f;
       if(V.DistanceSquared(lane,across)>15.21f)continue;
-      stop=Max(stop,x+5.5f);clear=Max(clear,s+4.5f);
+      stop=Max(stop,x+8.5f);clear=Max(clear,s+6);
      }
      clearance[key]=clear;
     }
+   }
+   foreach(var prev in r.options){
+    var room=(item.enter-prev.enter)*sign;
+    if(prev.node!=item.node&&room>15)stop=Min(stop,Max(12,room-12));
    }
    stopLines[(item,sign)]=stop;
   }
@@ -97,7 +101,7 @@ sealed partial class Host {
   int i=sign>0?lo:lo-1;
   if(i<0||i>=options.Length)return null;
   gap=(options[i].enter-j.metres)*sign;
-  return gap<87?options[i]:null;
+  return gap<160?options[i]:null;
  }
  // A two-phase selection considers every car from the same tick. Age wins
  // ties; a blocked exit must not monopolise the intersection indefinitely.
@@ -123,7 +127,7 @@ sealed partial class Host {
    }
    if(!a.inside){
     a.retry=Max(0,a.retry-dt);a.scan-=dt;
-    if(a.toGate>a.line+45)continue;
+    if(a.toGate>a.line+52)continue;
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
     if(a.scan<=0){
      float from=a.toGate-a.line+2;
@@ -140,7 +144,7 @@ sealed partial class Host {
   }
   foreach(var b in ai){
    var a=b.approach;
-   if(a.node<0||a.inside||a.toGate>a.line+45)continue;
+   if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
    bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road;
    bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&!junctions[a.node].Leaving();
