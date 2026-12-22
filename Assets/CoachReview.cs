@@ -40,6 +40,11 @@ public partial class Rivals {
    cameraMode=1;yield return null;
    ReviewCapture(name+"-seat");
    Walkaround(car,"sun"+name,true);
+   if(i==0||i==11){
+    weather=3;LightSetup();cameraMode=1;yield return null;
+    g.phase=.25f;g.Wipe(true,0,20);
+    ReviewCapture(name+"-rain");
+   }
    cameraMode=0;
   }
   ToGarage();

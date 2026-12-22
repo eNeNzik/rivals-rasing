@@ -93,6 +93,10 @@ public partial class Rivals {
     phase+=dt*(.87f+.42f*InverseLerp(0,46,speed));
     if(phase>=1)phase=wet?Repeat(phase,1):0;
     blade=Sin(phase*PI);blade*=blade;
+    if(local&&left){
+     V a=left.localPosition;
+     tint.SetVector("_Blade",new Vector4(blade,a.x,a.y,a.z));panels.SetPropertyBlock(tint);
+    }
     if(left)left.localRotation=Q.AngleAxis(-blade*61,axis*V.up);
     if(right)right.localRotation=Q.AngleAxis(-blade*60,axis*V.up);
    }

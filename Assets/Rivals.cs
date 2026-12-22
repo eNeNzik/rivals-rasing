@@ -310,7 +310,7 @@ public partial class Rivals : MonoBehaviour {
  void LateUpdate(){
   AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();Reflections();
 #if !RR_BOT
-  TagDepth();
+  DrawGrounding();TagDepth();
 #endif
   var t=cam.transform;
   if(!driving){
