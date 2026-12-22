@@ -214,6 +214,14 @@ sealed partial class Host {
   float braking=civil?9:racing?20:12;
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
+  // In a scattered two-wide pack, the leading car may be accelerating
+  // across our front corner. Its longitudinal speed is not usable room
+  // until both cars are aligned and the rear corner has cleared.
+  if(!racing&&!facing&&leader!=null&&leader.hp>0&&speed>.15f&&gap<reach+1.35f&&
+     (V.Dot(Dir(leader.yaw),Dir(c.yaw))<.89f||Abs(b.offset-line)>1.05f)){
+   b.limit=Min(b.limit,Max(0,(gap-reach-.55f)*1.6f));
+   return;
+  }
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
   // A lead car that just started accelerating is still clearing the lane.
   if(!racing&&speed>.35f&&r.react<.85f&&leader!=null&&V.Dot(Dir(leader.yaw),along)>.55f)return;
