@@ -23,13 +23,14 @@ public partial class Rivals {
   if(!screenTest)return;
   RenderTexture.ReleaseTemporary(screenTest);screenTest=null;Destroy(reviewImage);reviewImage=null;
  }
+ bool sampleBare;
  void ReviewCapture(string name,bool videoFrame=false,bool withHud=false){
   var old=RenderTexture.active;
   var target=cam.targetTexture;
   var cache=frame;
   try{
    frame=withHud?screenTest:null;
-   cam.targetTexture=screenTest;FlameLights();DrawGrounding();cam.Render();
+   cam.targetTexture=screenTest;FlameLights();DrawGrounding();if(!sampleBare)DrawWildland(cam);cam.Render();
    RenderTexture.active=screenTest;
    int w=screenTest.width,h=screenTest.height;
    reviewImage.ReadPixels(new Rect(0,0,w,h),0,0);

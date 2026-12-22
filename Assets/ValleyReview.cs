@@ -88,6 +88,23 @@ public partial class Rivals {
    yield return SetScene(p-axis*19,axis,0,12);
    Ensure(Penetration(p,axis,out _,out _,out _),"forest collision "+k);
    FrameAt(Ground(p-axis*16,2.43f),p+V.up*chosen.height*.45f,49);
+   if(k==6||k==0||k==4){
+    sampleBare=true;
+    ReviewCapture("bare"+k);
+    sampleBare=false;
+    var a=reviewImage.GetPixels32();
+    yield return null;
+    FrameAt(Ground(p-axis*16,2.43f),p+V.up*chosen.height*.45f,49);
+    ReviewCapture("proof"+k);
+    var b=reviewImage.GetPixels32();
+    int pixels=0;
+    for(int j=0;j<a.Length;j++)
+     if(Abs(a[j].r-b[j].r)+Abs(a[j].g-b[j].g)+Abs(a[j].b-b[j].b)>43)pixels++;
+    Debug.Log($"WOOD_PIXELS species={k} pixels={pixels}");
+    Ensure(pixels>a.Length*.029f,"missing forest in frame");
+    yield return null;
+    FrameAt(Ground(p-axis*16,2.43f),p+V.up*chosen.height*.45f,49);
+   }
    ReviewCapture("cultivar"+k);
    Ensure(treesInView>100,"vegetation submission");
    FrameAt(Ground(p-axis*5.9f,2.41f),p+V.up*chosen.height*.43f,60);

@@ -159,7 +159,6 @@ public partial class Rivals {
    greenery[k*3+lod]=new PlantDraw{mesh=m,material=paint};
   }
   Resources.UnloadAsset(resource);
-  Camera.onPreCull+=DrawWildland;
  }
 
  const int plot=48;

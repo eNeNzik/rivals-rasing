@@ -45,7 +45,7 @@ public partial class Rivals {
     var prev=RenderTexture.active;
     RenderTexture.active=frame;readback.ReadPixels(new Rect(636,356,8,8),0,0,false);RenderTexture.active=prev;
    }
-   for(int k=0;k<90;k++){cam.Render();yield return null;}
+   for(int k=0;k<90;k++){DrawWildland(cam);cam.Render();yield return null;}
    Drain();rendered=0;
    var result=new FrameReport{frames=n,preset=quality,weather=weather,cars=rivals.Count+commuters.Count,
     seed=seed,width=frame.width,height=frame.height,gcMarkersMs=collector!=null&&collector.isValid?0:-1};
@@ -62,7 +62,7 @@ public partial class Rivals {
     if(wrecked)throw new Exception("Benchmark driver wrecked");
     Ensure(float.IsFinite(loc.x+loc.z+actual),"benchmark finite");
     logic+=BenchTimer.GetTimestamp()-before;
-    cam.Render();yield return null;
+    DrawWildland(cam);cam.Render();yield return null;
     if(i==n-1)Drain();
     long stamp=BenchTimer.GetTimestamp();
     times[i]=(stamp-previous)*1000f/BenchTimer.Frequency;previous=stamp;

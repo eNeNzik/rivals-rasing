@@ -314,6 +314,7 @@ public partial class Rivals : MonoBehaviour {
   AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();Reflections();
 #if !RR_BOT
   FlameLights();DrawGrounding();TagDepth();
+  if(cam.enabled)DrawWildland(cam);
 #endif
   var t=cam.transform;
   if(!driving){

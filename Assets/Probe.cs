@@ -32,7 +32,7 @@ public partial class Rivals{
     cam.transform.position=center+(take==0?new Vector3(3,24,-15):new Vector3(-4,17,10));
     cam.transform.LookAt(center);cam.fieldOfView=54;
     var prev=RenderTexture.active;
-    cam.targetTexture=rt;cam.Render();cam.targetTexture=null;
+    cam.targetTexture=rt;DrawWildland(cam);cam.Render();cam.targetTexture=null;
     RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0);tex.Apply();RenderTexture.active=prev;
     File.WriteAllBytes(Path.Combine(folder,(count++).ToString("D4")+".jpg"),tex.EncodeToJPG(93));
    }
@@ -55,7 +55,7 @@ public partial class Rivals{
    else for(float age=0;age<.32f;age+=Time.unscaledDeltaTime){
     MoveWreck(burningVehicle,Mathf.Min(.05f,Time.deltaTime),Vector3.right,Vector3.back);yield return null;
    }
-   frame=RenderTexture.GetTemporary(width,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,Mathf.Max(1,QualitySettings.antiAliasing));cam.targetTexture=frame;cam.Render();cam.targetTexture=null; yield return null;
+   frame=RenderTexture.GetTemporary(width,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,Mathf.Max(1,QualitySettings.antiAliasing));cam.targetTexture=frame;DrawWildland(cam);cam.Render();cam.targetTexture=null; yield return null;
    yield return new WaitForEndOfFrame();
    var prev=RenderTexture.active;RenderTexture.active=frame;var tex=new Texture2D(width,720,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,width,720),0,0);tex.Apply();RenderTexture.active=prev;cam.targetTexture=null;RenderTexture.ReleaseTemporary(frame);frame=null;
    File.WriteAllBytes(Path.Combine(dir,name+".png"),tex.EncodeToPNG());Destroy(tex);
@@ -136,7 +136,7 @@ public partial class Rivals{
    var img=new Texture2D(1280,720,TextureFormat.RGB24,false);
    var prev=RenderTexture.active;
    Color32[] Capture(){
-    frame=rt;cam.targetTexture=rt;cam.Render();cam.targetTexture=null;
+    frame=rt;cam.targetTexture=rt;DrawWildland(cam);cam.Render();cam.targetTexture=null;
     RenderTexture.active=rt;img.ReadPixels(new Rect(0,0,1280,720),0,0);img.Apply();
     RenderTexture.active=prev;frame=null;return img.GetPixels32();
    }
