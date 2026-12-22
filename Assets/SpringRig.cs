@@ -39,7 +39,7 @@ public partial class Rivals {
    // On a genuine crest let the body and wheels fall until the road catches up.
    landing=MoveTowards(landing,0,dt*5);
    if(ds<.001f&&rise<.0001f)vertical=slopeSpeed;
-   bool lift=Abs(speed)>17&&ds>.024f&&vertical-vStep>1.04f&&run.y<expected-.002f;
+   bool lift=Abs(speed)>17&&ds>.024f&&vertical-vStep>1.04f&&run.y<vertical*dt-.002f;
    if(rise>0||lift){
     float before=rise;
     fallSpeed=vertical-vStep;

@@ -18,7 +18,7 @@ public partial class Rivals {
     strike=Max(strike,rig.landing);
    }
    smallest=Min(smallest,height);largest=Max(largest,height);
-   Ensure(strike>.15f&&rig.rise==0&&Abs(rig.bounce.value)<.0001f,"landing "+hz);
+   Ensure(strike>.15f&&rig.rise==0&&Abs(rig.bounce.value)<.0001f,"landing "+hz+" k="+strike+" peak="+height+" y="+rig.rise+" rebound="+rig.bounce.value);
    for(int j=0;j<hz;j++){
     float a=(float)j/hz;
     rig.Step(new V(0,0,64+a*(32-5*a)),new V(Sin(.53f*a),0,Cos(.53f*a)),32-10*a,dt,2.58f);
