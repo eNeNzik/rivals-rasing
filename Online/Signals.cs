@@ -172,6 +172,17 @@ sealed partial class Host {
     side=across+(b.lane-across)*Ease((s-b.clear)/6f);
    }
    var p=Ahead(b,s,out var f,out _)+Right(f)*side;
+   // A stopped car leaving a two-wide grid still occupies its actual
+   // pose. Sampling from the centre of its eventual lane can project
+   // the leading car back through a neighbour beside its rear wheel.
+   // Sweep from the bumper heading into the turn instead.
+   if(s<8&&!b.passing&&b.car.speed<1.5f&&b.response.stopped>.65f){
+    var nose=Dir(b.car.yaw);
+    if(V.Dot(nose,f)>.35f){
+     p=V.Lerp(Pos(b.car)+nose*s,p,Ease((s-1.5f)/6.5f));
+     f=Unit(V.Lerp(nose,f,Ease(s/5.5f)));
+    }
+   }
    if(SolidCar(p,f,spec)||FallenAt(p,f,spec.half,spec.width))return false;
    foreach(var c in nearby){
     if(c==b.car||c.parked||c.speed>2&&c.hp>0||V.DistanceSquared(Pos(c),p)>49||!Collision(c,b.car))continue;
