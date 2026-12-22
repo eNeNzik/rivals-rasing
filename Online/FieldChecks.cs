@@ -53,7 +53,7 @@ sealed partial class Host{
    int made=0;
    for(int k=0;k<4;k++){
     var b=pack[k];var c=b.car;
-    if(crossed[k]&&next[k]==path.gates.Length){made++;complete++;continue;}
+    if(crossed[k]&&next[k]==path.gates.Length&&b.checkpoint==next[k]){made++;complete++;continue;}
     if(c.hp<=0)wrecks++;
     else if(crossed[k])misses++;
     else delayed++;

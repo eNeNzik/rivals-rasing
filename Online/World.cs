@@ -9,7 +9,9 @@ sealed partial class Host {
   public readonly Reflex response=new();
   public RRCar car=new();
   public RRPath road;
-  public int index,sign=1,course,origin;
+  public int index,sign=1,course,origin,checkpoint=1;
+  public V? priorRacePose;
+  public bool AllGates=>road.gates!=null&&checkpoint==road.gates.Length;
   public float Breadth=>road.Breadth(index);
   public float lane,speed,offset,avoid,stuck;
   public bool passing;

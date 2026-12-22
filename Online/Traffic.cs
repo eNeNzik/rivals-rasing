@@ -367,9 +367,20 @@ sealed partial class Host {
   }
   // Use the shoulder for a genuine obstruction, never to overtake
   // another accelerating row on an otherwise open course.
-  if(best==float.MaxValue&&racing&&(leader==null||leader.hp<=0||leader.race!=c.race||speed<3&&r.react>.55f)){
-   Try(b.Breadth+1.6f);Try(-b.Breadth-1.6f);
-   Try(b.Breadth+3.6f);Try(-b.Breadth-3.6f);
+  if(best==float.MaxValue&&racing&&(leader==null||leader.hp<=0||leader.race!=c.race||
+      speed<3&&r.react>.55f&&(b.trip.metres>95||r.stopped>1.1f))){
+   // Prefer straddling the white line. Leave at least one tyre on
+   // pavement if a narrow opening is enough to get past.
+   Try(b.Breadth+.32f);Try(-b.Breadth-.32f);
+   if(b.road.gates is {Length:>1} gates&&b.checkpoint<gates.Length&&
+      b.trip.road.distance[gates[b.checkpoint]]-b.trip.metres<length+Max(15,c.speed*.84f)){
+    // A pass which would force the car to miss the gate cannot
+    // be completed in time. Follow until a safe line opens.
+    if(best==float.MaxValue)return;
+   }else{
+    Try(b.Breadth+1.6f);Try(-b.Breadth-1.6f);
+    Try(b.Breadth+3.6f);Try(-b.Breadth-3.6f);
+   }
   }
   if(best==float.MaxValue){
    // Right of way cannot help a driver whose own escape is blocked.

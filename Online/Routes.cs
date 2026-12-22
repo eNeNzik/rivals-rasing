@@ -32,6 +32,12 @@ sealed partial class Host {
   }
  }
  void AdvancePath(Bot b,V p){
+  // A normal course uses the same ordered, height-aware swept gates
+  // for people and AI. Shoulder excursions may not skip a checkpoint.
+  if(b.course!=0&&b.road.gates is {Length:>1}&&!b.AllGates){
+   if(b.priorRacePose is V from&&ThroughGate(b.car,b.road,b.checkpoint,from,p))b.checkpoint++;
+   b.priorRacePose=p;
+  }
   for(int count=0;count<12;count++){
    var road=b.road;var edge=Point(road,b.index);
    V segment=edge-Point(road,b.index-b.sign);
@@ -41,7 +47,7 @@ sealed partial class Host {
    if(next>=0&&next<road.x.Length){b.index=next;continue;}
    if(b.trip.bending){LeaveCorner(b);return;}
    if(b.car.race!=0){
-    if(games.TryGetValue(b.car.race,out var game))game.finished++;
+    if(b.AllGates&&games.TryGetValue(b.car.race,out var game))game.finished++;
     // A race can finish midway down a public road. Transfer by actual
     // position and heading so a loop cannot silently repeat forever.
     FreeDrive(b);
