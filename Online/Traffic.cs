@@ -258,7 +258,7 @@ sealed partial class Host {
    }
    return;
   }
-  bool waiting=leader!=null&&botsById.TryGetValue(leader.id,out var ahead)&&ahead.car==leader&&
+  bool waiting=leader?.hp>0&&botsById.TryGetValue(leader.id,out var ahead)&&ahead.car==leader&&
     (ahead.approach.speedLimit<4||ahead.approach.node>=0&&ahead.approach.toGate<24);
   Bot cross=null;
   bool facing=!racing&&leader!=null&&leader.hp>0&&botsById.TryGetValue(leader.id,out cross)&&
@@ -321,7 +321,20 @@ sealed partial class Host {
    }
   }
   if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
-  if(!racing&&!blockedFace&&b.approach.node>=0&&!b.approach.inside&&
+  var entry=b.approach;
+  // A closed gate must limit *movement*, but never prevent planning.
+  // Otherwise the wreck blocks entry and entry forbids a lane change.
+  bool bypass=!racing&&leader?.hp<=0&&entry.node>=0&&!entry.inside&&!entry.red&&
+   !b.trip.bending&&gap<17&&r.stopped>.37f&&entry.toGate<entry.line+23;
+  if(bypass&&entry.turning){
+   // The front axle cannot reach the turn-in point. Only abandon this
+   // turn if there is an actual through street past the junction.
+   if(DuplicateArm(b.trip.road,entry.node,b.sign)||
+      Room(b.trip.road,b.trip.metres,b.sign)<entry.toGate+entry.sharedLength+26)return;
+   SelectBranch(b,entry.node);entry.turning=false;entry.scan=0;
+   b.planIn=0;return;
+  }
+  if(!racing&&!blockedFace&&!bypass&&b.approach.node>=0&&!b.approach.inside&&
     (b.approach.speedLimit<4||waiting||b.approach.toGate<b.approach.line+gap+5&&leader?.hp>0&&leader.id<0))return;
   if(!racing&&!blockedFace&&waiting&&r.stopped<5)return;
   if(b.passing&&gap>12&&b.clear+6<gap)return;
@@ -339,7 +352,7 @@ sealed partial class Host {
   if(last>=100)return;
   if(civil&&!racing&&!b.passing&&!b.approach.inside&&
      !RRCrossing.PassWindow(b.approach.signal,r.now,b.approach.toGate-b.approach.line,last,c.speed))return;
-  if(!racing&&!blockedFace&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
+  if(!racing&&!blockedFace&&!bypass&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
   if(!racing&&!blockedFace&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
     r.stopped<(r.fromMiddle?1.2f:4.6f+r.cautious))return;
   float length=last+7+Max(9,c.speed*1.25f);
@@ -359,6 +372,7 @@ sealed partial class Host {
    best=cost;choice=candidate;
   }
   foreach(int side in (ReadOnlySpan<int>)[-1,1]){
+   if(bypass)Try(Math.Clamp(line+side*3.18f,-edge,edge));
    Try(Math.Clamp(line+side*3.65f,-edge,edge));
    Try(side*edge);
    Try(side*b.Breadth*.49f);
@@ -395,6 +409,7 @@ sealed partial class Host {
   if(gap<6.45f&&b.backUp<=0)return;
   Corridor(b,choice,length,seconds,gap,true);
   b.passing=true;b.avoid=choice;b.clear=last+6.3f;
+  if(bypass){entry.scan=0;entry.open=false;entry.speedLimit=0;}
   if(speed>1)b.clear+=speed*Min(seconds,4);
   b.limit=Min(b.speed,Max(3.6f,(gap-3)*.68f));
  }

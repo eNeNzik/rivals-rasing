@@ -338,7 +338,7 @@ sealed partial class Host {
    var a=b.approach;
    if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
-   bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road&&first.approach.node==a.node;
+   bool compatible=first!=null&&!first.passing&&!b.passing&&!first.approach.turning&&!a.turning&&first.road==b.road&&first.approach.node==a.node;
    bool clear=!a.red&&a.open&&a.retry<=0&&junctions[a.node].Blocking(b)==null;
    // A long approach can take several seconds to reach the turning
    // point. Share that time with one waiting follower from the same
