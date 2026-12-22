@@ -52,12 +52,26 @@ public partial class Rivals {
    }
   }
   home=1;
-  netCars=new[]{new RRCar{id=78,kind=0,door=GarageCount,x=garages[GarageCount-1].x,z=garages[GarageCount-1].z}};
-  online=true;for(int j=0;j<240&&doorHeight[GarageCount-1]<1;j++){OtherShutters();yield return null;}
-  Ensure(doorHeight[GarageCount-1]==1&&doorHeight[home]==0,"remote lift");
-  netCars=System.Array.Empty<RRCar>();online=false;
-  for(int j=0;j<240&&doorHeight[GarageCount-1]>0;j++){OtherShutters();yield return null;}
-  Ensure(doorHeight[GarageCount-1]==0,"remote close");
+  var arriving=new RRCar[]{new RRCar{id=78,kind=0,door=GarageCount,x=garages[GarageCount-1].x,z=garages[GarageCount-1].z}};
+  var nobody=System.Array.Empty<RRCar>();
+  foreach(int hz in new[]{24,60,144,360,600}){
+   int id=GarageCount-1;
+   void Motion(bool visit){
+    online=visit;netCars=visit?arriving:nobody;
+    float before=doorHeight[id];
+    for(int j=0;j<hz;j++){
+     OtherShutters(1f/hz);
+     Ensure((visit?1:-1)*(doorHeight[id]-before)>=0,"remote direction");
+     before=doorHeight[id];
+    }
+   }
+   Motion(true);
+   Ensure(doorHeight[id]==1&&doorHeight[home]==0,"remote lift");
+   // Own car and a second player using the same bay simultaneously.
+   LiftDoor(id,.86f);Motion(false);Ensure(doorHeight[id]==.86f,"own priority");
+   Motion(true);LiftDoor(id,0);Ensure(doorHeight[id]==1,"peer priority");
+   Motion(false);Ensure(doorHeight[id]==0,"remote close");
+  }
   Debug.Log("DEPOT_DOORS_PASS");
  }
 }

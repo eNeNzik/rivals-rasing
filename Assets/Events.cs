@@ -39,7 +39,7 @@ public partial class Rivals {
    int l=Clamp(j+(k%2==1?1:-1)*(k/2),1,n-2);V a=r.path[l],side=r.Side(l)*s;
    V site=Ground(a+side*(r.width+14));
    if(Clearance(site)<12||Reserved(site))continue;
-   garages[i]=site;doors[i]=Ground(a+side*(r.width+4.9f));exits[i]=a;
+   garages[i]=site;doors[i]=Ground(a+side*(r.width+4.9f));exits[i]=Ground(a+side*(r.width*.49f));
    Q yaw=Q.LookRotation(side);float deg=yaw.eulerAngles.y;
    BuildDepot(i,site,yaw);
    Block(site,"garage",9.55f,5.84f,deg);return;

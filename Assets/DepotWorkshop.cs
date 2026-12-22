@@ -69,7 +69,7 @@ public partial class Rivals {
   Wall(alloy,seal,0,roof,0,19.55f,.277f,11.58f);
   Wall(alloy,raw,0,roof+.161f,0,19.72f,.073f,11.7f);
   Wall(alloy,iron,0,5.62f,5.717f,19.36f,1.837f,.2f);
-  Wall(alloy,black,0,5.624f,5.859f,19.128f,1.643f,.123f);
+  Wall(alloy,alpine?0x3D312C:coastal?0x1C3D4B:black,0,5.624f,5.859f,19.128f,1.643f,.123f);
   Wall(alloy,black,0,4.675f,5.838f,19.686f,.243f,2.39f);
   Wall(neon,strip,0,4.756f,7.055f,19.61f,.071f,.086f);
   Wall(alloy,raw,0,4.57f,7.053f,19.62f,.079f,.08f);
@@ -81,13 +81,13 @@ public partial class Rivals {
   Lettering(shell,P(5.26f,5.63f,6.006f),front,depots[i].ToUpperInvariant(),Min(.626f,6.4f/depots[i].Length),neon,0x9FFEE4,.098f);
   // Glass-fronted reception opposite the two fixed workshop shutters.
   Wall(alloy,seal,-6.337f,2.404f,5.168f,5.316f,4.29f,.506f);
-  shell.Plane(portalGlass,0xAFBAC4,P(-6.333f,2.433f,5.434f),x*5.093f,V.up*3.919f,1,1,i*.16f);
+  shell.Plane(portalGlass,0xAFBAC4,P(-6.333f,2.433f,5.434f),x*5.093f,V.up*3.919f,1,1,i%2==0?8:4);
   for(int j=0;j<5;j++)Trim(alloy,iron,-8.88f+j*1.274f,2.41f,5.482f,.067f,4.02f,.098f);
   for(int j=0;j<3;j++)Trim(alloy,iron,-6.333f,.5f+1.9f*j,5.478f,5.162f,.063f,.088f);
   Trim(neon,strip,-6.333f,1.256f,5.512f,5.126f,.033f,.039f);
   Trim(alloy,raw,-6.151f,1.304f,5.56f,.061f,1.12f,.069f);
   for(int j=0;j<12;j++)Trim(alloy,stone,-6.336f,3.048f+j*.104f,5.592f,5.174f,.063f,.376f);
-  Wall(industrialSheet,0x384952,6.32f,1.814f,5.284f,5.66f,5.216f,.525f);
+  Wall(industrialSheet,alpine?0x614442:i%3==1?0x825248:i%3==2?0x396269:0x384952,6.32f,1.814f,5.284f,5.66f,5.216f,.525f);
   for(int j=0;j<13;j++)Trim(alloy,iron,6.282f,.03f+.336f*j,5.573f,5.65f,.045f,.069f);
   for(int j=0;j<4;j++){
    float a=4.32f+j*1.308f;
@@ -100,15 +100,81 @@ public partial class Rivals {
   for(int k=-1;k<=1;k+=2){
    V face=front*k;
    Lettering(shell,P(-7.41f,7.848f,4.922f-(k<0?.7f:0)),face,"G"+number,.939f,neon,strip,.119f);
-   Wall(alloy,iron,k*3.196f,7.264f,-1.75f,3.24f,1.057f,2.337f);
+  }
+  // The franchise keeps its sign and door colours. Roof, shopfront,
+  // detailing and construction reflect the regional building stock.
+  bool ridge=alpine||i==2||i==4||i==10;
+  bool monitor=!ridge&&(i==5||i==8||i==9);
+  bool sunDeck=!ridge&&!monitor&&(i==0||i==11||i==12);
+  if(ridge){
+   float h=alpine?3.4f:2.13f;
+   for(int s=-1;s<=1;s+=2){
+    var eave=P(10.12f*s,6.82f,0);var crown=P(0,6.82f+h,0);
+    V run=crown-eave;
+    shell.Box(alpine?industrialSheet:tileRoof,alpine?0xD9DEE3:0x9A573B,(eave+crown)*.5f,
+      new V(run.magnitude+.14f,.224f,12.312f),yaw*Q.Euler(0,0,-s*Atan(h/10.12f)*Rad2Deg));
+    V outer=P(10.12f*s,6.76f,6.18f),finial=P(0,6.76f+h,6.18f);
+    shell.Beam(alloy,stone,outer,finial,.163f,.192f);
+    fine.Tube(alloy,iron,P(10.09f*s,6.669f,-6.05f),P(10.09f*s,6.669f,6.15f),.119f,.119f);
+    float z=s*5.68f;
+    shell.Quad(cladding,stone,P(-s*9.92f,6.73f,z),P(0,6.8f+h,z),P(s*9.92f,6.73f,z),V.zero,19.84f,h,0,true);
+    for(int k=0;k<5;k++){
+     float a=k*1.697f+.485f;
+     float ht=h*(1-a/10.1f);
+     Wall(alloy,seal,a*s,6.73f+ht*.5f,5.79f,.145f,ht,.197f);
+     if(k>2)continue;
+     fine.Beam(alloy,seal,P(a*s,6.78f,5.812f),P((a+1.685f)*s,6.74f+h*(1-(a+1.685f)/10),5.812f),.134f,.145f);
+    }
+   }
+   Wall(alloy,black,0,6.852f+h,0,.394f,.252f,12.58f);
+  }else if(monitor){
+   for(int j=-1;j<=1;j++){
+    float a=j*6.44f;
+    Wall(clay,stone,a,7.2f,0,6.346f,.844f,11.14f);
+    shell.Box(industrialSheet,iron,P(a,8.529f,0),new V(6.51f,.252f,11.76f),yaw*Q.Euler(0,0,16));
+    Wall(alloy,black,a+2.951f,8.071f,0,.342f,2.672f,11.15f);
+    for(int s=-1;s<=1;s+=2){
+     float z=5.59f*s;
+     shell.Quad(shopGlass,0x739CAB,P(a-s*3.08f,7.411f,z),P(a+3.08f,9.43f,z),P(a+s*3.08f,7.411f,z),V.zero,6.16f,2.01f,0,true);
+     for(int k=1;k<=5;k++)Trim(alloy,black,a-3.02f+k,7.464f+k*.159f,z+s*.05f,.092f,.324f*k,.117f);
+    }
+   }
+  }else if(sunDeck){
+   for(int j=-3;j<=3;j++){
+    float a=j*2.704f;
+    shell.Box(shopGlass,0x253542,P(a,7.58f,1.73f),new V(2.6f,.191f,5.74f),yaw*Q.Euler(-13,0,0));
+    for(int s=-1;s<=1;s+=2){
+     Wall(alloy,iron,a+s*1.214f,7.49f,-.931f,.095f,1.531f,.114f);
+     fine.Beam(alloy,raw,P(a+1.302f*s,8.26f,-1.071f),P(a+1.302f*s,6.981f,4.555f),.098f,.139f);
+    }
+    for(int k=0;k<5;k++)Trim(alloy,0x5D737C,a,8.015f-k*.244f,.067f+k*1.052f,2.51f,.041f,.039f);
+   }
+  }
+  if(!ridge&&!monitor)for(int k=-1;k<=1;k+=2){
+   float z=sunDeck?-3.476f:-1.75f;
+   Wall(alloy,iron,k*3.196f,7.264f,z,3.24f,1.057f,2.337f);
    for(int l=0;l<2;l++){
-    V centre=P(k*3.196f+l*1.408f-.704f,7.8f,-1.75f);
+    V centre=P(k*3.196f+l*1.408f-.704f,7.8f,z);
     fine.Disc(alloy,seal,centre,x,-front,.6f,18);
     for(int j=-4;j<5;j++){
      float len=Sqrt(.36f-j*j*.0144f);
      fine.Beam(alloy,raw,centre+V.up*.031f+x*.12f*j-front*len,centre+V.up*.031f+x*.12f*j+front*len,.027f,.032f);
     }
    }
+  }
+  // Alloy and tyre display fixed to the front glazing.
+  for(int j=0;j<4;j++){
+   V hub=P(-8.236f+1.269f*j,2.035f,5.683f);
+   fine.Tube(alloy,0x14191B,hub-front*.116f,hub+front*.106f,.439f,.439f,24);
+   fine.Tube(alloy,j==2?0xDDB27B:raw,hub+front*.101f,hub+front*.144f,.329f,.317f,20);
+   hub+=front*.15f;
+   fine.Disc(alloy,black,hub,x,V.up,.281f,20);
+   int count=j==1?8:j==3?6:5;
+   for(int k=0;k<count;k++){
+    float ang=k*2*PI/count+i*.63f;
+    fine.Beam(alloy,j==2?0xC99A5B:cream,hub,hub+.3f*(x*Cos(ang)+V.up*Sin(ang)),.055f,.052f);
+   }
+   fine.Disc(alloy,iron,hub+front*.045f,x,V.up,.075f,12);
   }
   // Actual workshop depth and ceiling lights remain visible as the
   // sectional door rises. Nothing in the centre intrudes on the lane.
@@ -199,7 +265,7 @@ public partial class Rivals {
    panel.localScale=new V(1,(b-a).magnitude/BayPanel,1);a=b;
   }
  }
- void OtherShutters(){
+ void OtherShutters(float dt){
   System.Array.Clear(occupiedDoor,0,GarageCount);
   if(online&&driving)foreach(var c in netCars){
    if(c.id==userId||c.parked||c.kind!=0||c.door<1||c.door>GarageCount)continue;
@@ -209,7 +275,7 @@ public partial class Rivals {
   for(int i=0;i<GarageCount;i++){
    float h=otherLift[i];
    if(h==0&&!occupiedDoor[i])continue;
-   otherLift[i]=MoveTowards(h,occupiedDoor[i]?1:0,Time.unscaledDeltaTime*1.33f);
+   otherLift[i]=MoveTowards(h,occupiedDoor[i]?1:0,dt*1.33f);
    AdjustDoor(i,Max(ownLift[i],SmoothStep(0,1,otherLift[i])));
   }
  }
