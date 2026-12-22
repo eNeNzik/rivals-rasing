@@ -126,7 +126,7 @@ sealed partial class Host {
       other.road!=b.road||other.sign!=b.sign||other.passing||
       Abs(other.lane-b.lane)>.9f||V.Dot(o.front,along)<.25f)continue;
    float adjacent=Abs(o.side-b.lane);
-   if(Max(outside,adjacent)<.65f)continue;
+   if(outside<1.1f||o.ahead<0&&o.speed<.35f)continue;
    float stagger=outside>adjacent+.45f?3.7f:adjacent>outside+.45f?-3.7f:0;
    float delta=o.ahead+stagger;
    if(delta<0){
