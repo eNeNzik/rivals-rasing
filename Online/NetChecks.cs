@@ -256,8 +256,22 @@ static partial class NetChecks {
    Check(picture.cars.Length==1&&picture.cars[0] is {id:993,hp:0,warp:3}&&picture.cars[0].friend==flag,"frame isolation, wreck HP, interest and friendship "+flag);
   }
  }
+ static void RestTraffic(){
+  var watcher=new Peer{p=new(),driving=true};
+  var b=new FrameBatch();
+  var wreck=new RRCar{id=-17,hp=0,kind=2,wear="L3R4",burnUntil=20,x=64,z=85,yaw=45,name="Coast"};
+  int bytes=0,rows=0;
+  for(int i=0;i<400;i++){
+   b.Begin();b.Add(wreck);
+   var data=b.Build(watcher,i/20d,3,0,0,false,false);
+   var p=JsonSerializer.Deserialize<RRPacket>(data.Bytes.AsSpan(0,data.Length),Wire.Json);
+   rows+=p.cars.Length;bytes+=data.Length;data.Release();
+  }
+  Console.WriteLine($"WRECK_STREAM frames=400 rows={rows} bytes={bytes}");
+  Check(rows<=2,"send resting wreck by change and survey only");
+ }
  public static async Task Run(){
-  await CheckBacklog();
+  await CheckBacklog();RestTraffic();
   var folder=Path.Combine(Path.GetTempPath(),"ValdoriaTest-"+Guid.NewGuid().ToString("N"));
   Directory.CreateDirectory(folder);Directory.SetCurrentDirectory(folder);
   var opt=new Options{port=0,bind="127.0.0.1",maxPlayers=0,civilians=5,racers=2};
