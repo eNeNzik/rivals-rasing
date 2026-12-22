@@ -319,7 +319,7 @@ public partial class Rivals : MonoBehaviour {
   PositionLens();
   Reflections();
 #if !RR_BOT
-  FlameLights();DrawGrounding();TagDepth();OtherShutters(Time.unscaledDeltaTime);
+  StudioLights();FlameLights();DrawGrounding();TagDepth();OtherShutters(Time.unscaledDeltaTime);
   if(cam.enabled)DrawWildland(cam);
 #endif
  }

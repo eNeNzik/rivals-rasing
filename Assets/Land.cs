@@ -63,29 +63,9 @@ public partial class Rivals : MonoBehaviour {
  }
  void Garage(){
   root=studio=new GameObject("Hangar 07").transform;
-  Part("59616B/Concrete",new V(0,-.11f,0),new V(45,.2f,45));
-  for(int s=0;s<4;s++){
-   Q rot=Q.Euler(0,s*90,0);
-   Part("273345/Concrete",rot*new V(0,4,12),new V(25,8,.25f),s*90);
-   for(int j=-10;j<=10;j+=4){
-    Part("192234",rot*new V(j,4,11.5f),new V(.34f,8,.52f),s*90);
-    Part("82E6FF/light",rot*new V(j,3,11.21f),new V(.075f,5.3f,.04f),s*90);
-    for(int i=0;i<9;i++) Part("324258",rot*new V(j+2,i*.42f+.2f,11.7f),new V(3.7f,.036f,.1f),s*90);
-   }
-   Part("FFC456/light",rot*new V(0,.25f,11.1f),new V(23,.06f,.07f),s*90);
-   Part("CBD9E0",rot*new V(0,.002f,3.7f),new V(7.48f,.008f,.057f),s*90);
-  }
-  for(int j=-7;j<=7;j++){
-   Part("101A29",new V(j*1.5f,6.3f,0),new V(.25f,.3f,24));
-   Part("E2FAFF/light",new V(j*1.5f,6.1f,0),new V(.12f,.04f,19));
-   for(int s=-1;s<=1;s+=2)Part("F4A742",new V(s*3.34f,.006f,j*.45f),new V(.25f,.012f,.16f),-30);
-  }
-  for(int i=0;i<100;i++){
-   var r=Q.Euler(0,3.6f*i,0);
-   Part(i%5==0?"FAD86B/light":"C0CDD5",r*new V(0,.015f,3),new V(.15f,.016f,i%5==0?.14f:.033f),i*3.6f);
-  }
-  pipe=Rings(28,new[]{-.5f,-.5f,.5f,.5f},new[]{0,.5f,.5f,0},0);
-  ServiceBays();PitDecor();Flush();
+#if !RR_BOT
+  PitDecor();
+#endif
  }
  const int N=1200;
  V[] road=new V[N]; float[] dist=new float[N+1];

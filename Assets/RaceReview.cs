@@ -92,7 +92,7 @@ public partial class Rivals {
   for(int i=0;i<17600&&racing&&!wrecked;i++){
    ChoosePace(ref cursor,out float gas,out float yaw,out _);
    AdvanceLoose(dt);DriveFrame(dt,gas,yaw,false,false);
-   goFlash=Max(0,goFlash-dt);
+   goFlash=Max(0,goFlash-dt);tipTime-=dt;
    if(checkpoint>old){
     if(old==1||old==12)after=1.37f;
     Debug.Log($"FILM_CROSS {old} speed={actual*3.6f:F1} hp={1-damage:F3} time={elapsed:F3}");
@@ -105,7 +105,7 @@ public partial class Rivals {
   }
   Ensure(finished&&passed&&checkpoint>Current.gates,"live race finish "+checkpoint);
   for(int i=0;i<116;i++){
-   resultTime-=dt;FindSites();AdvanceLoose(dt);
+   resultTime-=dt;tipTime-=dt;FindSites();AdvanceLoose(dt);
    DriveFrame(dt,actual>2?-1:0,0,false,false);
    yield return null;RecordFrame();
   }

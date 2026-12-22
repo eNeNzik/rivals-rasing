@@ -54,5 +54,8 @@ public partial class Rivals{
   down=Input.GetMouseButton(0);if(Input.GetMouseButtonDown(0))pressStart=pointer; if(Input.GetMouseButtonUp(0)&&(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked||online||netPage>0)){clicking=true;DrawUI();clicking=false;}
  }
  void OnDestroy(){
+#if !RR_BOT
+  ReleaseFloor();
+#endif
   SaveClaim();CloseLink();Camera.onPostRender-=PaintScreen;if(plateInk)Destroy(plateInk);}
 }
