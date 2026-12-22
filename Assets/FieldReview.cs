@@ -32,6 +32,13 @@ public partial class Rivals{
    FrameAt(AtPaving(f.At(-6,-f.length+1),3.47f),AtPaving(f.At(10,3),.58f),41);
    ReviewCapture("sunset"+i);
   }
+  Ensure(dairy.Count>7&&silos>=5&&orchardCount>345&&bales>40&&mills.Count>16,"farming coverage");
+  V top=mills[3];
+  yield return SetScene(top-V.up*36,V.forward,0);
+  FrameAt(top+new V(-49,6,28),top-V.up*5,51);
+  ReviewCapture("mill0");
+  scenicClock+=.66;
+  ReviewCapture("mill1");
   foreach(V p in dairy){
    yield return SetScene(p,V.right,0,14);
    FrameAt(AtPaving(p+XZ(26,-37),17),p+V.up*3,54);

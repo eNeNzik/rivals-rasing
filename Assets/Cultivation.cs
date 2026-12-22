@@ -42,7 +42,7 @@ public partial class Rivals{
    if(!FarmAccess(p,6.38f)||Ploughed(p,10.37f)||OccupiedPlot(p,4.17f))return false;
    float y=Height(p.x,p.z);
    low=Min(low,y);high=Max(high,y);
-   if(high-low>21||Up(p).y<.979f)return false;
+   if(high-low>31||Up(p).y<(plot.crop==1?.942f:.965f))return false;
   }
   int id=rows.Count;
   Insert(farms,id,plot.center,plot.half+plot.length+17);
@@ -106,8 +106,9 @@ public partial class Rivals{
   V p=StreetAt(road,distance,1,out V along,out _);
   V outwards=V.Cross(V.up,along)*side;
   float half=41.4f+seed%23,length=crop==4?25.3f+seed%8:36.1f+seed%29;
-  for(int attempt=0;attempt<3;attempt++){
-   float setback=road.width+10+(attempt==1?22:attempt==2?16:0);
+  for(int attempt=0;attempt<6;attempt++){
+   float setback=road.width+10+(attempt==1?22:attempt==2?14:attempt==3?68:attempt==4?115:attempt==5?38:0);
+   if(attempt==3){half=31+seed%8;length=24.93f+seed%16;}
    var focus=p+outwards*(length+setback);
    var lot=new Furrow(focus,outwards,half,length,crop);
    if(LayField(lot)){
@@ -116,7 +117,7 @@ public partial class Rivals{
      LayField(new Furrow(focus+outwards*(length*2+13),outwards,half,length,crop==1?3:crop==4?2:0));
     return;
    }
-   half*=.77f;length*=.83f;
+   half*=.801f;length*=.827f;
   }
  }
  void Agriculture(){
@@ -128,7 +129,7 @@ public partial class Rivals{
     int sign=(seed%2)*2-1;
     int type=seed%4==1?(crop+1)%6:seed%6==0?5:crop;
     SeedField(r,m,sign,type,seed+113);
-    if(seed%9<4)SeedField(r,m+26,-sign,(type+3)%6,seed+73);
+    if(seed%9<6)SeedField(r,m+26,-sign,(type+3)%6,seed+73);
    }
   }
   // Olive groves on the southern ebb, grains on the flat western
@@ -148,6 +149,7 @@ public partial class Rivals{
    var a=villages[i];if(i==3||i==9||i==10)continue;
    OrchardRoad(a.street,i==12?1:i==11?3:i%6,147,85);
   }
+  Steadings();
   int[] totals=new int[6];
   float area=0;
   foreach(var f in rows){totals[f.crop]++;area+=f.half*f.length*.0004f;}
@@ -205,13 +207,15 @@ public partial class Rivals{
     tri.Add(start);tri.Add(start+2);tri.Add(start+1);
     tri.Add(start+2);tri.Add(start+3);tri.Add(start+1);
    }
-   int cards=lod==0?i==1?3:6:2;
+   int cards=lod==0?i==1?3:7:i==1||i==3?2:4;
    for(int j=0;j<cards;j++){
     float x=(j-(cards-1)*.5f)/(cards-1)*(i==1?.135f:i==3?.502f:.896f);
-    Row(x,0,1.13f,Sin(j*7)*.177f,.978f+Cos(j*3)*.08f,j%2==0?0xC7C5BA:0xB6B0AA);
+    float angle=i==0||i==2?.364f:.143f;
+    Row(x,Sin(4.6f*j)*.038f,1.24f,Sin(j*7)*angle,.931f+Cos(j*3)*.084f,
+      i==0?j%2==0?0x989582:0x817B68:i==3?0xB6AE91:j%2==0?0xBFBAB1:0xB6B0AA);
    }
    for(int j=0;j<(lod==0?3:1);j++)
-    Row(.026f,lod==0?(j-1)*.317f:0,i==1?.366f:i==3?.794f:1.135f,1.546f,.94f,0xC8BEA4);
+    Row(.026f,lod==0?(j-1)*.317f:0,i==1?.366f:i==3?.794f:1.135f,1.546f,.94f,i==0?0x948461:0xB9B59E);
    m.SetVertices(v);m.SetNormals(normal);m.SetColors(dye);m.SetUVs(0,st);m.SetTriangles(tri,0);
    m.bounds=new Bounds(V.up*.48f,new V(2.12f,2.413f,2.17f));m.UploadMeshData(true);
    var coat=new Material(shader){enableInstancing=true,mainTexture=art};
@@ -242,10 +246,14 @@ public partial class Rivals{
    for(int i=i0;x0+i*spacing<Min(f.half-1.78f,a+35);i++)for(int j=j0;z0+j*row<Min(f.length-1.736f,b+35);j++){
     V p=f.At(x0+i*spacing,z0+j*row);
     if(p.x<plot*x||p.x>=plot*(x+1)||p.z<plot*z||p.z>=plot*(z+1))continue;
-    p=AtPaving(p);
     int seed=StableLot(p,9);
-    float bend=f.crop==1?.046f:.423f;
-    group.Add(new Plant(p,f.crop+17,h*(.91f+seed%17*.01f),row,yaw+((seed>>7)%17-8)*bend));
+    if(f.crop!=1){
+     p+=f.axis*(seed%19-9)*.026f;
+     p+=f.across*((seed>>6)%15-7)*(f.crop==3?.008f:.016f);
+    }
+    p=AtPaving(p);
+    float bend=f.crop==1?.046f:f.crop==3?1.237f:3.1f;
+    group.Add(new Plant(p,f.crop+17,h*(.874f+seed%17*.014f),row*(f.crop==0||f.crop==2?1.095f:1),yaw+((seed>>7)%17-8)*bend));
    }
   }
  }

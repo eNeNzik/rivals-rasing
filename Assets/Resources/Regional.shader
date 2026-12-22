@@ -83,7 +83,12 @@ Shader "Valdoria/Regional terrain" {
     float3 vegetation=leaf*pigment*(.92+.093*strip);
     float trough=(crop==1?.923:crop==3?.608:crop==4?.418:.175);
     float3 farView=lerp(vegetation,tilth,trough*ridge);
-    float3 nearView=lerp(tilth*(.776+ridge*.33),vegetation,fallow*.89);
+    float3 nearView=lerp(tilth*(.776+ridge*.33),vegetation,fallow*.89+step(crop,.5)*.237);
+    if(crop==0)nearView=lerp(nearView,farView,smoothstep(21,84,dist)*.713);
+    if(crop>=4&&crop<5)nearView=lerp(nearView,vegetation,.34);
+    float vergeNoise=rrNoise(p*.78).y;
+    amount*=smoothstep(-.617,.025,d+vergeNoise*.44);
+    bank*=.85+.15*smoothstep(.08,.342,abs(frac((q.y+shape.y)*.147)-.5));
     float3 soil=lerp(nearView,farView,fade);
     return lerp(baseColor,lerp(tilth,soil,bank),amount);
    }

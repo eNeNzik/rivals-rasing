@@ -31,6 +31,7 @@ public partial class Rivals{
   }
   NearTrunks();
 #if !RR_BOT
+  scenicClock+=Time.deltaTime;
   Understory();
 #endif
  }

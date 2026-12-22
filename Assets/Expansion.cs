@@ -40,18 +40,6 @@ public partial class Rivals{
    Street(6,p+XZ(-2*d,d),p+XZ(-2.5f*d,2.2f*d),p+XZ(-d,2.5f*d),p+XZ(0,2*d));
   }
  }
- void Mill(V p){
-  if(InBore(p,26))return;
-  if(Clearance(p)<8)return;
-  p=Ground(p,-1);Block(p,"mill",1.16f);
-  V top=p+V.up*35;Rod("DDE5E4",p,top,2.31f);
-  Part("CACCD0",top,new V(3.9f,2.1f,2.2f));
-  for(int i=0;i<3;i++){
-   V blade=Q.Euler(i*120+21,0,0)*V.up;
-   Rod("EBEADA",top-V.right*2,top-V.right*2+blade*16,.88f,cube);
-   Rod("E96D55",top-V.right*2+blade*16,top-V.right*2+blade*17,.83f,cube);
-  }
- }
  void Districts(){
   var state=R.state;R.InitState(7694);
   for(int id=0;id<suburbs.Length;id++){

@@ -65,6 +65,20 @@ public partial class Rivals {
     tri.Add(start);tri.Add(start+1+(j+1)%edges);tri.Add(start+1+j);
    }
   }
+  public void Tube(int mat,int c,V start,V end,float r1,float r2,int edges=14,bool caps=true){
+   V axis=(end-start).normalized;
+   if(axis.sqrMagnitude<.5f)return;
+   V x=V.Cross(axis,Abs(axis.y)>.97f?V.right:V.up).normalized,y=V.Cross(axis,x);
+   float leg=(end-start).magnitude;
+   for(int j=0;j<edges;j++){
+    float a=2*PI*j/edges,b=2*PI*(j+1)/edges;
+    V s=x*Cos(a)+y*Sin(a),t=x*Cos(b)+y*Sin(b);
+    Quad(mat,c,start+s*r1,start+t*r1,end+s*r2,end+t*r2,leg,2*PI*r1/edges);
+   }
+   if(!caps)return;
+   if(r1>.002f)Disc(mat,c,start,x,y,r1,edges);
+   if(r2>.002f)Disc(mat,c,end,-x,y,r2,edges);
+  }
   public Mesh Finish(string name){
    if(xyz.Count==0)return null;
    var m=new Mesh{name=name};
