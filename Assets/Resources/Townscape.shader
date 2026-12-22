@@ -30,6 +30,28 @@ Shader "Valdoria/Townscape"{
    float4 color:COLOR;
    UNITY_VERTEX_INPUT_INSTANCE_ID
   };
+  float _RRFoamTime;
+  // Wind is defined at the point in world space. Trim, reflections and
+  // the sun shadow therefore animate around the same attached edge.
+  void flutter(inout corner v){
+   if(v.tex.z==47)v.vertex.x+=v.tex.w*.079*sin(_RRFoamTime*15+unity_ObjectToWorld._m23*.456);
+   if(v.tex.z==45||v.tex.z==46){
+    float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+    float x=v.tex.w;
+    float t=_RRFoamTime*(1+.38*_Rain);
+    float phase=dot(p.xz,float2(.292,.157));
+    float gust=sin(phase-t*1.193)*.67+sin(phase*2.513-t*2.47)*.36;
+    float3 delta;
+    if(v.tex.z==45){
+     delta=float3(.093+.083*gust,.118*gust+.044*sin(phase*4.29-t*5.13),.052*gust);
+    }else{
+     float wave=phase+t*5.18-x*7.824;
+     delta=float3(-.127*gust,.129*gust+.047*sin(wave*1.17),.314*sin(wave)+.167*sin(wave*1.501));
+     v.normal=normalize(v.normal+float3(cos(wave)*.724*x,.192*x*gust,0)*sign(v.normal.z));
+    }
+    v.vertex.xyz+=mul((float3x3)unity_WorldToObject,delta*(x*(.513+.487*x))*(.853+.693*_Rain));
+   }
+  }
   float townFade(float d){
    float end=_Cut>1.5?_RRTownRange.z:_Cut>.5?_RRTownRange.y:_RRTownRange.x;
    return 1-smoothstep(.867,1,d/max(end,1));
@@ -59,6 +81,7 @@ Shader "Valdoria/Townscape"{
    };
    townPixel vs(corner v){
     UNITY_SETUP_INSTANCE_ID(v);
+    flutter(v);
     townPixel o;
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     float3 origin=unity_ObjectToWorld._m03_m13_m23;
@@ -252,6 +275,17 @@ Shader "Valdoria/Townscape"{
      color*=tex2D(_CityPosters,(cell+.006+uv*.988)*.25).rgb;
      glow+=rrSquare(color)*i.uv.w*(.047+dusk*.719);
      gloss=.081;
+    }else if(k==44||k==46){
+     float fiber=rrNoise(p.xz*183+p.y*64).z-.5;
+     float weave=sin(g.x*544)*sin(g.y*412);
+     color*=.923+.078*variation.x+(.062*weave+fiber*.166)*(1-smoothstep(2,13,dist));
+     if(k==46)color*=.92+.08*sin(i.uv.w*13-_RRFoamTime*5.18);
+     gloss=.02+.11*_Rain;
+    }else if(k==45){
+     color*=.803+.253*i.uv.w+.144*variation.g;
+     float ray=saturate(dot(-n,l));
+     glow=rrSquare(color)*rrSquare(_RRSolar.rgb)*(.164+.281*ray);
+     gloss=.036+_Rain*.14;
     }else if(k==43){
      gloss=.214;
      glow=hot*saturate(dusk-.39)*.159;
@@ -296,7 +330,7 @@ Shader "Valdoria/Townscape"{
    #pragma fragment ps
    struct stage{V2F_SHADOW_CASTER;};
    stage vs(corner v){
-    UNITY_SETUP_INSTANCE_ID(v);stage o;
+    UNITY_SETUP_INSTANCE_ID(v);flutter(v);stage o;
     TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
     return o;
    }

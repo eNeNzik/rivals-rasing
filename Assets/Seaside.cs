@@ -35,7 +35,7 @@ public partial class Rivals {
   }
 #endif
  }
- Mesh cloth,leaf,shade;
+ Mesh cloth;
  Mesh Woven(int rows,int cols,System.Func<float,float,V> point){
   var v=new V[(rows+1)*(cols+1)];var ix=new int[rows*cols*6];int t=0;
   for(int i=0;i<=rows;i++)for(int j=0;j<=cols;j++){
@@ -45,55 +45,8 @@ public partial class Rivals {
   }
   var m=new Mesh{vertices=v,triangles=ix};m.RecalculateNormals();return m;
  }
- void Palm(V q,float h,float yaw){
-  q=Ground(q,-.31f);
-  if(Clearance(q)<3||Reserved(q))return;
-  Block(q,"palm",.26f);
-  V dir=Q.Euler(0,yaw,0)*V.forward;
-  V top=q;
-  for(int k=1;k<=11;k++){
-   float u=k/11f;V p=q+V.up*(h*u)+dir*(u*u*h*.138f);
-   Rod(k%2==0?"84502F/Stone":"9E6744/Stone",top,p,.44f-.2f*u);top=p;
-  }
-  for(int k=0;k<17;k++){
-   float scale=(.87f+.23f*Sin(k*5.3f))*h*.147f;
-   Part(k%3==0?"527D38":k%3==1?"275A39":"658C38",top+V.up*k*.023f,new V(scale,scale*(k<8?1:.34f),scale),yaw+k*137,leaf);
-  }
-  for(int k=0;k<3;k++)Part("79532D",top+Q.Euler(0,k*120,0)*V.forward*.195f-V.up*.17f,new V(.155f,.274f,.156f),yaw,broad);
- }
- void BeachSet(V p,string c,float a){
-  // The umbrella, two loungers and towels share one knock-down base.
-  Flush();p=Ground(p,-.1f);int id=barriers.Count;
-  Block(p,"loungers",1.25f,1.53f);
-  if(id==barriers.Count)return;
-  Transform baseObj=new GameObject("Loungers").transform;baseObj.SetParent(world,false);baseObj.position=p;
-  var group=new GameObject("Fabric").transform;group.SetParent(baseObj,true);root=group;
-  Parasol(p,c,a);Flush();root=world;
-  loose[id]=new Prop{t=baseObj,basePos=p,rest=Q.identity};
- }
- void Parasol(V p,string c,float a){
-  p=Ground(p,-.14f);V tip=p+V.up*2.79f;
-  Rod("B27D43",p,tip,.058f);
-  for(int j=0;j<12;j++){
-   Part(j%2==0?c:"FFF2DA",tip,V.one,a+j*30,shade);
-   Rod("E3DDC9",tip,tip+Q.Euler(0,a+j*30,0)*new V(0,-.534f,1.86f),.019f);
-  }
-  Part("F7EACC",tip,new V(.08f,.14f,.08f),0,broad);
-  for(int k=-1;k<=1;k+=2){
-   V u=Ground(p+XZ(-.54f,k*1.1f),.16f);
-   for(int sign=-1;sign<=1;sign+=2){
-    V side=V.forward*sign*.354f;
-    Rod("F1EBDA",u+side-V.right*1.03f,u+side+V.right*.56f,.057f,cube);
-    Rod("F1EBDA",u+side+V.right*.37f,u+side+V.right*.925f+V.up*.53f,.057f,cube);
-    for(int j=-1;j<=1;j+=2)Rod("EDF0ED",u+side+V.right*j*.46f,u+side+V.right*j*.59f-V.up*.37f,.054f,cube);
-   }
-   Part("F9E9CD",u-V.right*.31f,new V(1.405f,.086f,.68f));
-   Rod(c,u+V.right*.396f,u+V.right*.919f+V.up*.521f,.65f,plank);
-   Part(c,u-V.right*.42f+V.up*.05f,new V(.79f,.024f,.54f));
-  }
- }
- Mesh plank;
  void Hammock(V p,float a){
+  if(!Vacant(p,2.55f)||HarbourLimit(p,3))return;
   p=Ground(p);V dir=Q.Euler(0,a,0)*V.right;
   for(int k=-1;k<=1;k+=2){
    V end=p+dir*k*2.22f;
@@ -107,7 +60,7 @@ public partial class Rivals {
  }
  void Cabana(V p,float yaw,string c){
   p=Ground(p);Q q=Q.Euler(0,yaw,0);
-  if(Clearance(p)<7||Reserved(p))return;
+  if(!Vacant(p,3.87f)||HarbourLimit(p,4))return;
   Block(p,"cabana",2.15f,1.74f,yaw);
   void B(string mat,float x,float y,float z,float w,float h,float d){
    Part(mat,p+q*new V(x,y,z),new V(w,h,d),yaw);
@@ -128,54 +81,74 @@ public partial class Rivals {
  }
  Transform[] school=new Transform[24];
  void Resort(){
-  shade=Woven(7,7,(t,u)=>{
-   float a=u*PI/6;return new V(1.86f*t*Sin(a),-.54f*Pow(t,1.52f)-.121f*Sin(PI*u)*Pow(t,7),1.86f*t*Cos(a));
-  });
-  leaf=Woven(17,4,(t,u)=>new V(3.19f*t,.51f*Sin(t*PI)-1.31f*t*t-Abs(u-.5f)*.52f*Sin(PI*t),(.89f*(u-.5f)+.21f*t)*Sin(PI*t)*(.8f+.19f*Cos(17*PI*t))));
   cloth=Woven(22,7,(t,u)=>new V((t-.5f)*3.2f,1.18f-.69f*Sin(PI*t)+.39f*(u-.5f)*(u-.5f),(.48f+.46f*Sin(PI*t))*(u-.5f)));
-  plank=Instantiate(cube);var verts=plank.vertices;for(int j=0;j<verts.Length;j++)verts[j].x*=.12f;plank.vertices=verts;
-  string[] colors={"E64A36","0CAEA5","F19F29","3A80B9"};
-  for(int i=-35;i<=35;i++){
-   float z=i*274+Sin(i*3.71f)*46+24;
-   if(HarbourLimit(XZ(-1200,z),77)||Abs(z-4490)<98||Abs(z-6540)<98||Abs(z+6820)<98)continue;
-   string color=colors[Abs(i)%4];
-   Cabana(XZ(Shore(z)+34,z),90,color);
-   for(int j=-3;j<=3;j++){
-    float u=z+j*8.5f;
-    BeachSet(XZ(Shore(u)+12+2*Cos(j+3*i),u),colors[Abs(i+j)%4],j*44);
-    if(j%2==0)Hammock(XZ(Shore(u)+22,u+1),68+12*j);
-    Palm(XZ(Shore(u)+25+3*Sin(j),u-3),6.5f+Sin(j*11+i),j*81);
-   }
-   for(int j=0;j<5;j++){
-    float u=z+42+5*j;
-    Palm(XZ(Shore(u)+20+8*Sin(j),u),6+2*Sin(i+j),j*127);
-   }
-   for(int j=-4;j<=4;j++){
-    float u=z+j*6.8f;Part(j%2==0?"FE6E28":"FFF0CC",XZ(Shore(u)-17,u)-V.up*.53f,new V(.203f,.39f,.203f),0,broad);
-   }
-  }
-  Flush();
+  Strand();Flush();
   for(int j=0;j<school.Length;j++){
-   var t=school[j]=new GameObject("Fish").transform;t.SetParent(world,false);
-   Piece(t,j%3==0?"3E9A9A/car":"1C556D/car",V.zero,new V(.065f,.144f,.274f),broad);
-   Piece(t,"E6B752",V.back*.259f,new V(.018f,.224f,.091f),broad);
-   for(int side=-1;side<=1;side+=2){
-    Piece(t,"090F14",new V(side*.048f,.029f,.156f),new V(.012f,.022f,.014f),broad);
-    Piece(t,"89C2BD",new V(side*.065f,-.019f,.048f),new V(.054f,.019f,.055f),broad);
+   var t=school[j]=new GameObject("Sea bream").transform;t.SetParent(world,false);
+#if !RR_BOT
+   t.gameObject.SetActive(false);
+   if(shoalKit==null){
+    shoalKit=new Mesh[3];
+    for(int n=0;n<3;n++)shoalKit[n]=Bream(n);
    }
-   Piece(t,"EAC178",V.up*.082f,new V(.015f,.084f,.084f),broad);
+   t.gameObject.AddComponent<MeshFilter>().sharedMesh=shoalKit[j%3];
+   t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=facadePaint;
+#endif
   }
  }
- void Fish(){
-  for(int i=0;i<school.Length;i++){
-   if(loc.x> -1060){school[i].gameObject.SetActive(false);continue;}
-   var f=school[i];f.gameObject.SetActive(true);
-   float t=Time.time+i*.34f,center=(i/8)*27;
-   float z=Round((loc.z-center)/81)*81+center+Sin(t*.33f)*6.1f+Sin(16*i)*2.46f;
-   float d=5.25f+1.95f*Cos(t*.61f)+.89f*Cos(53*i);
-   float jump=Pow(Max(0,Sin(t*.83f+i)),22)*.48f;
-   f.SetPositionAndRotation(new V(Shore(z)-d,-.735f+.035f*Sin(t)+jump,z),
-    Q.Euler(-jump*47*Cos(t*.88f+i),Atan2(1.19f*Sin(t*.61f),2*Cos(t*.33f))*Rad2Deg+11*Sin(t*15),0));
+#if !RR_BOT
+ Mesh[] shoalKit;
+ Mesh Bream(int index){
+  var b=new Fabric();
+  int stripe=index==0?0x337577:index==1?0x27485A:0xB6C3C2;
+  int tint=index==0?0x95703E:index==1?0xB79646:0xD4C491;
+  float[] profile={.002f,.027f,.089f,.102f,.091f,.059f,.008f};
+  V Spot(int j,int k){
+   float v=2*PI*k/10,r=profile[j];
+   return new V(.562f*r*Cos(v),r*Sin(v),j*.071f-.216f);
   }
+  for(int j=0;j<6;j++)for(int k=0;k<10;k++){
+   int c=k==0||k==4?stripe:k<5?0x426074:k==5||k==9?tint:0xB7CABF;
+   b.Quad(alloy,c,Spot(j,k),Spot(j,k+1),Spot(j+1,k),Spot(j+1,k+1),1,1);
+  }
+  b.Quad(47,tint,Spot(1,2),Spot(1,7),new V(0,.102f,-.313f),new V(0,-.095f,-.318f),1,1,0,false,1);
+  b.Quad(47,tint,Spot(1,7),Spot(1,2),new V(0,-.095f,-.318f),new V(0,.102f,-.313f),1,1,0,false,1);
+  for(int s=-1;s<=1;s+=2){
+   V x=new V(s*.038f,.026f,.12f);
+   b.Tube(shopGlass,0x0A181A,x*.948f,x+V.right*s*.007f,.014f,.013f,8);
+   b.Beam(0,tint,new V(.056f*s,-.019f,.067f),new V(.098f*s,-.037f,-.003f),.023f,.011f);
+  }
+  b.Beam(0,0x596B6E,new V(0,.086f,-.053f),new V(0,.141f,.038f),.008f,.035f);
+  return b.Finish("Dorada • "+index);
+ }
+#endif
+ void Fish(){
+#if !RR_BOT
+  V eye=cam.transform.position;
+  for(int i=0;i<school.Length;i++){
+   var f=school[i];
+   if(eye.x> -1093||quality==0&&i%2==1){
+    if(f.gameObject.activeSelf)f.gameObject.SetActive(false);
+    continue;
+   }
+   // Recycle groups only outside their visible radius. The same patch
+   // at the same server time has the same movement on every client.
+   int offset=(i/8)*43;
+   float origin=Round((eye.z-offset)/129)*129+offset;
+   float t=(float)(SceneryTime%8192)+origin*.486f+i*.302f;
+   float z=origin+Sin(t*.33f)*6.1f+Sin(16*i)*2.46f;
+   float d=5.25f+1.95f*Cos(t*.61f)+.89f*Cos(53*i);
+   float jump=Pow(Max(0,Sin(t*.83f+i)),22)*.57f;
+   V p=new V(Shore(z)-d,-.759f+.051f*Sin(t)+jump,z);
+   float dist=(p-eye).sqrMagnitude;
+   bool visible=dist<54*54&&!HarbourLimit(p,3);
+   if(visible!=f.gameObject.activeSelf)f.gameObject.SetActive(visible);
+   if(!visible)continue;
+   f.localScale=V.one*((1.09f+.193f*Cos(i))*(1-SmoothStep(0,1,(dist-1671)/1245)));
+   float dz=2.013f*Cos(t*.33f);
+   float dx=1.1895f*Sin(t*.61f)+dz*(Shore(z+.5f)-Shore(z-.5f));
+   f.SetPositionAndRotation(p,Q.Euler(-jump*69*Sin((t*.83f+i)*2),Atan2(dx,dz)*Rad2Deg+7*Sin(t*15),0));
+  }
+#endif
  }
 }

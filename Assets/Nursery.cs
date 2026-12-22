@@ -253,7 +253,7 @@ public partial class Rivals {
   float reach=quality==0?62:quality==1?108:162;
   Shader.SetGlobalVector("_RRTreeRange",new Vector4(near,middle,far,reach));
   GeometryUtility.CalculateFrustumPlanes(lens,clipping);
-  DrawBuildings(lens,panoramic);DrawTurbines(lens);DrawAirTraffic(lens);DrawSailing(lens);
+  DrawBuildings(lens,panoramic);DrawTurbines(lens);DrawAirTraffic(lens);DrawSailing(lens);PalmDraw(lens);
   for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
    greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
   V look=t.forward;

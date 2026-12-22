@@ -19,17 +19,18 @@ public partial class Rivals {
   readonly List<Color32> paint=new List<Color32>();
   readonly List<W> tex=new List<W>();
   public int Count=>xyz.Count;
-  public void Quad(int mat,int color,V a,V b,V c,V d,float u,float v,float seed=0,bool triangle=false){
+  public void Quad(int mat,int color,V a,V b,V c,V d,float u,float v,float seed=0,bool triangle=false,float outer=float.NaN){
+   if(float.IsNaN(outer))outer=seed;
    int i=xyz.Count;
    V normal=V.Cross(b-a,c-a).normalized;
    Color32 ink=Pigment(color);
    xyz.Add(a);xyz.Add(b);xyz.Add(c);
    norms.Add(normal);norms.Add(normal);norms.Add(normal);
    paint.Add(ink);paint.Add(ink);paint.Add(ink);
-   tex.Add(new W(0,0,mat,seed));tex.Add(new W(0,v,mat,seed));tex.Add(new W(u,0,mat,seed));
+   tex.Add(new W(0,0,mat,seed));tex.Add(new W(0,v,mat,seed));tex.Add(new W(u,0,mat,outer));
    tri.Add(i);tri.Add(i+1);tri.Add(i+2);
    if(!triangle){
-    xyz.Add(d);norms.Add(normal);paint.Add(ink);tex.Add(new W(u,v,mat,seed));
+    xyz.Add(d);norms.Add(normal);paint.Add(ink);tex.Add(new W(u,v,mat,outer));
     tri.Add(i+2);tri.Add(i+1);tri.Add(i+3);
    }
   }

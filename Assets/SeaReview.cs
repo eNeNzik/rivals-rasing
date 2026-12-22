@@ -78,6 +78,23 @@ public partial class Rivals{
    FrameAt(q+(-cross*.92f-boat.forward*1.56f+V.up*.337f)*boat.length,q+V.up*(boat.length*(index==1?.432f:.124f)),46);
    ReviewCapture("astern"+index);
   }
+  Ensure(palms>145&&pennants>=16&&guards>=8&&shadesAtSea>141&&rockPools>160,"shoreline variety");
+  foreach(var bar in barriers)if(bar.kind=="loungers"||bar.kind=="palm"||bar.kind=="guard"){
+   Ensure(!Jetty(bar.p,out _)&&Clearance(bar.p)>1.6f,"resort obstructs road or wharf "+bar.p);
+  }
+  for(int time=0;time<3;time++){
+   int mode=time==0?0:time==1?3:4;
+   yield return SetScene(XZ(Shore(22)+21,22),V.left,mode,21);
+   FrameAt(AtPaving(XZ(Shore(19)+6.5f,19),1.59f),AtPaving(XZ(Shore(12)+27,12),2.715f),62);
+   ReviewCapture("beach"+time);
+   FrameAt(AtPaving(XZ(Shore(5)+34,5),3.18f),AtPaving(XZ(Shore(4)+14,4),1.436f),59);
+   ReviewCapture("shade"+time);
+   FrameAt(new V(Shore(16)-14,18.73f,71),AtPaving(XZ(Shore(13)+18,13),1.93f),53);
+   ReviewCapture("club"+time);
+  }
+  yield return SetScene(XZ(Shore(1864)+3,1864),V.left,0,15);
+  FrameAt(new V(Shore(1868)-7.79f,2.77f,1897),AtPaving(XZ(Shore(1868)+5,1868),.71f),48);
+  ReviewCapture("tidepools");
   Debug.Log($"SEA_PASS fleet={floating} reflected={coastRenders}");
  }
 }
