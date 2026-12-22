@@ -63,7 +63,7 @@ public partial class Rivals {
   ListSites();if(shelf.Count==0)return;
   int last=mapFocus<0?-1:shelf.IndexOf(mapFocus);
   int i=last>=0?(last+shelf.Count+step)%shelf.Count:
-    (step>0?RowsPerPage*atlasPage:Min(shelf.Count,(atlasPage+1)*RowsPerPage)-1);
+    (RowsPerPage*atlasPage+(step>0?0:shelf.Count-1))%shelf.Count;
   atlasPage=i/RowsPerPage;mapFocus=shelf[i];
  }
  void AtlasInput(){

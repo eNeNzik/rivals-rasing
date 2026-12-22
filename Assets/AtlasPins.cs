@@ -19,8 +19,8 @@ public partial class Rivals {
  float PinSize(int i)=>i>=FuelStart?(wide?18:25):i>=meets.Length?(wide?25:34):wide?(Locked(i)?22:27):34;
  bool PinArea(U p,float margin){
   if(p.x<AtlasLeft+margin+5||p.x>954-margin||p.y<AtlasTop+margin+6||p.y>834-margin)return false;
-  if(p.x>801-margin&&p.y<251+margin||p.x<272+margin&&p.y<186+margin)return false;
-  if(p.y>766-margin&&(wide||p.x<378+margin))return false;
+  if(p.x>801-margin&&p.y<251+margin||p.x<272+margin&&p.y<214+margin)return false;
+  if(p.y>766-margin&&(wide||p.x>774-margin))return false;
   if(wide&&p.x<230+margin&&p.y<513+margin)return false;
   return true;
  }
@@ -56,7 +56,7 @@ public partial class Rivals {
   U carAt=new U(loc.x,loc.z);
   if(lastMapMask==completed&&mapWasWide==wide&&(lastAnchor-carAt).sqrMagnitude<.16f)return;
   lastMapMask=completed;mapWasWide=wide;lastAnchor=carAt;
-  // Assign nearer sites first, then fill gaps with service markers.
+  // Assign the event and garage pins first, then the service markers.
   // The line always points to the exact start, even when the symbol
   // had to move to avoid a neighbouring pin or a text hit box.
   for(int i=0;i<Sites;i++){

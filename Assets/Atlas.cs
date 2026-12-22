@@ -26,19 +26,19 @@ public partial class Rivals{
  void PlotChart(){
   const int W=1500,H=1200;chart=new Texture2D(W,H,TextureFormat.RGBA32,true);chart.wrapMode=TextureWrapMode.Clamp;
   var px=new Color32[W*H];
-  Color low=C(0x152D3B),high=C(0x4A5665),sea=C(0x07374F),grid=C(0x92CAD8);
+  Color low=C(0x152D3B),high=C(0x364456),sea=C(0x07374F),grid=C(0x92CAD8);
   var ridge=new float[W];
   float stride=.2f/(wide?.011f:.064f),left=0;
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){
    float east=(x-W/2)*stride+(wide?5000:1040),north=(y-H/2)*stride-(wide?0:210);
    float elevation=Height(east,north);
    float dx=x==0?0:elevation-left,dz=y==0?0:elevation-ridge[x];
-   float shade=Clamp((dx-dz)*1.52f/stride,-.64f,.65f);
+   float shade=Clamp((dx-dz)*1.19f/stride,-.53f,.48f);
    ridge[x]=left=elevation;
    float shore=east-Shore(north);
    Color bg=Color.Lerp(low,high,Clamp01(elevation/244f));
    if(east>6100&&north< -1100)bg=Color.Lerp(bg,C(0x644B40),.35f*Clamp01((east-6100)/1200)*Clamp01((-north-1100)/1300));
-   if(elevation>194)bg=Color.Lerp(bg,C(0x9CAEB6),.46f*Clamp01((elevation-194)/92));
+   if(elevation>194)bg=Color.Lerp(bg,C(0x9CAEB6),.30f*Clamp01((elevation-194)/92));
    bg=Color.Lerp(bg,shade<0?C(0x040C17):C(0xBBC5CB),Abs(shade)*(shade<0?1:.55f));
    float contour=Repeat(elevation,20);
    if(Min(contour,20-contour)<Min(4,Abs(dx)+Abs(dz))*.57f)bg=Color.Lerp(bg,grid,.095f);
@@ -51,6 +51,14 @@ public partial class Rivals{
    if(OnApron(XZ(east,north))||Jetty(XZ(east,north),out _)||PortAccess(XZ(east,north)))bg=C(0x58768A);
    if(east>7170&&north< -2700&&east<7890&&north> -3410&&HaulGap(XZ(east,north))<8)bg=C(0x8F826C);
    if(Abs(shore)<stride*1.3f)bg=Color.Lerp(grid,sea,.32f);
+   float outside=Max(Abs(north)-9800,east-11200);
+   if(outside>=0){
+    float mix=SmoothStep(0,1,outside/210);
+    Color fringe=Color.Lerp(C(0x112235),Deep,Clamp01(outside/2600));
+    if((x+y)%14<2)fringe=Color.Lerp(fringe,grid,.041f);
+    bg=Color.Lerp(bg,fringe,mix);
+   }
+   if(outside> -stride&&outside<stride&&shore>0)bg=Color.Lerp(bg,grid,.34f);
    if(y%100==0||x%100==0)bg=Color.Lerp(bg,grid,.066f);
    px[y*W+x]=bg;
   }
@@ -64,7 +72,7 @@ public partial class Rivals{
    U a=Map(e.a)*5,b=Map(e.b)*5;
    int n=Max(1,CeilToInt((b-a).magnitude*1.4f));
    int radius=wide?(pass==0?trunk?3:2:trunk?2:1):pass==0?(trunk?7:4):trunk?4:2;
-   Color32 color=pass==0?Deep:trunk?C(0xE0EDF4):routes[e.id].gravel?C(0xBE9974):C(0x819EB2);
+   Color32 color=pass==0?Deep:trunk?C(0xE0EDF4):routes[e.id].gravel?C(0xBE9974):C(0xA0B9C4);
    for(int i=0;i<=n;i++){
     U q=U.Lerp(a,b,i/(float)n);
     if(q.x<radius+1||q.y<radius+1||q.x>=W-radius-1||q.y>=H-radius-1)continue;
