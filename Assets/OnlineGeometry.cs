@@ -21,7 +21,9 @@ public partial class Rivals {
    return box;
   }
   var forest=new System.Collections.Generic.List<float>();
-  for(int x=-8;x<=77;x++)for(int z=-69;z<=68;z++)Patch(new Vector2Int(x,z),forest);
+  foreach(var g in groves.Values)foreach(var p in g.trees)if(p.trunk>0){
+   forest.Add(p.p.x);forest.Add(p.p.z);forest.Add(p.trunk);
+  }
   var data=new RRWorld{
    version=RRPacket.Map,forest=forest.ToArray(),
    racers=Fleet.Select((_,i)=>SpecOf(i)).ToArray(),traffic=civilianNames.Select((name,i)=>SpecOf(civilTypes[i],name)).ToArray(),

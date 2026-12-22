@@ -168,7 +168,7 @@ public partial class Rivals{
    if(q.x>220&&Abs(q.z)<560||q.x< -1130)continue;
    for(int k=0;k<8;k++)Tree(q+XZ(R.Range(-40,40),R.Range(-40,40)),R.Range(8,19),false);
   }
-  Viewpoint();Flush();foreach(var rt in routes)if(rt.id<35)Verge(rt);Flush();Districts();Coast();FuelStops();Debug.Log("STATIC_SHAPES "+barriers.Count);
+  Viewpoint();Flush();foreach(var rt in routes)if(rt.id<35)Verge(rt);Flush();Districts();Coast();FuelStops();TreeLine();Debug.Log("STATIC_SHAPES "+barriers.Count);
 #if RR_VERIFY
   CheckPlanting();
 #endif

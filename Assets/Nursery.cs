@@ -1,0 +1,256 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using R=UnityEngine.Random;
+using static UnityEngine.Mathf;
+
+public partial class Rivals {
+ // Deterministic plant records independent of camera and quality. A tree
+ // keeps the same trunk on the authoritative map and at all detail settings.
+ const int CopseSize=144;
+ struct Plant {
+  public V p;
+  public float height,width,yaw,trunk;
+  public int species;
+  public Plant(V at,int k,float h,float w,float rotation,float radius=0){
+   p=at;species=k;height=h;width=w;yaw=rotation;trunk=radius;
+  }
+ }
+ sealed class Grove{
+  public readonly List<Plant> trees=new List<Plant>(40);
+  public bool active;
+  public float low=9999,high=-9999;
+  public void Add(Plant p){
+   trees.Add(p);low=Min(low,p.p.y);high=Max(high,p.p.y+p.height);
+  }
+ }
+ readonly Dictionary<int,Grove> groves=new Dictionary<int,Grove>(12530);
+ static int RegionCell(int x,int z)=>x+z*1024;
+ void Sow(Plant tree){
+  int cx=FloorToInt(tree.p.x/CopseSize),cz=FloorToInt(tree.p.z/CopseSize);
+  int key=RegionCell(cx,cz);
+  if(!groves.TryGetValue(key,out var g))groves.Add(key,g=new Grove());
+  g.Add(tree);
+ }
+ bool OccupiedPlot(V at,float gap){
+  if(!blocks.TryGetValue(Cell(Tile(at.x),Tile(at.z)),out var list))return false;
+  at.y=0;
+  foreach(int j in list)if(barriers[j].Separation(at,gap).sqrMagnitude>0)return true;
+  return false;
+ }
+ static bool Mesa(V p)=>p.x>6970+236*Sin(p.z*.0018f)&&p.z< -1330&&p.z> -4870;
+ static int Cultivar(V p,int biome,float yaw){
+  float r=Repeat(yaw*.00277778f+p.x*.21387f+p.z*.15643f,1);
+  if(p.y>338||p.y>286&&p.x>3740&&p.z>4600)return 2;
+  if(Mesa(p))return r<.465f?10:3;
+  if(p.z< -5140&&p.y<135)return r<.3f?10:r<.67f?9:3;
+  if(p.x< -768||p.x<1700&&p.z< -1734)return r<.64f?3:r<.84f?10:8;
+  if(biome==0)return r<.51f?0:r<.88f?1:8;
+  if(biome==1)return r<.75f?4:r<.89f?5:11;
+  if(biome==3)return r<.34f?5:r<.67f?6:10;
+  if(p.z>3920&&p.x<4440&&r<.39f)return 11;
+  return r<.52f?6:r<.742f?7:r<.86f?8:r<.96f?5:11;
+ }
+ static float RadiusOf(int k)=>k==4||k==5?.0144f:k==6||k==10?.022f:.0187f;
+ void Canopy(V p,float h,float yaw,int biome,bool remote=false){
+  int kind=Cultivar(p,biome,yaw);
+  if(kind==10)h*=.682f;
+  if(kind==9)h*=1.18f;
+  float w=h*(.87f+Repeat(yaw*.041f,1)*.27f);
+  float r=Max(.097f,w*RadiusOf(kind));
+  if(!remote)Block(p,"tree",r);
+  Sow(new Plant(p,kind,h,w,yaw,remote?r:0));
+ }
+ void TreeLine(){
+  var stream=R.state;
+  int total=0;
+  // A low-frequency rainfall band determines forest, clearings, or scrub.
+  // The trunks are cheap records. Never allocate one GameObject per tree.
+  for(int x=-8;x<=77;x++)for(int z=-70;z<=69;z++){
+   int seed=unchecked(x*734371+z*121063);
+   R.InitState(seed);
+   float cover=PerlinNoise(x*.161f+58,z*.163f+77);
+   int quantity=RoundToInt(Lerp(32,83,cover));
+   for(int i=0;i<quantity;i++){
+    V p=XZ((x+R.value)*CopseSize,(z+R.value)*CopseSize);
+    if(p.x< -1126||p.x>11190||Abs(p.z)>9990)continue;
+    float moisture=PerlinNoise(51+p.x*.0051f,32+p.z*.0067f);
+    int zone=Biome(p);
+    if(zone==3&&moisture<.77f||moisture<.34f||Mesa(p)&&moisture<.738f)continue;
+    if(UrbanRoad(p.x,p.z)>.05f||Reserved(p)||Flat(p-overlook).sqrMagnitude<41*41)continue;
+    if(WaterMargin(p,.87f)||Clearance(p)<8||OccupiedPlot(p,3.18f))continue;
+    p=Ground(p,-.11f);
+    if(p.y>417&&moisture<.69f||p.y>484)continue;
+    float h=R.Range(6.8f,17.7f)*Lerp(.84f,1.14f,moisture);
+    if(p.y>336)h*=Lerp(1,.45f,InverseLerp(335,466,p.y));
+    Canopy(p,h,360*R.value,zone,true);total++;
+   }
+  }
+  R.state=stream;
+  Debug.Log("WILDLAND trees="+total+" sectors="+groves.Count);
+#if !RR_BOT
+  OpenNursery();
+#endif
+ }
+ void NearTrunks(){
+  int x=FloorToInt(loc.x/CopseSize),z=FloorToInt(loc.z/CopseSize);
+  for(int j=z-2;j<=z+2;j++)for(int i=x-2;i<=x+2;i++){
+   if(!groves.TryGetValue(RegionCell(i,j),out var g)||g.active)continue;
+   g.active=true;
+   foreach(var p in g.trees)if(p.trunk>0)RegisterSolid(p.p,"tree",p.trunk,0,0,0);
+  }
+ }
+#if !RR_BOT
+ sealed class PlantDraw{
+  public Mesh mesh;
+  public Material material;
+  public ShadowCastingMode shadow;
+  public int count;
+  public readonly Matrix4x4[] items=new Matrix4x4[463];
+  public void Render(Camera lens){
+   if(count==0)return;
+   var settings=new RenderParams(material){
+    camera=lens,layer=10,shadowCastingMode=shadow,receiveShadows=true,
+    lightProbeUsage=LightProbeUsage.Off,reflectionProbeUsage=ReflectionProbeUsage.Off
+   };
+   Graphics.RenderMeshInstanced(settings,mesh,0,items,count);
+   count=0;
+  }
+  public void Add(Camera cam,in Matrix4x4 m){
+   if(count==items.Length)Render(cam);
+   items[count++]=m;
+  }
+ }
+ PlantDraw[] greenery;
+ readonly Dictionary<int,List<Plant>> floorCover=new Dictionary<int,List<Plant>>(86);
+ readonly Stack<List<Plant>> sparePlants=new Stack<List<Plant>>();
+ readonly List<int> oldCells=new List<int>();
+ readonly Plane[] clipping=new Plane[6];
+ void OpenNursery(){
+  var resource=Resources.Load<TextAsset>("Nursery");
+  using var zip=new DeflateStream(new MemoryStream(resource.bytes,false),CompressionMode.Decompress);
+  using var br=new BinaryReader(zip);
+  if(br.ReadUInt32()!=0x32524756||br.ReadInt32()!=17)throw new InvalidDataException("Run Tools/nursery.py first");
+  var bark=Resources.Load<Texture2D>("PineBark");var leaf=Resources.Load<Texture2D>("Sprays");
+  var vista=Resources.Load<Texture2D>("Crown");
+  var shader=Resources.Load<Shader>("Woodland");
+  greenery=new PlantDraw[17*3];
+  for(int k=0;k<17;k++)for(int lod=0;lod<(k>=14?2:3);lod++){
+   int n=br.ReadInt32();int t=br.ReadInt32();
+   var xyz=new V[n];var normals=new V[n];var tex=new V[n];var tint=new Color32[n];var tri=new int[t];
+   V Read()=>new V(br.ReadSingle(),br.ReadSingle(),br.ReadSingle());
+   for(int j=0;j<n;j++){
+    xyz[j]=Read();normals[j]=Read();tex[j]=Read();
+    tint[j]=new Color32(br.ReadByte(),br.ReadByte(),br.ReadByte(),br.ReadByte());
+   }
+   for(int j=0;j<t;j++)tri[j]=br.ReadUInt16();
+   var m=new Mesh{name="Habitat "+k+" / "+lod};
+   m.SetVertices(xyz);m.SetNormals(normals);m.SetUVs(0,tex);m.SetColors(tint);m.SetTriangles(tri,0);
+   m.bounds=new Bounds(V.up*.5f,new V(3.6f,2.08f,3.6f));
+   m.UploadMeshData(true);
+   var paint=new Material(shader){enableInstancing=true};
+   paint.mainTexture=lod==2?vista:leaf;
+   paint.SetTexture("_Trunk",bark);paint.SetFloat("_Species",k);paint.SetFloat("_Band",lod);
+   greenery[k*3+lod]=new PlantDraw{mesh=m,material=paint};
+  }
+  Resources.UnloadAsset(resource);
+  Camera.onPreCull+=DrawWildland;
+ }
+
+ const int plot=48;
+ void SowMeadow(int x,int z){
+  var group=sparePlants.Count>0?sparePlants.Pop():new List<Plant>(281);
+  floorCover.Add(RegionCell(x,z),group);
+  var original=R.state;R.InitState(unchecked(x*952109+z*910201));
+  for(int j=0;j<217;j++){
+   V p=XZ((x+R.value)*plot,(z+R.value)*plot);
+   if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f)continue;
+   float moisture=PerlinNoise(p.x*.067f+51,p.z*.065f+32);
+   int zone=Biome(p);
+   if(moisture<.337f&&zone!=3||moisture<.657f&&Mesa(p))continue;
+   bool bush=(j%13==0)&&zone!=3&&moisture>.47f;
+   float h=bush?R.Range(.82f,2.25f):R.Range(.166f,.642f);
+   if(!bush)h*=zone==3?.94f:zone==0?.73f:.92f;
+   if(!PlantFits(p,h*1.38f,h*1.38f)||OccupiedPlot(p,h*.51f))continue;
+   p=Ground(p,.008f);
+   if(p.y>312)continue;
+   int kind=bush?(j%2==0?12:13):moisture>.56f&&j%3!=0?(p.z>1200?16:14):15;
+   group.Add(new Plant(p,kind,h,h*(bush?1.36f:1.76f),R.value*360));
+  }
+  R.state=original;
+ }
+ void Understory(){
+  int x=FloorToInt(loc.x/plot),z=FloorToInt(loc.z/plot);
+  int radius=2+quality;
+  oldCells.Clear();
+  foreach(var kv in floorCover){
+   int cx=(kv.Key+512&1023)-512,cz=(kv.Key-cx)/1024;
+   if(Abs(cx-x)>radius||Abs(cz-z)>radius){
+    kv.Value.Clear();sparePlants.Push(kv.Value);oldCells.Add(kv.Key);
+   }
+  }
+  for(int i=0;i<oldCells.Count;i++)floorCover.Remove(oldCells[i]);
+  int budget=quality+2;
+  for(int k=0;k<=radius;k++)for(int i=-k;i<=k;i++)for(int j=-k;j<=k;j++){
+   if(Max(Abs(i),Abs(j))<k||floorCover.ContainsKey(RegionCell(x+i,z+j)))continue;
+   SowMeadow(x+i,z+j);if(--budget<=0)return;
+  }
+ }
+ int treesInView;
+ void DrawWildland(Camera lens){
+  if(!driving||!world.gameObject.activeSelf||lens!=cam||greenery==null)return;
+  var t=lens.transform;
+  V eye=t.position;
+  float far=sight[range];
+  float near=quality==0?26:quality==1?52:85;
+  float middle=quality==0?106:quality==1?196:288;
+  float reach=quality==0?62:quality==1?108:162;
+  Shader.SetGlobalVector("_RRTreeRange",new Vector4(near,middle,far,reach));
+  GeometryUtility.CalculateFrustumPlanes(lens,clipping);
+  for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
+   greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
+  float r2=far*far*1.07f;
+  float c2=(far+168)*(far+168);
+  int x=FloorToInt(eye.x/CopseSize),z=FloorToInt(eye.z/CopseSize),r=CeilToInt(far/CopseSize)+1;
+  treesInView=0;
+  for(int j=z-r;j<=z+r;j++)for(int i=x-r;i<=x+r;i++){
+   float cx=(i+.5f)*CopseSize,cz=(j+.5f)*CopseSize;
+   float d=(cx-eye.x)*(cx-eye.x)+(cz-eye.z)*(cz-eye.z);
+   if(d>c2||!groves.TryGetValue(RegionCell(i,j),out var g))continue;
+   float h=(g.high+g.low)*.5f;
+   var box=new Bounds(new V(cx,h,cz),new V(CopseSize+46,g.high-g.low+12,CopseSize+46));
+   // Keep an offscreen belt for long shadows before frustum culling.
+   if(d>275*275&&!GeometryUtility.TestPlanesAABB(clipping,box))continue;
+   var plants=g.trees;
+   for(int k=0;k<plants.Count;k++)Submit(plants[k]);
+  }
+  foreach(var kv in floorCover){
+   var plants=kv.Value;
+   for(int k=0;k<plants.Count;k++)Submit(plants[k]);
+  }
+  for(int i=0;i<greenery.Length;i++)greenery[i]?.Render(cam);
+
+  void Submit(in Plant p){
+   V gap=p.p-eye;float s=gap.sqrMagnitude;
+   int kind=p.species;bool small=kind>=14;
+   if(s>r2||small&&s>reach*reach||kind>=12&&s>reach*reach*5)return;
+   float m=small?reach*.31f:kind>=12?near*.58f:near;
+   float end=kind>=12?Min(middle,reach):middle;
+   int lod=s<m*m?0:small||s<end*end?1:2;
+   var matrix=Matrix4x4.TRS(p.p,Q.Euler(0,p.yaw,0),new V(p.width,p.height,p.width));
+   if(!small)treesInView++;
+   float jitter=Max(1,m*.158f),edge=end*.125f;
+   if(s<(m+jitter)*(m+jitter)&&s>(m-jitter)*(m-jitter)){
+    greenery[kind*3].Add(cam,matrix);greenery[kind*3+1].Add(cam,matrix);
+   }else if(!small&&s<(end+edge)*(end+edge)&&s>(end-edge)*(end-edge)){
+    greenery[kind*3+1].Add(cam,matrix);greenery[kind*3+2].Add(cam,matrix);
+   }else greenery[kind*3+lod].Add(cam,matrix);
+  }
+ }
+#endif
+}

@@ -75,34 +75,11 @@ public partial class Rivals {
   int zone=oak&&InTown(at)?(at.z>7000?1:2):Biome(at);
   if(zone==3)return;
   if(zone==2&&!oak&&R.value<.24f)zone=0;
-  bool birch=zone==1;
-  V p=Ground(at,-.46f);
-  float d=h*(birch?.028f:zone==0?.047f:.064f);
-  Block(p,"tree",d*.5f);
+  V p=Ground(at,-.06f);
   float a=R.Range(0,360);
-  string bark=birch?"E9E4CC/birch":"604334/Stone";
-  Rod(bark,p,p+V.up*h*.87f,d);
-  if(zone==0){
-   for(int i=0;i<7;i++){
-    float radius=h*(.197f-i*.022f);
-    Part(i<2?"103D32/leaf":i<5?"22543B/leaf":"3E7450/leaf",p+V.up*h*(.185f+i*.106f),new V(radius,h*.345f,radius),a+i*57,fir);
-   }
-   for(int j=0;j<6;j++){
-    V outDir=Q.Euler(0,a+j*137,0)*V.forward;
-    Part("22543B/leaf",p+h*(V.up*(.192f+.04f*j)+outDir*(.135f-.006f*j)),new V(h*.067f,h*.148f,h*.072f),a+j*137,fir);
-   }
-   return;
-  }
-  for(int i=0;i<8;i++){
-   float rise=.51f+i*.057f;
-   V outDir=Q.Euler(0,a+i*137,0)*V.forward;
-   V end=p+h*(outDir*(birch?.115f:.217f)*(1-i*.094f)+V.up*rise);
-   if(i<7)Rod(bark,p+V.up*h*(rise-.235f),end,d*.37f);
-   float size=h*(birch?.127f:.186f)*R.Range(.8f,1.19f);
-   string leaf=birch?(i%2==0?"9DAE41/leaf":"699335/leaf"):i<3?"335929/leaf":i%2==0?"608538/leaf":"4A7633/leaf";
-   Part(leaf,end,new V(size,size*1.28f,size),i*46,broad);
-   Part(leaf,end+outDir*size*.72f-V.up*size*.4f,new V(size*.59f,size*.84f,size*.59f),a+i*67,broad);
-  }
+  Canopy(p,h,a,zone);
+  // Other early scenery still uses this legacy stream for wall positions.
+  if(zone!=0)for(int i=0;i<8;i++)R.Range(.8f,1.19f);
  }
  void StreetFurniture(V pos,V forward,int serial){
   if(Clearance(pos)<2.1f||Reserved(pos))return;
@@ -114,7 +91,7 @@ public partial class Rivals {
   if(serial%3==0){
    B("7B8282/Concrete",0,.32f,0,2.34f,.72f,1.13f);
    B("D6D5C3",0,.69f,0,2.48f,.135f,1.21f);
-   for(int j=-2;j<=2;j++)Part("598538/leaf",p+q*new V(j*.43f,.91f,0),new V(.6f,.52f,.58f),j*37,broad);
+   for(int j=-2;j<=2;j++)Sow(new Plant(p+q*new V(j*.43f,.69f,0),12,.72f,.606f,j*37));
    Block(p,"planter",1.23f,.63f,yaw);return;
   }
   PlaceProp("bench",p,forward,1.081f,.38f);
@@ -122,18 +99,8 @@ public partial class Rivals {
  }
  void Verge(Route route){
   var path=route.path;
-  var verts=new List<V>();var colors=new List<Color>();var tri=new List<int>();
-  void Bake(){
-   if(verts.Count==0)return;
-   var mesh=new Mesh();mesh.SetVertices(verts);mesh.SetColors(colors);mesh.SetTriangles(tri,0);mesh.RecalculateNormals();
-   var obj=new GameObject("Meadow",typeof(MeshFilter),typeof(MeshRenderer));obj.layer=9;obj.transform.SetParent(root,false);
-   obj.GetComponent<MeshFilter>().sharedMesh=mesh;
-   var mr=obj.GetComponent<MeshRenderer>();mr.sharedMaterial=Mat("FFFFFF/blade");mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-   verts.Clear();colors.Clear();tri.Clear();
-  }
   for(int i=0;i<path.Length-1;i++){
-   if(i%31==0)Bake();
-   V p=path[i],right=route.Side(i);int zone=Biome(p);
+   V p=path[i],right=route.Side(i);
    bool city=UrbanRoad(p.x,p.z)>=.99f;
    for(int s=-1;s<=1;s+=2){
     V side=right*s;
@@ -141,32 +108,13 @@ public partial class Rivals {
      if(i%11==6)StreetFurniture(p+side*(route.width+3.46f),-side,i/11+route.id+s);
      continue;
     }
-    if(i%4==1){
-     V shrub=Ground(p+side*(route.width+R.Range(4.6f,9f)),-.14f);
-     // Five offsets, up to 1.25 m scale and 25% mesh roughness.
-     if(PlantFits(shrub,2.4f,2.16f))for(int k=0;k<5;k++){
-      float d=R.Range(.48f,1.25f);
-      Part(k%2==0?"668C36/leaf":"395E2F/leaf",shrub+new V(k*.41f-.82f,d*.38f,Sin(k)*.58f),new V(d,d*.84f,d),k*41,broad);
-     }
-    }
-    int tufts=zone==3?8:4;
-    for(int j=0;j<tufts;j++){
-     V q=V.Lerp(p,path[i+1],R.value)+side*(route.width+R.Range(2.45f,zone==3?8:5));
-     if(!PlantFits(q,.55f,.55f))continue;
-     q=Ground(q,-.155f);
-     float h=R.Range(.21f,zone==3?.83f:.54f);
-     Color c=zone==3?C(0xC8B354):zone==0?C(0x658241):C(0x9BAE46);
-     for(int k=0;k<6;k++){
-      float a=k*2.41f+j;V d=new V(Sin(a),0,Cos(a)),u=q+d*(k*.082f);
-      V w=V.Cross(d,V.up)*.044f;
-      int z=verts.Count;verts.Add(u-w);verts.Add(u+w);verts.Add(u+V.up*h*R.Range(.71f,1.26f)+d*.133f);
-      colors.Add(c*.34f);colors.Add(c*.43f);colors.Add(k==5&&j==3?Gold:c);
-      tri.Add(z);tri.Add(z+1);tri.Add(z+2);
-     }
+    if(i%4==1&&Biome(p)!=3){
+     V shrub=Ground(p+side*(route.width+R.Range(4.6f,9f)),-.08f);
+     if(!PlantFits(shrub,2.4f,2.16f)||OccupiedPlot(shrub,1.72f))continue;
+     float h=R.Range(.82f,1.68f);
+     Sow(new Plant(shrub,i%3==0?12:13,h,h*1.62f,i*37));
     }
    }
   }
-  Bake();
  }
 }
-

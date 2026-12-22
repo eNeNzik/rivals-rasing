@@ -27,7 +27,6 @@ public partial class Rivals{
  readonly List<Obstacle> barriers=new List<Obstacle>();
  readonly Dictionary<int,List<int>> blocks=new Dictionary<int,List<int>>();
  void Block(V at,string kind,float radius,float depth=0,float yaw=0){
-  if(reuse)return;
   if(Clearance(at)<radius+.12f&&kind!="rail")return;
   RegisterSolid(at,kind,radius,depth,yaw,0);
  }

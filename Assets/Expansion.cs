@@ -95,7 +95,8 @@ public partial class Rivals{
        // Keep the street trees in place and set the hedge back on the lawn.
        V hedge=tree-XZ(k*1.1f,0);
        if(!PlantFits(hedge,1.16f,3.8f))hedge-=XZ(k*1.1f,0);
-       if(PlantFits(hedge,1.16f,3.8f))Part("487336/leaf",Ground(hedge,.35f),new V(.92f,1.15f,3f),0,broad);
+       if(PlantFits(hedge,1.16f,3.8f))
+        for(int m=-2;m<=2;m++)Sow(new Plant(Ground(hedge+XZ(0,m*.72f)),13,1.32f,1.27f,m*75));
       }
      }
      for(int j=0;j<5;j++)Tree(c+XZ(j*12-24,Sin(j)*9),R.Range(7,13),true);

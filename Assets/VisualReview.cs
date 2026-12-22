@@ -101,7 +101,8 @@ public partial class Rivals {
   bots=traffic=false;freeLimit=civilLimit=0;quality=range=2;
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
-  if(ReviewOption("-rrtunnel"))yield return ReviewGalleries();
+  if(ReviewOption("-rrwoods"))yield return ReviewForest();
+  else if(ReviewOption("-rrtunnel"))yield return ReviewGalleries();
   else if(ReviewOption("-rrramp"))yield return ReviewFlyovers();
   else if(ReviewOption("-rrvalley"))yield return ReviewValleys();
   else if(ReviewOption("-rrcrash"))yield return ReviewCrash();

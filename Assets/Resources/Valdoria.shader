@@ -73,6 +73,15 @@ Shader "Valdoria/Paint" {
      float2 mapped=_Scale<0?i.uv:uv*_Scale;
      float3 tex=tex2D(_MainTex,mapped).rgb;
      c*=tex*(_Scale<0?1:1.335);
+     if(_Finish==5){
+      float3 p=i.world;
+      float rock=rrNoise(p.xz*.144+p.y*.09).r;
+      float alpine=smoothstep(4190,6100,p.z)*smoothstep(2370,4790,p.x);
+      float cold=smoothstep(181,309-52*alpine,p.y);
+      c=lerp(c,c.ggg*float3(.863,.979,1.133),cold*.94);
+      float snow=smoothstep(310,373,p.y+alpine*52+rock*32)*smoothstep(.32,.83,n.y+rock*.32);
+      c=lerp(c,float3(.82,.887,.98)*(.93+rock*.09),snow);
+     }
     }
     if(_Foliage==2){
      float bark=rrHash(floor(float2(i.world.x*4+i.world.z*4,i.world.y*17)));

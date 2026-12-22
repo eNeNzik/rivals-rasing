@@ -25,6 +25,7 @@ public partial class Rivals : MonoBehaviour {
    else {
     m.mainTexture=Resources.Load<Texture2D>(p[1]);m.mainTexture.anisoLevel=8;
     m.SetFloat("_Scale",p[1] switch {"Road"=>-1,"DeckConcrete"=>.216f,"Grass"=>.055f,"Stone"=>.037f,"Strata"=>.127f,"Concrete"=>.26f,"Water"=>.02f,_=>2});
+    if(p[1]=="Strata")m.SetFloat("_Finish",5);
     if(p[1]=="Water") m.SetFloat("_Gloss",.48f);
     if(p[1]=="Tread"){m.SetFloat("_Gloss",.16f);m.SetFloat("_Finish",4);}
    }

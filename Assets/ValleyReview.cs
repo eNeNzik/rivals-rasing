@@ -60,6 +60,59 @@ public partial class Rivals {
   }
   Debug.Log("FLYOVER_PASS samples="+tests);
  }
+ IEnumerator ReviewForest(){
+  BeginFrameSet("Forests",1600,900,2);
+  SelectCar(1);Drive();EmptyStreet();
+  int [] count=new int[17];
+  int solid=0;
+  foreach(var g in groves.Values)foreach(var tree in g.trees){
+   count[tree.species]++;
+   if(tree.trunk<=0)continue;
+   solid++;
+   Ensure(Clearance(tree.p)>=7.96f,"remote tree on road");
+  }
+  Debug.Log("BIOMES "+string.Join(" ",count)+" remote="+solid);
+  Ensure(solid>110000,"too few trunks");
+  for(int k=0;k<12;k++){
+   Ensure(count[k]>20,"absent cultivar "+k);
+   Plant chosen=default;float best=9999999;
+   foreach(var g in groves.Values)foreach(var plant in g.trees){
+    if(plant.species!=k||plant.height<6)continue;
+    float cost=Abs(plant.height-11)+Abs(k==3?plant.p.x+912:plant.p.x-1520)*.006f+Abs(plant.p.z-301)*.004f;
+    if(cost>=best||Clearance(plant.p)<8||plant.trunk==0)continue;
+    best=cost;chosen=plant;
+   }
+   Ensure(best<999999,"specimen");
+   V p=chosen.p;
+   V axis=V.forward;
+   yield return SetScene(p-axis*19,axis,0,12);
+   Ensure(Penetration(p,axis,out _,out _,out _),"forest collision "+k);
+   FrameAt(Ground(p-axis*16,2.43f),p+V.up*chosen.height*.45f,49);
+   ReviewCapture("cultivar"+k);
+   Ensure(treesInView>100,"vegetation submission");
+   FrameAt(Ground(p-axis*5.9f,2.41f),p+V.up*chosen.height*.43f,60);
+   ReviewCapture("bark"+k);
+  }
+  foreach(int q in new[]{0,1,2}){
+   quality=range=q;ApplyGraphics();
+   foreach(int i in new[]{0,258,771,1103}){
+    yield return SetScene(road[i],Forward(i),0,15);
+    ReviewCapture("road"+i+"-"+q);
+   }
+  }
+  foreach(int k in new[]{40,141,183}){
+   var r=routes[k];var b=bores.Find(t=>t.route==r);
+   V f=V.Cross(r.Side(b.from),V.up);
+   yield return SetScene(r.path[b.from-8],f,0);
+   ReviewCapture("rock"+k);
+  }
+  foreach(int w in new[]{0,1,3,4}){
+   yield return SetScene(road[1098],Forward(1098),w,8);
+   FrameAt(loc+V.up*11-Forward(1098)*12,loc+Forward(1098)*26,64);
+   ReviewCapture("woodland"+w);
+  }
+  Debug.Log("VEGETATION_PASS");
+ }
  IEnumerator ReviewGalleries(){
   BeginFrameSet("Tunnels",1600,900,2);
   SelectCar(1);Drive();Ensure(driving,"tunnel drive");EmptyStreet();int tested=0;
