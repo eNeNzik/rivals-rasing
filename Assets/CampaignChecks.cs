@@ -53,6 +53,9 @@ public partial class Rivals {
   Ensure(ReadProgress(63,0)==63&&ReadProgress(unchecked((int)Bit(31)),0)==Bit(31),"legacy mask");
   Ensure(JsonUtility.FromJson<RRPacket>(JsonUtility.ToJson(new RRPacket{mask=EventMask})).mask==EventMask,"network mask");
   ToGarage();
+  if(System.Array.IndexOf(flags,"-field")>=0){
+   SoloField(first,last,Arg("-level",1),Arg("-hz",60),Arg("-post",0)!=0,Arg("-watch",-1));return;
+  }
   for(int i=first;i<=last;i++){
    Drive();if(!DriveEvent(i))bad++;ToGarage();
   }
