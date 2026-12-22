@@ -70,6 +70,7 @@ sealed partial class Host{
 }
 static partial class NetChecks{
  public static async Task ProgressTest(){
+  await CheckRegionalGarages();
   foreach(bool shared in new[]{false,true}){
    Sandbox(shared?"TeamCalendar":"SoloCalendar");
    var opt=new Options{bind="127.0.0.1",port=0,racers=0,civilians=0,sharedMap=shared};

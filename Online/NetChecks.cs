@@ -21,9 +21,9 @@ sealed partial class Host {
   }
  }
  // Set up a trip at the garage without relying on a long manual drive.
- public void StageTrip(int id,int cash){
+ public void StageTrip(int id,int cash,int home=0){
   lock(gate){
-   var a=peers[id];var q=world.doors[0];a.shield=0;a.p.hp=.59f;a.p.cash=cash;
+   var a=peers[id];var q=world.doors[home];a.shield=0;a.p.hp=.59f;a.p.cash=cash;
    Jump(a,q.x,q.z,0,"test");
   }
  }
