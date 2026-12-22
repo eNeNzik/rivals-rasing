@@ -84,11 +84,11 @@ public partial class Rivals{
   b.Tube(alloy,0xC6C8BE,p-V.up*.2f,top,.062f,.031f,10);
   b.Tube(0,0xD6CBA5,p, p+V.up*.173f,.218f,.163f,10);
   b.Tube(alloy,0xA6945E,top,top+V.up*.115f,.071f,.046f,9);
-  Flag(b,top-V.up*.197f,color,style,2.2f,1.33f);
+  ShorePennant(b,top-V.up*.197f,color,style,2.2f,1.33f);
 #endif
  }
 #if !RR_BOT
- void Flag(Fabric b,V origin,int tint,int style,float width,float height){
+ void ShorePennant(Fabric b,V origin,int tint,int style,float width,float height){
   int n=11;
   V Banner(float x,float y)=>origin+new V(x*width,-y*height-x*.24f+.089f*Sin(5.17f*x),.184f*Sin(x*8.275f));
   for(int k=0;k<n;k++)for(int j=0;j<3;j++){
@@ -145,7 +145,7 @@ public partial class Rivals{
   Lettering(d,At(-1.925f,2.871f,0),V.left,"SALVATAGGIO",.321f,0,red);
   V mast=At(1,4.199f,-.88f);
   b.Tube(alloy,0xBFC4BE,mast,mast+V.up*2.84f,.043f,.031f);
-  Flag(b,mast+V.up*2.765f,0xE8BC33,0,1.645f,1.015f);
+  ShorePennant(b,mast+V.up*2.765f,0xE8BC33,0,1.645f,1.015f);
   pennants++;
   // Ring with four broad reflecting tapes.
   for(int k=0;k<24;k++){
