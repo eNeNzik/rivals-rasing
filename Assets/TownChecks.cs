@@ -8,7 +8,7 @@ public partial class Rivals {
  // Stopped queues from every inbound arm. Count only vehicles that
  // actually drove across the junction and reached a street on the far side.
  IEnumerator CheckTowns(){
-  BeginFrameSet("Towns",1536,864,2);SelectCar(11);Drive();
+  BeginFrameSet("Towns",1536,864,2);SelectCar(0);Drive();
   int total=0,stuck=0,damaged=0;
   float maxStep=0,maxWait=0;
   for(int trial=0;trial<3;trial++)for(int id=0;id<suburbs.Length;id++){
