@@ -12,6 +12,7 @@ public partial class Rivals {
   if(blocks.TryGetValue(Cell(Tile(p.x),Tile(p.z)),out var ids)){
    foreach(int id in ids){
     var o=barriers[id];
+    if(o.level!=0&&RRGrade.Different(o.level,RRGrade.Floor(p.x,p.z,box.front.x,box.front.z)))continue;
     V d=p-o.p;
     float bound=3+o.w+o.h;
     if(Abs(d.x)>bound||Abs(d.z)>bound||broken.Count!=0&&broken.Contains(id))continue;
@@ -76,6 +77,7 @@ public partial class Rivals {
  // by lane planning. Stop an NPC that would move into a stationary player.
  // Keep the original collision when it is the player driving into the NPC.
  V YieldToDriver(Vehicle b,V next,ref Q pose,V f,float dt){
+  if(Abs(next.y-loc.y)>4&&RRGrade.Near(loc.x,loc.z)>=0)return next;
   if((b.inEvent&&racing&&!b.done&&b.attack>0)||Flat(next-loc).sqrMagnitude>49)return next;
   var player=new TrafficBox{at=Flat(loc),start=Flat(loc)};
   player.Align(f,CarSpec);player.width+=.08f;player.half+=.08f;
@@ -113,7 +115,7 @@ public partial class Rivals {
    if(V.Dot(n,along)<-.55f)b.roadSpeed=0;
    b.push=0;b.planTimer=0;
   }
-  return new V(safe.x,SurfaceHeight(safe)+.02f,safe.z);
+  safe.y=next.y;return new V(safe.x,SurfaceHeight(safe)+.02f,safe.z);
  }
 
 #if RR_BOT || RR_VERIFY

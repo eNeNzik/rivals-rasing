@@ -16,7 +16,7 @@ public partial class Rivals {
    var a=edges[i];
    if(!ways.TryGetValue(Cell(Tile(a.a.x),Tile(a.a.z)),out var nearby))continue;
    foreach(int k in nearby){
-    if(k<=i)continue;var b=edges[k];if(a.id==b.id)continue;
+    if(k<=i)continue;var b=edges[k];if(a.id==b.id||RRGrade.Split(a.id,b.id))continue;
     float det=Cross2(a.dir,b.dir);
     V d=b.a-a.a;
     float x,y;
@@ -197,6 +197,6 @@ public partial class Rivals {
    if(step<.0001f)break;
   }
   b.trackDir=dir;
-  p=Ground(p,.04f);yaw=Incline(p,dir);return p;
+  p=DrivenPoint(p,dir,.04f);yaw=Incline(p,dir);return p;
  }
 }

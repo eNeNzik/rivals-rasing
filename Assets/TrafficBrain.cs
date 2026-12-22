@@ -152,7 +152,7 @@ public partial class Rivals {
    for(;i>=0;i=small?i-1:seen[i].next){
     ref Seen o=ref seen[i];var a=o.who;if(a==b)continue;
     V delta=o.p-at;
-    if(delta.sqrMagnitude>search*search)continue;
+    if(delta.sqrMagnitude>search*search||RRGrade.CrossTraffic(at.x,at.z,f.x,f.z,o.p.x,o.p.z,o.heading.x,o.heading.z))continue;
     if(delta.sqrMagnitude<38*38)near=true;
     float d=V.Dot(delta,f);
     if(d< -20)continue;

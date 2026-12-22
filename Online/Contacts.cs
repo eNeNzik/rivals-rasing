@@ -3,6 +3,10 @@ using V=System.Numerics.Vector2;
 
 sealed partial class Host {
  void Place(RRCar car,V pos){
+  if(RRGrade.Near(pos.X,pos.Y)>=0){
+   var dir=Dir(car.yaw);
+   car.level=RRGrade.Floor(pos.X,pos.Y,dir.X,dir.Y,car.level);
+  }else car.level=0;
   car.x=pos.X;car.z=pos.Y;
   if(car.id>0){var p=peers[car.id].p;p.x=pos.X;p.z=pos.Y;}
  }
@@ -17,11 +21,12 @@ sealed partial class Host {
   normal=Unit(d);
   return d.Length()-(o.h>0?0:o.w);
  }
- bool WallContact(V before,V point,V f,RRSpec spec,out V normal,out float axle){
+ bool WallContact(V before,V point,V f,RRSpec spec,out V normal,out float axle,int level=0){
   normal=V.Zero;axle=0;
   float depth=.93f;
   foreach(var o in Obstacles(point)){
    if(!string.IsNullOrEmpty(o.kind))continue;
+   if(o.level!=0&&RRGrade.Different(o.level,RRGrade.Floor(point.X,point.Y,f.X,f.Y,level)))continue;
    for(int k=-1;k<=1;k++){
     float ax=k*spec.wheelbase*.5f;
     float dist=Separation(point+f*ax,o,out var n);
@@ -40,7 +45,7 @@ sealed partial class Host {
   V prev=from,f=Dir(car.yaw);
   for(int k=1;k<=n;k++){
    V pt=V.Lerp(from,to,k/(float)n);
-   if(WallContact(prev,pt,f,Specs(car),out var normal,out float axle)){
+   if(WallContact(prev,pt,f,Specs(car),out var normal,out float axle,car.level)){
     Place(car,prev);
     float speed=Max(0,-V.Dot(normal,Velocity(car)));
     float loss=speed>=3.8f&&Now-driver.lastStatic>.45?TrafficPhysics.ImpactLoss(speed):0;
@@ -101,10 +106,10 @@ sealed partial class Host {
  }
  void Nudge(RRCar car,V step){
   V p=Pos(car),f=Dir(car.yaw);
-  if(!WallContact(p,p+step,f,Specs(car),out var n,out _))Place(car,p+step);
+  if(!WallContact(p,p+step,f,Specs(car),out var n,out _,car.level))Place(car,p+step);
   else{
    V slide=step-n*Min(0,V.Dot(n,step));
-   if(!WallContact(p,p+slide,f,Specs(car),out _,out _))Place(car,p+slide);
+   if(!WallContact(p,p+slide,f,Specs(car),out _,out _,car.level))Place(car,p+slide);
   }
  }
  bool Crash(RRCar a,RRCar b,double t)=>CrashFrom(a,b,t,V.Zero);

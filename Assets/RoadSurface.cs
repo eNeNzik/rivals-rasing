@@ -70,7 +70,7 @@ public partial class Rivals {
  float SurfaceHeight(V point){
   float top=PlaneAt(point);
   float cut=landform.Cut(point.x,point.z,out float margin);
-  return margin>BridgeEdge?top-cut:top;
+  return (margin>BridgeEdge?top-cut:top)+FloorRise(point);
  }
  float PlaneAt(V point){
   int a=Min(sizeX-1,Max(0,FloorToInt(point.x/10)-OriginX/10));
@@ -254,7 +254,16 @@ public partial class Rivals {
 #if RR_VERIFY
    AuditGround(x0,z0,positions,tri,roadInfo,ids,indexAt);
 #endif
-   if(paved)SplitAbutments(tx,tz,positions,tri,roadInfo,paintInfo);
+   if(paved){
+    SplitAbutments(tx,tz,positions,tri,roadInfo,paintInfo);
+    foreach(var site in RRGrade.Links)if(Abs(site.x-x0-200)<228&&Abs(site.z-z0-200)<240){
+     for(int i=0;i<positions.Count;i++){
+      V p=positions[i];if(Abs(p.x-site.x)>RRGrade.Throat+4||Abs(p.z-site.z)>36)continue;
+      RoadSample s=default;LowerPaint(p.x,p.z,ref s);
+      roadInfo[i]=new UV(s.d,0,8,s.other);paintInfo[i]=new UV(s.across,s.along,s.width,0);
+     }
+    }
+   }
    var mesh=new Mesh{name="Terrain "+tx+" "+tz};
    mesh.SetVertices(positions);
    MarkRiverbank(mesh,positions,tx,tz);
@@ -263,7 +272,7 @@ public partial class Rivals {
    Surface(paved?"PavedGround":"OpenGround",mesh);
   }
 #endif
-  Swell();Watercourses();
+  Swell();Watercourses();Flyovers();
  }
 
 #if RR_VERIFY

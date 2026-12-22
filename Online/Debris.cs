@@ -26,6 +26,7 @@ sealed partial class Host {
   return true;
  }
  static bool BodyMeets(V p,V f,RRSpec box,RRPoint obj){
+  if(obj.level!=0&&RRGrade.Different(obj.level,RRGrade.Floor(p.X,p.Y,f.X,f.Y)))return false;
   if(obj.h>0)return BoxesMeet(p-Pos(obj),f,box.half,box.width,Dir(obj.yaw),obj.h,obj.w);
   V d=p-Pos(obj);
   float x=Max(0,Abs(V.Dot(d,Right(f)))-box.width);

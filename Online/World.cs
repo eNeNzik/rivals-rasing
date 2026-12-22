@@ -163,7 +163,7 @@ sealed partial class Host {
      V p=Point(road,at)+Right(f)*road.width*.49f;
      if(!Vacant(body,p,f,1.75f,true))continue;
      body.id=--serial;body.name=civil?"":$"Velo{-serial}";
-     body.x=p.X;body.z=p.Y;body.yaw=Yaw(f);
+     body.x=p.X;body.z=p.Y;body.yaw=Yaw(f);body.level=RRGrade.Floor(p.X,p.Y,f.X,f.Y);
      Insert(placementCells,vacantPool,Cell(p),ai.Count);
      ai.Add(new(){car=body,index=at+sign,road=road,sign=sign,lane=road.width*.49f,
       offset=road.width*.49f,speed=civil?13+index%7:21+index%9});
@@ -185,7 +185,7 @@ sealed partial class Host {
   return $"traffic {civ}/{cfg.civilians} racers {race}/{cfg.racers} event cars {eventCars} queued {(long)queuedCivilians+queuedRacers}";
  }
  bool Collision(RRCar a,RRCar b){
-  if(a.ghost||b.ghost)return false;
+  if(a.ghost||b.ghost||RRGrade.Different(a.level,b.level)&&RRGrade.Near(a.x,a.z)==RRGrade.Near(b.x,b.z))return false;
   if(a.hp<=0||b.hp<=0)return cfg.wreckCollision;
   if(a.kind==1||b.kind==1)return cfg.civilianCollision;
   if(a.kind==2||b.kind==2)return cfg.botCollision;

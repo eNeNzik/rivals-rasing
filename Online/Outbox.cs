@@ -74,6 +74,7 @@ sealed class FrameBatch {
   if(Math.Abs(c.steering)>.1f)w.WriteNumber("steering",MathF.Round(c.steering,1));
   if(Math.Abs(c.drift)>.1f)w.WriteNumber("drift",MathF.Round(c.drift,1));
   if(c.warp!=0)w.WriteNumber("warp",c.warp);
+  if(c.level!=0)w.WriteNumber("level",c.level);
   if(c.ms!=0)w.WriteNumber("ms",c.ms);
   if(c.door!=0)w.WriteNumber("door",c.door);
   if(!string.IsNullOrEmpty(c.name))w.WriteString("name",c.name);

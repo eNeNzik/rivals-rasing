@@ -135,7 +135,7 @@ sealed partial class Host {
    next=p+Dir((c.yaw+yaw)*.5f)*(c.speed*dt);
   }
   next+=drift;
-  if(WallContact(p,next,Dir(yaw),Specs(c),out _,out _)){
+  if(WallContact(p,next,Dir(yaw),Specs(c),out _,out _,c.level)){
    b.stuck+=dt;c.speed=0;
    if(b.stuck>.35f){
     OrderReverse(b,cars,3.5f);

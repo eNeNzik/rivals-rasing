@@ -5,9 +5,9 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 public partial class Rivals{
  struct Obstacle {
-  public V p,right,forward;public float w,h;public string kind;
+  public V p,right,forward;public float w,h;public string kind;public int level;
   public Obstacle(V pos,string group,float radius,float depth,float yaw){
-   p=Flat(pos);kind=group;w=radius;h=depth;
+   p=Flat(pos);kind=group;level=0;w=radius;h=depth;
    right=Q.Euler(0,yaw,0)*V.right;forward=V.Cross(right,V.up);
   }
   public V Separation(V point,float radius){
@@ -29,16 +29,20 @@ public partial class Rivals{
  void Block(V at,string kind,float radius,float depth=0,float yaw=0){
   if(reuse)return;
   if(Clearance(at)<radius+.12f&&kind!="rail")return;
+  RegisterSolid(at,kind,radius,depth,yaw,0);
+ }
+ void RegisterSolid(V at,string kind,float radius,float depth,float yaw,int layer){
   Insert(blocks,barriers.Count,at,Sqrt(radius*radius+depth*depth)+5);
-  barriers.Add(new Obstacle(at,kind,radius,depth,yaw));
+  barriers.Add(new Obstacle(at,kind,radius,depth,yaw){level=layer});
  }
  int contactId;
  bool Penetration(V center,V f,out V push,out float axle,out string kind,V? escapeFrom=null){
-  push=V.zero;axle=0;kind=null;center.y=0;
+  int level=PlaneId(center,f);push=V.zero;axle=0;kind=null;center.y=0;
   if(!blocks.TryGetValue(Cell(Tile(center.x),Tile(center.z)),out var ids))return false;
   float best=0;V from=Flat(escapeFrom.GetValueOrDefault());
   foreach(int id in ids){
    if(broken.Contains(id))continue;var b=barriers[id];
+   if(RRGrade.Different(level,b.level))continue;
    // Online, the host tests the full swept path against the prop and
    // sends velocity loss and damage once. Keep blocking low-speed nudges.
    if(online&&loose.ContainsKey(id)&&vel.magnitude>=RRDebris.MinSpeed(b.kind))continue;
@@ -136,7 +140,7 @@ public partial class Rivals{
    if(!occupied&&Clearance(option)<-1.4f&&!Penetration(option,f,out _,out _,out _)){candidate=option;break;}
   }
   if(!Accessible(Zone(candidate))&&Accessible(Zone(loc)))return;
-  PutCar(Ground(candidate,.042f),f);
+  PutCar(DrivenPoint(candidate,f,.042f),f);
   cameraMode=0;Record("reset_result");
   Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
  }

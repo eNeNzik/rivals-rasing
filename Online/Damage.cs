@@ -39,6 +39,7 @@ sealed partial class Host {
    var p=V.Lerp(begin,end,i/(float)n);
    foreach(var o in Obstacles(p)){
     if(!string.IsNullOrEmpty(o.kind))continue;
+    if(o.level!=0&&RRGrade.Different(a.car.level,o.level))continue;
     for(int j=-1;j<=1;j++){
      float ax=spec.wheelbase*j*.5f;
      V point=p+heading*ax;
@@ -62,7 +63,7 @@ sealed partial class Host {
   var from=a.car;var now=Now;
   // Keep a separate non-player identity. It must stay after the player
   // leaves or drives another car, and must not remain on the scoreboard.
-  var body=new RRCar{kind=3,id=--serial,x=from.x,z=from.z,yaw=from.yaw,paint=from.paint,model=from.model,
+  var body=new RRCar{kind=3,id=--serial,level=from.level,x=from.x,z=from.z,yaw=from.yaw,paint=from.paint,model=from.model,
     hp=0,wear=from.wear,burnUntil=now+20,name=from.name};
   V v=Velocity(from);float speed=v.Length();
   var wreck=new Bot{car=body,slide=Unit(v)*Min(speed*.52f,15.5f),wreckSince=now};

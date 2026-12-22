@@ -36,6 +36,52 @@ public partial class Rivals {
   }
   Debug.Log("RIVER_PASS lakes=9 twoSided="+landform.spans.Length);
  }
+ void VerifyFlyovers(){
+  int tests=0;
+  foreach(var r in RRGrade.Links){
+   V center=XZ(r.x,r.z);
+   var upper=routes[r.major];var lower=routes[r.minor];
+   Ensure(!upper.choices.Exists(t=>t.route==r.minor)&&!lower.choices.Exists(t=>t.route==r.major),"flyover shortcut");
+   foreach(int sign in new[]{1,-1})foreach(bool above in new[]{false,true}){
+    var axis=sign*(above?V.right:V.forward);
+    V prev=DrivenPoint(center-axis*146,axis);
+    for(int j=-288;j<=288;j++){
+     V at=DrivenPoint(center+j*.5f*axis+V.Cross(V.up,axis)*3.38f,axis);
+     if(!above&&Abs(j)>124)continue;
+     if(j> -287&&Flat(at-prev).sqrMagnitude<.5f)Ensure(Abs(at.y-prev.y)<.067f,"flyover rise "+r.major+" "+j);
+     Ensure(!Penetration(at,axis,out _,out _,out string hit),"flyover blocked "+r.major+" "+j+" "+hit);
+     Ensure(Abs(SurfaceHeight(at)-at.y-.015f)<.037f,"flyover tyre contact "+r.major);
+     if(Abs(j)<25)Ensure(PlaneId(at,axis)==(above?1:-1),"flyover route");
+     prev=at;tests++;
+    }
+   }
+   Ensure(Penetration(DrivenPoint(center+V.forward*(r.width+.56f),V.right),V.right,out _,out _,out _),"flyover railing "+r.major);
+   Ensure(Penetration(DrivenPoint(center+V.right*14.02f,V.forward),V.forward,out _,out _,out _),"abutment "+r.major);
+  }
+  Debug.Log("FLYOVER_PASS samples="+tests);
+ }
+ IEnumerator ReviewFlyovers(){
+  BeginFrameSet("Ramps",1600,900,2);
+  SelectCar(0);Drive();EmptyStreet();CheckLevels();VerifyFlyovers();
+  foreach(var r in RRGrade.Links){
+   V center=XZ(r.x,r.z);
+   foreach(bool high in new[]{false,true}){
+    V f=high?V.right:V.forward;
+    V start=DrivenPoint(center-f*(high?44:33)+V.Cross(V.up,f)*3,f,.04f);
+    yield return SetScene(start,f,0);
+    ReviewCapture("road"+(high?r.major:r.minor));
+    FrameAt(Ground(center)+new V(36,27,56),Ground(center)+V.up*2,54);
+    ReviewCapture("bridge"+(high?r.major:r.minor));
+    if(high){
+     FrameAt(Ground(center)+new V(212,392,255),Ground(center),59);
+     ReviewCapture("aerial"+r.major);
+    }else{
+     FrameAt(Ground(center)+new V(0,2,-4),Ground(center)+new V(3,2,50),66);
+     ReviewCapture("tunnel"+r.minor);
+    }
+   }
+  }
+ }
  IEnumerator ReviewValleys(){
   BeginFrameSet("Valleys",1600,900,2);
   SelectCar(0);Drive();EmptyStreet();CheckLevels();

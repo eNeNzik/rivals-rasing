@@ -33,6 +33,7 @@ public partial class Rivals {
   V d=a.at-b.at,old=a.start-b.start;
   float enter=-float.MaxValue,exit=1,stop=0;
   V hit=V.zero;normal=V.zero;depth=float.MaxValue;
+  if(a.car!=null&&b.car!=null&&Abs(a.car.position.y-b.car.position.y)>4&&RRGrade.Near(a.at.x,a.at.z)>=0)return false;
   for(int i=0;i<4;i++){
    V axis=i==0?a.front:i==1?a.side:i==2?b.front:b.side;
    float radius=a.Reach(axis)+b.Reach(axis);
@@ -108,7 +109,7 @@ public partial class Rivals {
   V adjust=box.at-Flat(b.position);
   if(adjust.sqrMagnitude<.0000001f)return;
   TrafficLoss(b,box.front,adjust,box.at-box.start,dt);
-  V p=box.at;p.y=SurfaceHeight(p)+.02f;
+  V p=box.at;p.y=box.car.position.y;p.y=SurfaceHeight(p)+.02f;
   b.position=b.body.position=p;
  }
  void SeparateTraffic(float dt){

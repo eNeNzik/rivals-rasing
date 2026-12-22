@@ -17,6 +17,8 @@ sealed partial class Host {
  }
  void Jump(Peer a,float x,float z,float yaw,string reason){
   var p=a.p;a.hold=-1;a.epoch++;a.lastMove=Now;a.credit=2;a.lateCredit=0;
+  var floorDir=Dir(yaw);
+  a.car.level=RRGrade.Floor(x,z,floorDir.X,floorDir.Y,reason=="correction"?a.car.level:0);
   p.x=a.car.x=x;p.z=a.car.z=z;p.yaw=a.car.yaw=yaw;a.car.speed=0;a.car.hp=p.hp;
   p.onRoad=a.driving;a.car.wear=p.wear;
   a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
@@ -27,7 +29,7 @@ sealed partial class Host {
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;
   }
-  a.Send(new(){op="jump",k=reason=="grid"?GridStripe(a.car.race):0,epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
+  a.Send(new(){op="jump",level=a.car.level,k=reason=="grid"?GridStripe(a.car.race):0,epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
     amount=p.cash,n=p.car,wear=p.wear,text=reason,level=p.level,v=p.paint,race=a.car.race});
  }
  void ResetRoad(Peer a){
@@ -39,11 +41,12 @@ sealed partial class Host {
    var t=Math.Clamp(V.Dot(at-p,f),0,len);
    V mid=p+f*t;
    if(V.DistanceSquared(mid,at)>=best)continue;
+   if(a.car.level!=0&&RRGrade.Different(a.car.level,RRGrade.Floor(mid.X,mid.Y,f.X,f.Y)))continue;
    if(V.Dot(forward,f)<0)f=-f;
    for(int k=-3;k<=3;k++){
     V q=mid+Right(f)*(k*r.width*.22f);
     float cost=V.DistanceSquared(at,q);
-    if(cost>=best||!Allowed(a,q)||FallenAt(q,f,2.7f,1.1f)||Cars().Any(c=>c!=a.car&&V.DistanceSquared(Pos(c),q)<36)||Obstacles(q).Any(o=>!broken.ContainsKey(o.id)&&Touches(q,o,2.5f)))continue;
+    if(cost>=best||!Allowed(a,q)||FallenAt(q,f,2.7f,1.1f)||Cars().Any(c=>c!=a.car&&!RRGrade.Different(a.car.level,c.level)&&V.DistanceSquared(Pos(c),q)<36)||Obstacles(q).Any(o=>!RRGrade.Different(a.car.level,o.level)&&!broken.ContainsKey(o.id)&&Touches(q,o,2.5f)))continue;
     best=cost;choice=q;dir=f;
    }
   }

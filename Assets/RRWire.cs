@@ -15,7 +15,7 @@ using System;
 }
 [Serializable] public class RRPoint {
  public float x,z,yaw,w,h;
- public int id;
+ public int id,level;
  public string kind;
 }
 [Serializable] public class RRSpec {
@@ -35,7 +35,7 @@ using System;
  public int[] tune=new int[12],paint=new int[12],parts=new int[12];
 }
 [Serializable] public class RRCar {
- public int id,model,paint,kind,race,ms,door,warp;
+ public int id,model,paint,kind,race,ms,door,warp,level;
  public string name,wear;
  public double burnUntil;
  public float x,z,yaw,hp=1,speed,steering,drift;

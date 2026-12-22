@@ -7,8 +7,12 @@ public partial class Rivals {
  // All roads and suspension samples share this elevation field.
  static float Hill(float x,float z,float w,float d) => Exp(-x*x/(w*w)-z*z/(d*d));
  static V Flat(V p)=>new V(p.x,0,p.z);
- static V Ground(V p,float plus=0)=>new V(p.x,Height(p.x,p.z)+plus,p.z);
- static V Up(V p)=>new V(Height(p.x-1,p.z)-Height(p.x+1,p.z),2,Height(p.x,p.z-1)-Height(p.x,p.z+1)).normalized;
+ static V Ground(V p,float plus=0)=>new V(p.x,Height(p.x,p.z)+FloorRise(p)+plus,p.z);
+ static V Up(V p){
+  float slope=Height(p.x-1,p.z)-Height(p.x+1,p.z);
+  if(FloorRise(p)>0)slope+=FloorRise(p-V.right)-FloorRise(p+V.right);
+  return new V(slope,2,Height(p.x,p.z-1)-Height(p.x,p.z+1)).normalized;
+ }
  static Q Incline(V p,V dir){
   V n=Up(p);return Q.LookRotation(V.ProjectOnPlane(Flat(dir),n),n);
  }
@@ -52,8 +56,9 @@ public partial class Rivals {
   return best;
  }
  Edge ClosestRoad(V p,out V point){
-  p.y=0;float best=float.MaxValue;point=p;Edge chosen=default;
+  V from=p;p.y=0;float best=float.MaxValue;point=p;Edge chosen=default;
   foreach(var e in edges){
+   if(WrongRoad(from,e.id))continue;
    V t=e.Nearest(p);float dd=(p-t).sqrMagnitude;
    if(dd<best){best=dd;chosen=e;point=t;}
   }
@@ -171,6 +176,7 @@ public partial class Rivals {
   if(!ReviewOption("-rrsurvey"))
 #endif
   landform.Check(this);
+  AlignRamps();
   IndexCrossings();
   float total=0,mn=999,mx=-999;
   foreach(var e in edges){total+=e.len;float h=Height(e.a.x,e.a.z);mn=Min(mn,h);mx=Max(mx,h);}

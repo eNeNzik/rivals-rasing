@@ -42,7 +42,7 @@ public partial class Rivals{
      int k=start[r.id]+j;bool end=j==0||j==r.path.Length-1;
      foreach(int id in bucket){
       var e=game.edges[id];
-      if(e.id==r.id)continue;
+      if(e.id==r.id||RRGrade.Split(e.id,r.id))continue;
       // A shared junction must be inside BOTH pieces of asphalt.
       float radius=end?Min(e.width,r.width)-.25f:Min(3.5f,Min(e.width,r.width)-.6f);
       if((e.Nearest(p)-p).sqrMagnitude>radius*radius)continue;
@@ -107,7 +107,7 @@ public partial class Rivals{
   }
   void Consider(int index,V p,ref int best,ref V foot,ref float nearest,ref float tail){
    Edge e=game.edges[index];int a=start[e.id]+e.node,b=a+1;
-   if(zone[a]>level||zone[b]>level)return;
+   if(zone[a]>level||zone[b]>level||WrongRoad(origin,e.id))return;
    V hit=e.Nearest(p);
    float d=(p-hit).sqrMagnitude;
    if(d>nearest+.002f)return;
@@ -128,7 +128,7 @@ public partial class Rivals{
    if(nearest>35*35)for(int i=0;i<game.edges.Count;i++)Consider(i,p,ref best,ref foot,ref nearest,ref tail);
    path.Clear();length=0;refresh=nearest>35*35?18:2.4f;
    if(best<0)return;
-   path.Add(Ground(foot));length=tail+V.Distance(from,path[0]);
+   foot.y=nodes[best].y;path.Add(Ground(foot));length=tail+V.Distance(from,path[0]);
    for(int k=best;k>=0;k=successor[k])if((nodes[k]-path[path.Count-1]).sqrMagnitude>.0001f)path.Add(nodes[k]);
    V end=game.Destination(marker);
    if((end-path[path.Count-1]).sqrMagnitude>.0001f)path.Add(end);

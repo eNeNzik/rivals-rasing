@@ -166,6 +166,7 @@ public partial class Rivals{
   if(delta.sqrMagnitude<40)ContactBot(b,delta,f,r,Flat(smooth*V.forward).normalized,moved);
  }
  void ContactBot(Vehicle b,V delta,V f,V r,V dir,V velocity){
+  if(RRGrade.Near(loc.x,loc.z)>=0&&Abs(loc.y-b.position.y)>4)return;
   // Minimum overlap on both cars' local axes.
   V across=V.Cross(V.up,dir),normal=V.zero;
   float depth=100;

@@ -66,8 +66,8 @@ public partial class Rivals {
   V f=Q.Euler(0,angle+orbitOffset,0)*V.forward;
   float flight=car.rig.dynamics.rise;
   V p=loc-f*(7.32f+jetLevel*.436f);
-  float ground=Height(p.x,p.z);
-  float horizon=Height(loc.x+f.x*6,loc.z+f.z*6);
+  float ground=Ground(p).y;
+  float horizon=Ground(loc+f*6).y;
   float dest=loc.y+2.69f+flight*.51f+jetLevel*.11f+Clamp((ground-loc.y)*.76f,-1.8f,2.5f);
   if(Abs(viewY-dest)>4)w=1;
   viewY=Lerp(viewY,dest,w);
