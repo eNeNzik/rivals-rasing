@@ -77,8 +77,11 @@ Shader "Valdoria/Woodland"{
     float mutation=rrHash(floor(root.xz*8));
     float3 tint=lerp(float3(.814,.89,.84),float3(1.167,1.064,.908),mutation);
     if(_Species==2)tint=lerp(tint,1,.71);
+    if(_Species==4)tint*=float3(.89,.929,1);
+    if(_Species==11)tint*=float3(.96,.88,.81);
+    if(_Species>=14)tint=lerp(float3(.847,.858,.725),float3(1.08,1,.98),mutation);
     float h=saturate(v.vertex.y);
-    float occlusion=lerp(_Species>=14?.448:.622,1.14,sqrt(h));
+    float occlusion=lerp(_Species>=14?.711:.622,1.14,sqrt(h));
     o.dye=float4(v.col.rgb*tint*occlusion,v.col.a);
     o.fade=confidence(root);
     TRANSFER_SHADOW(o);
@@ -107,14 +110,19 @@ Shader "Valdoria/Woodland"{
     float3 flux=rrIrradiance(n,l,s);
     if(!bark){
      float transmitted=rr5(saturate(dot(-v,l)));
-     float rim=(.11+.36*transmitted)*saturate(1-dot(n,l)*.48);
+     float rim=(.082+.292*transmitted)*saturate(1-dot(n,l)*.48);
      flux+=rrSquare(_RRSolar.rgb)*rim*s*float3(1.12,1,.65);
     }
     if(dist<102){
      float3 beam=rrHeadlights(i.world,n);
      flux+=rrSquare(beam)*1.59+rrNearLight(i.world,n)+rrPavementLight(i.world,n);
     }
+    if(_Species>=14)flux+=.183*rrSquare(_RRSkyLight.rgb);
     float3 color=albedo*rrGamma(flux)*(1-.174*_Rain);
+    if(_Species>=14){
+     float field=smoothstep(19,_RRTreeRange.w,dist);
+     color=lerp(color,rrGamma(rrIrradiance(float3(0,1,0),l,s))*float3(.403,.49,.251),.46*field);
+    }
     return float4(rrFog(rrTone(color),v,dist),1);
    }
    ENDCG

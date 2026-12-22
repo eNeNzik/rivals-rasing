@@ -68,13 +68,13 @@ def tuft(canvas,tile):
  # A bent sheaf of varied blade widths, mature panicles and meadow flowers.
  clump=tile==12
  height=uniform(377,421)
- for i in range(78 if clump else 104):
+ for i in range(78 if clump else 68):
   x=uniform(66,448);y=AT-19+uniform(-6,5)
   h=height*(1-.31*abs(x-256)/235)*uniform(.35,1)
   s=uniform(-.227,.227)+(x-256)*.0011
   k=uniform(-.52,.38)
-  w=uniform(2,6)
-  color=tint((127,143,62) if tile!=12 else (90,117,49),uniform(.68,1.17))
+  w=uniform(1.6,4.5)
+  color=tint((134,156,79) if tile!=12 else (90,117,49),uniform(.68,1.17))
   px=x;py=y
   for j in range(1,9):
    v=j/8;dx=x+h*(s*v+k*v*v*.56);dy=y-h*(v-abs(k)*.43*v**3)
@@ -83,7 +83,7 @@ def tuft(canvas,tile):
     for b in [-1,1]:
      leaf(canvas,dx,dy,s+k*v+uniform(.33,1.25)*b,uniform(25,51),uniform(.11,.38),tint(color,uniform(.87,1.28)))
    px=dx;py=dy
-  if h>height*.55 and i%5==1 and tile==14:
+  if h>height*.55 and i%8==1 and tile==14:
    for j in range(8):
     leaf(canvas,px+j*6*(s+k),py-5.2*j,s+k+(-1)**j*.65,21-1.2*j,.124,(208,179,103))
   if h>height*.64 and i%3==2 and tile in (13,15):
@@ -199,7 +199,7 @@ class Tree:
     if not self.lod:
      self.twig(a,b,.00431*(1-u*.73),.0021,4)
      self.twig(b,c,.0022,.0008,3)
-    light=.7+.44*h
+    light=.68+.41*h
     if k==2:light=.82+.56*h
     if slender:
      self.frond(a*.28+c*.72,Y+f*.12,.136-.051*u,.069,tile,f+Y*.14,light)
@@ -270,15 +270,16 @@ class Tree:
     self.crown(point,radius*uniform(.51,.966),orient,tile,10 if k!=5 else 9)
   self.crown(position(.878),.111 if k!=3 else .156,Y,tile,11 if self.lod else 25)
  def flowers(self):
-  count=23 if not self.lod else 7
+  count=16 if not self.lod else 5
   for j in range(count):
    a=2*pi*j/count
-   p=polar(a)*uniform(.091,1.18)
-   q=p-Y*.263
-   L=uniform(.732,1.47)
+   d=uniform(.032,1.98)
+   p=polar(a)*d+polar(a+.43)*uniform(.01,.48)
+   q=p-Y*.199
+   L=uniform(.396,1.26)*(1.16-d*.209)
    h=unit(Y+polar(a)*.19)
    tile=14 if self.k==15 or rn()<.66 else 13 if self.k==14 else 15
-   self.frond(q,h,L,uniform(.62,1.07)*(1.87 if self.lod else 1),tile,h+polar(a)*.51,uniform(.65,1.16),a,2.)
+   self.frond(q,h,L,uniform(.41,1.02)*(1.38 if self.lod else 1),tile,h+polar(a)*.51,uniform(.92,1.36),a*1.73,2.)
  def arrays(self):
   if self.k in (0,1,2,9):self.conifer()
   elif self.k<=13:self.hardwood()

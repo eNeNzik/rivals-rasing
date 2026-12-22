@@ -28,7 +28,8 @@ Shader "Valdoria/Regional terrain" {
    #include "AutoLight.cginc"
    #include "../ValdoriaLight.cginc"
    sampler2D _RoadTex,_Second,_RoadRelief,_RoadMicro,_Walk,_Gravel,_Sand;
-   sampler2D _Meadow,_Heather,_Rock,_RockRelief,_Snow;
+   UNITY_DECLARE_TEX2D(_Meadow);
+   sampler2D _Heather,_Rock,_RockRelief,_Snow;
    struct v2f {
     float4 pos:SV_POSITION;
     float3 world:TEXCOORD0;
@@ -50,6 +51,7 @@ Shader "Valdoria/Regional terrain" {
     float pixel=clamp(fwidth(x)*.55,.008,.64);
     return (1-smoothstep(width-pixel,width+pixel,abs(x)))*saturate(1.91*width/pixel);
    }
+   UNITY_DECLARE_TEX2D_NOSAMPLER(_RRCanopy);
    float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist,float bank){
     float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ag-.5)*5.79;
     // Drift the material domain on two distant scales. Detail at the tyre
@@ -58,7 +60,7 @@ Shader "Valdoria/Regional terrain" {
     float alt=p.y+20*(broad.z-.5)+8*macro.g+3*speck;
     float slope=saturate((1-n.y)*6+macro.b*.38-.12);
     float dry=smoothstep(.34,.72,broad.x*.56+macro.x*.24+broad.w*.20);
-    float3 sodSample=tex2D(_Meadow,uv*.297).rgb;
+    float3 sodSample=UNITY_SAMPLE_TEX2D(_Meadow,uv*.297).rgb;
     float3 moorSample=tex2D(_Heather,rotateGround(uv*.028)).rgb;
     float mult=dot(sodSample,float3(1.06,1.52,.1))+.114;
     mult=lerp(mult,moorSample.g*2.1+.19,.35+smoothstep(55,310,dist)*.53);
@@ -66,6 +68,11 @@ Shader "Valdoria/Regional terrain" {
     float3 sod=lerp(fresh,float3(.659,.566,.313),dry*.437);
     sod=lerp(sod,float3(.274,.356,.221),smoothstep(103,217,alt)*.58);
     float3 grass=sod*mult*(.74+.25*broad.g+.19*macro.a+.11*speck);
+    float grove=UNITY_SAMPLE_TEX2D_SAMPLER(_RRCanopy,_Meadow,(p.xz+float2(1600,10000))/float2(12800,20000)).r;
+    float moss=smoothstep(.034,.902,grove+.17*(macro.a-.5));
+    float fibre=rrNoise(uv*float2(6.7,7.82)).r;
+    grass*=1+.286*(macro.a-.5)+.18*(fibre-.5)*(1-smoothstep(56,132,dist));
+    grass*=lerp(float3(1,1,1),float3(.636,.704,.698),moss);
     float alpine=smoothstep(4190,6000,p.z)*smoothstep(2300,4940,p.x);
     float moraine=max(0,alt-lerp(212,173,alpine))*.0041;
     float stone=smoothstep(.36,.94,slope+moraine+speck*.18);

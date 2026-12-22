@@ -15,10 +15,18 @@ public partial class Rivals {
  const int CopseSize=144;
  struct Plant {
   public V p;
-  public float height,width,yaw,trunk;
+  public float height,cos,sin,dy,dz,trunk;
   public int species;
   public Plant(V at,int k,float h,float w,float rotation,float radius=0){
-   p=at;species=k;height=h;width=w;yaw=rotation;trunk=radius;
+   p=at;species=k;height=h;trunk=radius;
+   float a=rotation*Deg2Rad;
+   cos=Cos(a)*w;sin=Sin(a)*w;
+   dy=dz=0;
+   if(k>=14){
+    float x=(Height(at.x+.5f,at.z)-Height(at.x-.5f,at.z));
+    float z=(Height(at.x,at.z+.5f)-Height(at.x,at.z-.5f));
+    dy=cos*x-sin*z;dz=sin*x+cos*z;
+   }
   }
  }
  sealed class Grove{
@@ -94,7 +102,7 @@ public partial class Rivals {
   R.state=stream;
   Debug.Log("WILDLAND trees="+total+" sectors="+groves.Count);
 #if !RR_BOT
-  OpenNursery();
+  OpenNursery();GroveFloor();
 #endif
  }
  void NearTrunks(){
@@ -131,6 +139,30 @@ public partial class Rivals {
  readonly Stack<List<Plant>> sparePlants=new Stack<List<Plant>>();
  readonly List<int> oldCells=new List<int>();
  readonly Plane[] clipping=new Plane[6];
+ // Match the meadow at a distance to the light reaching the forest
+ // floor. A five metre texel is sufficient for broad canopy occlusion.
+ void GroveFloor(){
+  const int w=2560,h=4000;
+  var texture=new Texture2D(w,h,TextureFormat.R8,true,true){name="Canopy cover",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+  var field=new byte[w*h];
+  foreach(var g in groves.Values)foreach(var item in g.trees){
+   if(item.species>=12)continue;
+   float x=(item.p.x-OriginX)*.2f-.5f,z=(item.p.z-OriginZ)*.2f-.5f;
+   float dim=Clamp01(item.height*.082f);
+   float r=1/(.36f+dim*1.73f);
+   for(int j=Max(0,(int)z-1);j<=Min(h-1,(int)z+2);j++){
+    int n=j*w;
+    float q=(j-z)*(j-z);
+    for(int i=Max(0,(int)x-1);i<=Min(w-1,(int)x+2);i++){
+     float strength=1-r*(q+(i-x)*(i-x));
+     if(strength<=0)continue;
+     field[n+i]=(byte)Min(255,(int)field[n+i]+RoundToInt(dim*strength*231));
+    }
+   }
+  }
+  texture.LoadRawTextureData(field);texture.Apply(true,true);
+  Shader.SetGlobalTexture("_RRCanopy",texture);
+ }
  void OpenNursery(){
   var resource=Resources.Load<TextAsset>("Nursery");
   using var zip=new DeflateStream(new MemoryStream(resource.bytes,false),CompressionMode.Decompress);
@@ -166,20 +198,23 @@ public partial class Rivals {
   var group=sparePlants.Count>0?sparePlants.Pop():new List<Plant>(281);
   floorCover.Add(RegionCell(x,z),group);
   var original=R.state;R.InitState(unchecked(x*952109+z*910201));
-  for(int j=0;j<217;j++){
+  for(int j=0;j<274;j++){
    V p=XZ((x+R.value)*plot,(z+R.value)*plot);
    if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f)continue;
    float moisture=PerlinNoise(p.x*.067f+51,p.z*.065f+32);
    int zone=Biome(p);
-   if(moisture<.337f&&zone!=3||moisture<.657f&&Mesa(p))continue;
+   if(moisture<.34f&&zone!=3||moisture<.698f&&Mesa(p))continue;
+   bool scrub=Mesa(p);
+   if(j>5&&moisture<.41f&&j%5!=0)continue;
    bool bush=(j%13==0)&&zone!=3&&moisture>.47f;
-   float h=bush?R.Range(.82f,2.25f):R.Range(.166f,.642f);
+   float h=bush?R.Range(.82f,2.25f):R.Range(.153f,.659f)*Lerp(.52f,1.33f,moisture);
    if(!bush)h*=zone==3?.94f:zone==0?.73f:.92f;
-   if(!PlantFits(p,h*1.38f,h*1.38f)||OccupiedPlot(p,h*.51f))continue;
+   float radius=bush?h*1.34f:h*3.34f;
+   if(!PlantFits(p,radius,radius)||OccupiedPlot(p,h*.51f))continue;
    p=Ground(p,.008f);
    if(p.y>312)continue;
-   int kind=bush?(j%2==0?12:13):moisture>.56f&&j%3!=0?(p.z>1200?16:14):15;
-   group.Add(new Plant(p,kind,h,h*(bush?1.36f:1.76f),R.value*360));
+   int kind=bush?(j%2==0?12:13):!scrub&&moisture>.55f&&j%3==1?(p.z>1200?16:14):15;
+   group.Add(new Plant(p,kind,h,h*(bush?1.36f:1.37f),R.value*360));
   }
   R.state=original;
  }
@@ -213,6 +248,9 @@ public partial class Rivals {
   GeometryUtility.CalculateFrustumPlanes(lens,clipping);
   for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
    greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
+  V look=t.forward;
+  float tangent=Tan(lens.fieldOfView*.5f*Deg2Rad);
+  float angleGuard=1/Sqrt(1+tangent*tangent*(1+lens.aspect*lens.aspect));
   float r2=far*far*1.07f;
   float c2=(far+168)*(far+168);
   int x=FloorToInt(eye.x/CopseSize),z=FloorToInt(eye.z/CopseSize),r=CeilToInt(far/CopseSize)+1;
@@ -241,7 +279,14 @@ public partial class Rivals {
    float m=small?reach*.31f:kind>=12?near*.58f:near;
    float end=kind>=12?Min(middle,reach):middle;
    int lod=s<m*m?0:small||s<end*end?1:2;
-   var matrix=Matrix4x4.TRS(p.p,Q.Euler(0,p.yaw,0),new V(p.width,p.height,p.width));
+   if(small||s>245*245){
+    float front=V.Dot(look,gap)+p.height*1.31f+1.17f;
+    if(front<0||front*front<angleGuard*angleGuard*s)return;
+   }
+   Matrix4x4 matrix=default;
+   matrix.m00=p.cos;matrix.m02=p.sin;matrix.m20=-p.sin;matrix.m22=p.cos;
+   matrix.m11=p.height;matrix.m10=p.dy;matrix.m12=p.dz;
+   matrix.m03=p.p.x;matrix.m13=p.p.y;matrix.m23=p.p.z;matrix.m33=1;
    if(!small)treesInView++;
    float jitter=Max(1,m*.158f),edge=end*.125f;
    if(s<(m+jitter)*(m+jitter)&&s>(m-jitter)*(m-jitter)){
