@@ -22,7 +22,7 @@ sealed partial class Host {
   a.car.reverse=a.car.braking=a.car.boost=false;a.car.drift=a.car.steering=0;
   a.recoverUntil=a.boostUntil=0;
   a.lastInput=Now;a.pendingTouch=false;a.pendingImpulse=V.Zero;a.softDue=0;
-  if(reason!="correction"){a.car.warp++;a.nextSurvey=0;}
+  if(reason!="correction"){a.healthEpoch=a.epoch;a.car.warp++;a.nextSurvey=0;}
   if(reason!="correction"||Now-a.lastCorrectionLog>2){
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;
@@ -71,7 +71,15 @@ sealed partial class Host {
    if(a.car.race!=0&&m.epoch>=a.entryEpoch&&m.epoch<=a.epoch)Cancel(a,true);
    return;
   }
-  if(m.epoch!=a.epoch)return;
+  // A hit can cross an in-flight garage request. Never bank at a
+  // stale pose, but explicitly release the client from its waiting UI.
+  if(m.epoch!=a.epoch){
+   if(m.op=="depot")a.Send(new(){op="depotDenied"});
+   if(m.op=="begin")a.Send(new(){op="reset",cool=Cool(a)});
+   if(m.op=="abort"&&m.seq==a.holdId)a.hold=-1;
+   if(m.op=="wreck"&&m.epoch>=a.healthEpoch&&m.epoch<a.epoch)Hurt(a,1);
+   return;
+  }
   if(m.op=="move"){Move(a,m);return;}
   if(m.op=="wreck"){Hurt(a,1);return;}
   if(a.shield>Now||Waiting(a)){

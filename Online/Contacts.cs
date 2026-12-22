@@ -94,7 +94,9 @@ sealed partial class Host {
   // Discard old predicted positions in flight. The client immediately
   // applies this physical pose; only its visual offset is eased out.
   user.epoch++;user.lateCredit=0;user.credit=Max(2,Min(10,c.speed*.13f+1));user.lastMove=t;
+  V settled=Velocity(c);
   user.Send(new(){op="hit",flag=true,epoch=user.epoch,hp=c.hp,x=normal.X,z=normal.Y,
+    after=new(){x=settled.X,z=settled.Y},
     contactX=c.x,contactZ=c.z,impulse=impulse,speed=closing,wear=c.wear});
  }
  void Nudge(RRCar car,V step){

@@ -2,6 +2,18 @@
 using UnityEngine;
 using System.Collections;
 public partial class Rivals {
+ void CheckContactMotion(){
+  Vector3 predicted=Vector3.zero;
+  var hit=new RRPacket{op="hit",flag=true,speed=18.9f,impulse=19.656f,x=-1,z=0,after=new RRVelocity{x=-7.656f,z=0}};
+  for(int i=0;i<6;i++){
+   Ensure(ContactVelocity(hit,predicted,57,out predicted)&&Mathf.Abs(predicted.x+7.656f)<.001f,"do not add a second collision impulse");
+  }
+  hit.after.z=float.NaN;
+  Ensure(!ContactVelocity(hit,predicted,57,out _),"invalid velocity ignored");
+  hit.after=new RRVelocity();
+  Ensure(ContactVelocity(hit,predicted,57,out predicted)&&predicted==Vector3.zero,"stationary correction");
+  Debug.Log("NET_CONTACT_PASS repeated=6 limit=57 result=7.656 final=0");
+ }
  void CheckPlayback(){
   var clock=new PlaybackClock();
   var trail=new TrailBuffer();
@@ -124,7 +136,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
-  CheckPlayback();CheckGridStripe();CheckMenuCamera();CheckReplicas();
+  CheckContactMotion();CheckPlayback();CheckGridStripe();CheckMenuCamera();CheckReplicas();
   int prior=epoch;end=Time.realtimeSinceStartup+6;
   while(online&&epoch==prior&&Time.realtimeSinceStartup<end){
    OnlineReset(Time.unscaledDeltaTime,true);NetTick();yield return null;

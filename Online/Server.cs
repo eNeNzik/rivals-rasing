@@ -84,7 +84,7 @@ sealed class Peer {
  public Profile p;
  public Link link;
  public RRCar car=new();
- public int epoch,seq,holdId,gate=1,entryEpoch;
+ public int epoch,seq,holdId,gate=1,entryEpoch,healthEpoch;
  public double hold=-1,lastMove,shield,stationary,inviteHold=-1,chatAt,invitedAt,initialTime;
  public float credit,lateCredit;
  public double lateUntil;

@@ -194,10 +194,11 @@ public partial class Rivals {
     if(!driving||wrecked||p.flag&&p.epoch<=epoch)break;
     if(p.flag){
      if(!float.IsFinite(p.contactX+p.contactZ+p.x+p.z+p.impulse+p.speed)||Abs(p.contactX)>13000||Abs(p.contactZ)>11000)break;
+     if(!ContactVelocity(p,vel,Max(TopSpeed+9,actual),out var settled))break;
      epoch=p.epoch;
      V normal=XZ(p.x,p.z).normalized;
      Reconcile(Ground(XZ(p.contactX,p.contactZ),.04f),angle,false);
-     vel=V.ClampMagnitude(vel+normal*Clamp(p.impulse,0,150),Max(TopSpeed+9,actual));
+     vel=settled;
      actual=vel.magnitude;
      if(p.speed>2){
       Cue(0,Clamp01(p.speed/22));shake=Clamp(p.speed*.006f,.04f,.2f);

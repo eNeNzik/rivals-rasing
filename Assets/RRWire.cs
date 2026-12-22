@@ -54,7 +54,11 @@ using System;
  public bool Heavy=>kind=="lamp"||kind=="citylamp";
  public static float MinSpeed(string name)=>name=="lamp"||name=="citylamp"?3.8f:1.2f;
 }
+// Optional and present only on physical hit packets. Unlike an impulse,
+// the resolved velocity can be applied twice without adding energy.
+[Serializable] public class RRVelocity { public float x,z; }
 [Serializable] public class RRPacket {
+ public RRVelocity after;
  public const int Protocol=4,Map=2,Content=1;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
  public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;

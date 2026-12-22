@@ -18,6 +18,22 @@ public partial class Rivals {
   drawResidual=gap.sqrMagnitude<64?V.ClampMagnitude(gap,2.8f):V.zero;
   yawResidual=gap.sqrMagnitude<64?Clamp(DeltaAngle(angle,previous),-20,20):0;
  }
+ // The impulse acts on the velocity the server observed before this
+ // impact. Our local prediction may already have braked or reversed.
+ // Taking the result also makes repeated corrections of one contact safe.
+ static bool ContactVelocity(RRPacket p,V predicted,float limit,out V result){
+  result=predicted;
+  if(p.after==null){
+   // Accept a peer that predates resolved velocities.
+   result=V.ClampMagnitude(predicted+XZ(p.x,p.z).normalized*Clamp(p.impulse,0,150),limit);
+   return true;
+  }
+  if(!float.IsFinite(p.after.x+p.after.z)||Abs(p.after.x)>111||Abs(p.after.z)>111)return false;
+  V motion=XZ(p.after.x,p.after.z);
+  if(motion.sqrMagnitude>111*111)return false;
+  result=V.ClampMagnitude(motion,limit);
+  return true;
+ }
  void EasePose(float dt){
   float w=Exp(-dt*19);
   drawResidual*=w;yawResidual*=w;

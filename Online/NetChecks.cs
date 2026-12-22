@@ -352,9 +352,12 @@ static partial class NetChecks {
    Check(won.amount>0&&(won.mask&1)!=0,"race award and immediate map progress");
    b.Dispose();
    host.StageTrip(first,215);var atDoor=await Until(a,"jump");
+   await a.Write(new(){op="depot",flag=true,epoch=atDoor.epoch-1});
+   await Until(a,"depotDenied");
+   await a.Write(new(){op="wreck",epoch=atDoor.epoch-1});
    await a.Write(new(){op="depot",flag=true,epoch=atDoor.epoch});
    var receipt=await Until(a,"garage");
-   Check(receipt.flag&&receipt.n==215&&receipt.garage==null,"hybrid deposit followed by disconnect");
+   Check(receipt.flag&&receipt.n==215&&receipt.garage==null,"stale depot explicitly denied, stale wreck rejected, current hybrid deposit followed by disconnect");
    await a.Write(new(){op="drive",n=0,home=0});
    await a.Write(new(){op="ping",seq=501});await Until(a,"pong");
    Check((await Until(a,"frame")).cars.Single(c=>c.id==first).parked,"garage cannot relaunch a road-only session");
@@ -419,6 +422,8 @@ static partial class NetChecks {
     var state=await Until(u,"frame",m=>m.cars.Any(c=>c.id==w.id&&c.hp<1));
     var driver=state.cars.Single(c=>c.id==w.id);
     var bot=state.cars.Single(c=>c.kind==kind);
+    Check(impact.after!=null&&MathF.Abs(impact.after.x-(43-impact.impulse))<.01f&&MathF.Abs(impact.after.z)<.01f,
+      "server reports resolved speed, not another relative kick "+kind);
     Check(bot.x-driver.x>=3.12f&&MathF.Abs(driver.x-impact.contactX)<.01f&&bot.hp<1&&impact.epoch>spawn.epoch&&impact.impulse>25&&impact.hp<1,
       "network correction and impulse from bot class "+kind);
    }
