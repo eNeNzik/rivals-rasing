@@ -5,7 +5,7 @@ sealed partial class Host {
  void TestFerrovia(){
   int moved=0,total=0,hits=0;
   V center=new(9150,-5760);
-  foreach(int trial in new[]{0,1,2,3,4,5}){
+  for(int trial=0;trial<10;trial++){
    ai.Clear();impacts.Clear();
    var queue=new List<Bot>();
    void File(int id,int sign,float at,int count,bool wreck=false){
@@ -17,21 +17,25 @@ sealed partial class Host {
      float s=branch.enter-sign*(at+j*7.94f),lane=road.width*.49f;
      V p=street.At(s,sign,out var dir,out _)+Right(dir)*lane;
      var bot=new Bot{road=road,index=street.Segment(s,sign),sign=sign,speed=kind==1?12:18,lane=lane,offset=lane,
-      car=new(){kind=kind,id=--serial,model=queue.Count%(kind==1?20:9),hp=wreck?0:kind==1?.51f:1,x=p.X,z=p.Y,yaw=Yaw(dir)}};
+      car=new(){kind=kind,id=--serial,model=queue.Count%(kind==1?20:9),hp=wreck?0:kind==1?.51f:1,x=p.X,z=p.Y,yaw=Yaw(dir)+(wreck?trial switch{6=>31,7=>-38,8=>65,9=>-74,_=>0}:0)}};
      ai.Add(bot);if(!wreck)queue.Add(bot);
     }
    }
-   float obstacle=new[]{14.5f,17,12,25,21.5f,10}[trial];
-   File(97,-1,obstacle,1,true);File(97,-1,obstacle+7.68f,10);
+   float obstacle=new[]{14.5f,17,12,25,21.5f,10,14.5f,17,20,13}[trial];
+   File(97,-1,obstacle,1,true);File(97,-1,obstacle+(trial>=6?9.4f:7.68f),10);
    File(41,1,15,6);
    if(trial>0)File(97,1,15.7f,4);
    if(trial>1)File(41,-1,15.3f,4);
    var passed=new HashSet<int>();
-   int steps=0;
+   int steps=0;var damage=new HashSet<int>();
    for(int k=0;k<30*80;k++){
     Tick(1f/30,(k+1d)/30);steps++;
     foreach(var b in queue){
      if(passed.Contains(b.car.id))continue;
+     if(b.car.hp<(b.car.kind==1?.509f:.999f)&&damage.Add(b.car.id)){
+      foreach(var g in ai.Where(g=>V.DistanceSquared(Pos(g.car),Pos(b.car))<64))
+       Console.WriteLine($"FERROVIA_HIT {trial} k={k} who={g.car.id} p={Pos(g.car)-center} v={g.car.speed:F1} yaw={g.car.yaw:F1} hp={g.car.hp:F3} pass={g.passing} limit={g.limit:F1} lane={g.offset:F1} next={g.avoid:F1} turn={g.trip.bending} lead={g.response.leader} admitted={g.approach.admitted}");
+     }
      if(V.Dot(Pos(b.car)-center,Dir(b.car.yaw))>22){
       passed.Add(b.car.id);if(b.car.hp<(b.car.kind==1?.509f:.999f))hits++;
      }
