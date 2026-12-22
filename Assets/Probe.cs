@@ -87,7 +87,7 @@ public partial class Rivals{
   previewAngle=143;SelectCar(11);yield return Shot("wing");previewAngle=39;SelectCar(1);
   Ensure(Prize(0,1,true)>Prize(0,2,true)&&Prize(0,2,true)>Prize(0,3,true)&&Prize(0,3,true)>0&&Prize(0,1,false)==0,"prizes");
   Debug.Log("CHECK_FLEET 12 PURCHASE PASS");
-  Press(145,792);if(!settings||capacity!=10)throw new System.Exception("Settings");yield return Shot("settings");Press(862,478);Ensure(population&&civilLimit==50&&freeLimit==20,"population defaults");
+  Press(145,792);if(!settings)throw new System.Exception("Settings");yield return Shot("settings");Press(862,478);Ensure(population&&civilLimit==50&&freeLimit==20,"population defaults");
   yield return Shot("density");
   Press(498,352);Press(1102,515);Ensure(civilLimit==0&&freeLimit==100,"setting ends");
   Press(1040,762);Ensure(civilLimit==50&&freeLimit==20,"restore counts");Press(531,765);

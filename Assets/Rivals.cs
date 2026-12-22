@@ -58,7 +58,7 @@ public partial class Rivals : MonoBehaviour {
  }
  V loc,vel;float angle,nitro=1,spin,steer,elapsed,countdown,unbanked,bank,multi=1,tipTime,finishTime,slide;
  float actual,lookYaw,lookPitch=14,zoom=6;
- int selected,checkpoint,index,rank,music,capacity,cameraMode,weather;
+ int selected,checkpoint,index,rank,music,cameraMode,weather;
  bool english,bots,driving,racing,settings,paused,finished,testing,boost;
  string tip="";
  AudioSource motor,tune;
@@ -102,7 +102,7 @@ public partial class Rivals : MonoBehaviour {
   civilLimit=Clamp(Read("civilians08",50),0,200);
   freeLimit=Clamp(Read("freeRivals08",20),0,100);
   bots=true;
-  completed=ReadProgress(Read("completed02",0),Read("completedHigh10",0));home=Clamp(Read("depot02",0),0,GarageCount-1);capacity=10;bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
+  completed=ReadProgress(Read("completed02",0),Read("completedHigh10",0));home=Clamp(Read("depot02",0),0,GarageCount-1);bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
   difficulty=Clamp(Read("difficulty",1),0,2);quality=Clamp(Read("quality",1),0,2);range=Clamp(Read("range",1),0,3);
   for(int i=0;i<Fleet.Length;i++){tuning[i]=Read("tuning"+i,0);livery[i]=Read("livery"+i,0);extras[i]=Read("extras"+i,0);}
   if(testing)AudioListener.volume=0; QualitySettings.vSyncCount=0;Application.targetFrameRate=testing?60:100;
@@ -328,17 +328,7 @@ public partial class Rivals : MonoBehaviour {
  }
  void PositionLens(){
   var t=cam.transform;
-  if(!driving){
-
-   float a=previewAngle*Deg2Rad;
-   t.position=new V(viewDistance*Sin(a),viewHeight+.124f*Sin(a*2),viewDistance*Cos(a));
-   t.LookAt(V.up*(.723f+.061f*InverseLerp(5.95f,8,viewDistance)));
-   float yawShift=workshop?12.2f:10.1f;
-   float close=1-SmoothStep(0,1,(viewDistance-5.95f)/1.82f);
-   float side=Abs(Sin(a));
-   cam.fieldOfView=36+close*side*4.21f;
-   t.Rotate(0,-yawShift+close*side*2.11f,0,Space.Self);return;
-  }
+  if(!driving){FrameGarage(t);return;}
   if(exitTimer>0){ExitCamera(Min(.075f,Time.deltaTime));return;}
   if(arrivalTime>0){ArrivalCamera();return;}
   if(cameraMode!=0)chaseReady=false;

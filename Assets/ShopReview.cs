@@ -5,6 +5,28 @@ using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
 
 public partial class Rivals {
+ int framedViews;
+ void CheckStudioLayout(){
+  float saved=cam.aspect;
+  foreach(float shape in new[]{4/3f,16/9f,21/9f}){
+   cam.aspect=shape;
+   float units=450/Min(1,shape*9/16);
+   for(int j=0;j<18;j++)foreach(float far in new[]{5.95f,8.55f,10.2f})foreach(float height in new[]{1.03f,2.04f,3.62f}){
+    workshop=j%2==1;previewAngle=20*j;viewDistance=far;viewHeight=height;
+    FrameGarage(cam.transform);
+    for(int k=0;k<8;k++){
+     V local=new V(CarSpec.width*((k&1)==0?-1:1),(k&2)==0?.05f:1.5f,CarSpec.half*((k&4)==0?-1:1));
+     V v=cam.WorldToViewportPoint(local);
+     float x=800+(v.x-.5f)*units*2*cam.aspect;
+     Ensure(v.z>0&&v.y>.006f&&v.y<.994f&&x>(workshop?626:559)&&x<1572,
+      $"garage fit {selected} aspect={shape} camera={cam.transform.position} label={x} y={v.y}");
+    }
+    framedViews++;
+   }
+  }
+  workshop=false;cam.aspect=saved;cam.ResetAspect();
+  viewDistance=8.55f;
+ }
  IEnumerator ReviewShop(){
   BeginFrameSet("Officina",1600,900,4);
   owned=(1<<Fleet.Length)-1;bank=58300;
@@ -20,7 +42,7 @@ public partial class Rivals {
   }
   Ensure(Abs(DeltaAngle(y,fanL.eulerAngles.y))>.1f,"fan speed");
   for(int i=0;i<12;i++){
-   SelectCar(i);
+   SelectCar(i);CheckStudioLayout();
    previewAngle=27+i*30;viewHeight=i%4==1?1.25f:2.016f;
    yield return null;yield return null;
    ReviewCapture("rotate"+i,false,true);
@@ -74,7 +96,7 @@ public partial class Rivals {
   workshop=true;appearance=false;ReviewCapture("hardware",false,true);
   workshop=false;
   Drive();yield return null;yield return null;Ensure(!floorTexture,"release mirror on departure");
-  Debug.Log($"OFFICINA_PASS fans floor paint steps={studioDraws}");
+  Debug.Log($"OFFICINA_PASS fans floor paint steps={studioDraws} compositions={framedViews}");
  }
 }
 #endif

@@ -69,13 +69,13 @@ Shader "Hidden/Valdoria/Lens" {
   float2 heatOffset(float2 uv){
    float2 screen=depthUV(uv);
    float2 span=0;
+   float eye=depthEye(screen);
    [loop]for(int k=0;k<_HotCount;k++){
     float4 anchor=_Source[k];
     float2 pos=(screen-anchor.xy)*anchor.w;
     pos.x*=_ScreenParams.x/_ScreenParams.y;
     float r2=dot(pos,pos);
     if(r2>1)continue;
-    float eye=depthEye(screen);
     float visible=smoothstep(-.121,.196,eye-anchor.z+.033);
     float fall=1-smoothstep(.053,1,r2);
     float2 wave=pos*float2(.033,.077)-float2(.051,.154)*_Time.y;
