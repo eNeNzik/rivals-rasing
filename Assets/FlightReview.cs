@@ -7,6 +7,7 @@ using V=UnityEngine.Vector3;
 public partial class Rivals {
  IEnumerator ReviewFlight(){
   BeginFrameSet("Airfield",1600,900,2);
+  owned|=1<<9;
   SelectCar(9);Drive();EmptyStreet();
   int samples=0;
   for(int i=-1;i<=1;i++){

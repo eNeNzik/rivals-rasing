@@ -57,6 +57,7 @@ public partial class Rivals {
   cam.transform.SetPositionAndRotation(pt,Q.LookRotation(look-pt,V.up));cam.fieldOfView=fov;
  }
  IEnumerator SetScene(V pt,V heading,int skyMode,int wait=6){
+  Ensure(driving&&world.gameObject.activeInHierarchy,"World must be active before moving the review camera");
   PutCar(Ground(pt,.035f),heading);weather=skyMode;LightSetup();
   FindSites();chaseReady=false;skyId=-1;
   for(int j=0;j<wait;j++)yield return null;
