@@ -367,7 +367,7 @@ sealed partial class Host {
   RequireDrive(errors==0,"clear the shoulder in front of a waiting follower");
  }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();TestStalledShoulder();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();try{TestReturnFlow();}finally{TestStalledShoulder();}
  }
 }
 static partial class NetChecks {

@@ -120,17 +120,18 @@ sealed partial class Host {
   var c=b.car;
   if(c.race!=0||b.passing||b.trip.bending||b.backUp>0||b.response.evade>0)return;
   float outside=Abs(b.offset-b.lane);
+  if(outside<2.15f)return;
   foreach(var o in traffic){
    if(o.ahead< -14||o.ahead>25||o.wreck||o.car.id>=0||
       !botsById.TryGetValue(o.car.id,out var other)||other.car!=o.car||
       other.road!=b.road||other.sign!=b.sign||other.passing||
       Abs(other.lane-b.lane)>.9f||V.Dot(o.front,along)<.25f)continue;
    float adjacent=Abs(o.side-b.lane);
-   if(outside<1.1f||o.ahead<0&&o.speed<.35f)continue;
+   if(o.ahead<0&&o.speed<.35f)continue;
    float stagger=outside>adjacent+.45f?3.7f:adjacent>outside+.45f?-3.7f:0;
    float delta=o.ahead+stagger;
    if(delta<0){
-    if(outside<1.1f||adjacent>1.1f||o.speed<1.5f||o.ahead+o.speed*.92f< -o.reach)continue;
+    if(adjacent>1.15f||c.speed>1.3f||o.speed<1.5f||o.ahead+o.speed*.92f< -o.reach)continue;
     b.limit=0;return;
    }
    float required=Max(6.5f,o.reach+1.65f);
