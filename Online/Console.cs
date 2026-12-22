@@ -100,9 +100,10 @@ static class Program {
   try{
    if(args.FirstOrDefault()=="--nettest"){
     args=args.Length==1?["--test"]:args[1..];
-    if(args[0] is not ("--test" or "--policy" or "--uplink" or "--soak" or "--lab" or "--conflicts" or "--courses" or "--calendar" or "--traffic" or "--population" or "--matrix" or "--yard" or "--bench"))
+    if(args[0] is not ("--test" or "--policy" or "--uplink" or "--soak" or "--lab" or "--conflicts" or "--courses" or "--calendar" or "--traffic" or "--population" or "--matrix" or "--yard" or "--arrival" or "--bench"))
      throw new ArgumentException("Expected a test mode");
    }
+   if(args.FirstOrDefault()=="--arrival"){await NetChecks.ApproachDemo();return 0;}
    if(args.FirstOrDefault()=="--yard"){NetChecks.Yard();return 0;}
    if(args.FirstOrDefault()=="--population"){NetChecks.Population(args);return 0;}
    if(args.FirstOrDefault()=="--link"){await LocalBridge.Run(args[1]);return 0;}

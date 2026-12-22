@@ -66,3 +66,56 @@ sealed partial class Host {
   RequireDrive(shortest>=5,$"GRID_ROLL_PASS courses={stages} bodies={checkedCars} minTravel={shortest:F2} peak={peak:F1}");
  }
 }
+sealed partial class Host {
+ internal bool HasDriverOtherThan(int id){
+  lock(gate)return peers.Values.Any(a=>a.driving&&a.p.id!=id);
+ }
+ internal void ShortInvite(){
+  lock(gate)rules[world.courses[0].title].invitationTime=8;
+ }
+}
+static partial class NetChecks {
+ // A second real network peer invites the Unity verification player.
+ // Bind only to loopback and use a disposable vault and test world.
+ internal static async Task ApproachDemo(){
+  Sandbox("Approach");
+  using var host=new Host(new Options{bind="127.0.0.1",port=0,civilians=0,racers=0});
+  host.ShortInvite();
+  var running=host.Run();
+  try{
+   var (l,hello)=await Join(host,new(),24);
+   using var guest=l;
+   await Drive(guest);
+   host.Stage(hello.id,1);
+   var start=await Until(guest,"jump");
+   Console.WriteLine($"APPROACH_LISTEN {host.Port}");
+   var watch=System.Diagnostics.Stopwatch.StartNew();
+   while(!host.HasDriverOtherThan(hello.id)&&watch.Elapsed.TotalSeconds<105)await Task.Delay(85);
+   Check(host.HasDriverOtherThan(hello.id),"waiting for verification car");
+   await Task.Delay(5100);
+   await guest.Write(new(){op="create",n=1,epoch=start.epoch});
+   var jump=await Until(guest,"jump");
+   Check(jump.text=="grid","grid invitation");
+   using var wait=new CancellationTokenSource(28500);
+   bool ready=false,rolled=false,field=false;
+   float distance=0;
+   do{
+    var p=await guest.Receive(wait.Token,2097152);
+    if(p.op=="frame"){
+     var rows=p.cars.Where(c=>c.race==1).ToArray();
+     field|=rows.Length==6;
+     var a=rows.FirstOrDefault(c=>c.id==hello.id);
+     if(a!=null&&a.protectedGrid){
+      distance=Max(distance,V.Distance(new(jump.x,jump.z),new(a.x,a.z)));
+      rolled|=a.speed>3;
+     }
+    }
+    if(p.op=="race"&&p.sec>=.15f)ready=true;
+   }while(!ready);
+   Check(rolled&&field&&distance>=20,"shared approach with player, second peer and AI");
+   while(host.HasDriverOtherThan(hello.id)&&watch.Elapsed.TotalSeconds<145)await Task.Delay(125);
+   Check(!host.HasDriverOtherThan(hello.id),"waiting for verification disconnect");
+   Console.WriteLine($"APPROACH_LIVE_PASS travel={distance}m");
+  }finally{host.Stop();await running;}
+ }
+}
