@@ -96,16 +96,20 @@ public partial class Rivals {
   }
   Lettering(fine,P(6.344f,1.45f,5.624f),front,"SERVICE",.449f,alloy,cream,.089f);
   // Door number and roof plant viewed from the approach.
-  Wall(alloy,black,-7.41f,7.814f,4.566f,3.67f,2.334f,.565f);
-  for(int k=-1;k<=1;k+=2){
-   V face=front*k;
-   Lettering(shell,P(-7.41f,7.848f,4.922f-(k<0?.7f:0)),face,"G"+number,.939f,neon,strip,.119f);
-  }
   // The franchise keeps its sign and door colours. Roof, shopfront,
   // detailing and construction reflect the regional building stock.
   bool ridge=alpine||i==2||i==4||i==10;
   bool monitor=!ridge&&(i==5||i==8||i==9);
   bool sunDeck=!ridge&&!monitor&&(i==0||i==11||i==12);
+  float tagX=ridge?0:-7.41f,tagY=7.76f,tagZ=ridge||monitor?6.553f:4.566f;
+  float tagHeight=ridge||monitor?1.759f:2.334f;
+  Wall(alloy,black,tagX,tagY,tagZ,3.67f,tagHeight,.565f);
+  for(int s=-1;s<=1;s+=2){
+   if((ridge||monitor)&&s==-1)continue;
+   Lettering(shell,P(tagX,tagY,tagZ+s*.353f),front*s,"G"+number,.939f,neon,strip,.119f);
+  }
+  if(ridge||monitor)for(int s=-1;s<=1;s+=2)
+   Wall(alloy,iron,tagX+s*1.23f,7.113f,6.075f,.111f,.91f,1.16f);
   if(ridge){
    float h=alpine?3.4f:2.13f;
    for(int s=-1;s<=1;s+=2){

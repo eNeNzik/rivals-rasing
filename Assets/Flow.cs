@@ -51,10 +51,10 @@ public partial class Rivals {
   float u=SmoothStep(0,1,(ExitDuration-exitTimer-.48f)/(ExitDuration-.48f));
   // Begin at fascia height and move towards the car as the shutter rises.
   float establish=1-SmoothStep(0,1,(ExitDuration-exitTimer)/1.45f);
-  V offset=Q.Euler(0,Lerp(14,-90,u),0)*V.forward*(Lerp(8.6f,7.32f,u)+7.86f*establish);
+  V offset=Q.Euler(0,Lerp(14,-90,u),0)*V.forward*(Lerp(8.6f,7.32f,u)+10.65f*establish);
   V pos=loc+Incline(loc,exitDir)*offset+V.up*(Lerp(1.82f,2.69f,u)+Sin(u*PI)*1.35f+1.23f*establish);
   pos.y=Max(pos.y,Height(pos.x,pos.z)+1.08f);
-  Q rot=Q.LookRotation(loc+rideRotation*new V(0,.83f+2.51f*establish,5.7f*Pow(u,6))-pos,V.up);
+  Q rot=Q.LookRotation(loc+rideRotation*new V(0,.83f+3.57f*establish,5.7f*Pow(u,6))-pos,V.up);
   // Warm the same dampers throughout the shot. Already following the
   // live camera for the last 0.18 seconds, before accepting any input.
   ChasePose(dt,out V follow,out Q heading);
