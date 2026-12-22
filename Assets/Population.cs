@@ -59,6 +59,7 @@ public partial class Rivals{
   float step=b.skipped;b.skipped=0;return step;
  }
  void UpdateRivals(float dt,V f,V r,float progress){
+  cityClock+=dt;
   SnapshotTraffic(f);
   int live=0;
   for(int i=rivals.Count-1;i>=0;i--){

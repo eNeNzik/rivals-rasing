@@ -51,6 +51,9 @@ public partial class Rivals {
   };
   estates.Add(new Development{p=at,width=width,depth=depth,face=f,id=id,kind=style,sign=brand,top=design.Height});
 #if !RR_BOT
+  design.window=design.Office||style==Form.Inn||brand==7||brand==13?2:
+    brand==0||brand==1||brand==2||brand==11||brand==27?1:
+    brand==4||brand==14||brand==6?3:0;
   PlaceHouse(at,face,width,depth,design);
   if(design.Commerce||design.Office){
    V portico=at+f*(depth*.5f+1.343f);

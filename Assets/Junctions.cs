@@ -9,6 +9,7 @@ public partial class Rivals {
   public V center;
   public Vehicle first;
   public float score;
+  public int phase;
  }
  readonly List<Junction> junctions=new List<Junction>();
  void IndexJunctions(){
@@ -83,6 +84,7 @@ public partial class Rivals {
    // The departing car still occupies its measured footprint during the handoff.
    if(b.cornering?b.turnU>(b.stopLine>14?.91f:.55f):b.toGate< -1)continue;
    bool inside=b.cornering||b.toGate<b.stopLine-2;
+   if(!inside&&RedLight(b)){b.admitted=false;continue;}
    if(!inside&&(b.exitBlocked||b.gateWait>0||b.toGate>b.stopLine+24))continue;
    if(!inside){
     bool behind=false;
@@ -202,6 +204,7 @@ public partial class Rivals {
   bool ready=g.first==b&&!b.exitBlocked;
   if(!ready&&!b.exitBlocked&&b.gateWait<=0&&g.first!=null&&!TurnsHere(b)&&!TurnsHere(g.first)&&!g.first.cornering&&
      g.first.roam==b.roam&&Abs(V.Dot(b.trackDir,g.first.trackDir))>.94f)ready=true;
+  if(ready&&RedLight(b))ready=false;
   b.heldFor=ready&&b.roadSpeed<.25f?b.heldFor+dt:0;
   if(b.heldFor>1.15f){
    b.gateWait=.7f;b.waiting=0;ready=false;

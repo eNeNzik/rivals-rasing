@@ -49,8 +49,8 @@ sealed partial class Host {
   float t=System.Math.Clamp((float)((now-s.born)/s.duration),0,1);
   float span=Min(1,t*t*1.7f)*PI/2;
   body.root=Pos(s);body.tip=Dir(s.yaw);
-  float length=s.kind switch{"lamp"=>9.64f,"citylamp"=>7.44f,"marker"=>.99f,"sign"=>2.89f,"loungers"=>2.36f,_=>1.08f};
-  body.width=s.kind switch{"lamp" or "citylamp"=>.24f,"marker"=>.11f,"sign"=>.54f,"bench"=>1.05f,"bin"=>.32f,_=>1.52f};
+  float length=s.kind switch{"lamp"=>9.64f,"citylamp"=>7.44f,"trafficlamp"=>4.591f,"marker"=>.99f,"sign"=>2.89f,"loungers"=>2.36f,_=>1.08f};
+  body.width=s.kind switch{"lamp" or "citylamp" or "trafficlamp"=>.24f,"marker"=>.11f,"sign"=>.54f,"bench"=>1.05f,"bin"=>.32f,_=>1.52f};
   body.half=Max(.15f,length*.5f*Sin(span));
   body.centre=body.root+body.half*body.tip;
   (int,int) key=Cell(body.centre);

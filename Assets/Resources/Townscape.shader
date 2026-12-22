@@ -9,6 +9,7 @@ Shader "Valdoria/Townscape"{
   _DeckConcrete("Aggregate",2D)="white"{}
   _PineBark("Wood grain",2D)="white"{}
   _CrackedYard("Service yard",2D)="white"{}
+  _BikeSignal("Street approach",Float)=0
   _Cut("Detail tier",Float)=0
  }
  SubShader{
@@ -19,6 +20,7 @@ Shader "Valdoria/Townscape"{
   #include "../ValdoriaLight.cginc"
   sampler2D _Shopfront,_Interiors,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
   float4 _RRTownRange;
+  float _RRCyclePhase,_BikeSignal;
   float _Cut;
   struct corner{
    float4 vertex:POSITION;
@@ -64,6 +66,7 @@ Shader "Valdoria/Townscape"{
     o.normal=float4(UnityObjectToWorldNormal(v.normal.xyz),v.vertex.y);
     o.rgb=float4(v.color.rgb,rrHash(floor(origin.xz*1.65)));
     o.uv=v.tex;
+    if(v.tex.z==24)o.uv.w=unity_ObjectToWorld._m11<.984?0:_BikeSignal;
     TRANSFER_SHADOW(o);
     return o;
    }
@@ -228,6 +231,20 @@ Shader "Valdoria/Townscape"{
      }
      color*=1-_Rain*.183;
      gloss=.059+_Rain*(.22+.36*smoothstep(.32,.674,variation.b));
+    }else if(k==24){
+     float code=i.uv.w;
+     float time=frac((_RRCyclePhase+abs(code)-1+step(.5,-code)*8)*.0625)*16;
+     float on=time<6?0:time<7.25?1:2;
+     float slot=min(2,floor(uv.y*3));
+     float2 lens=2*(frac(uv*float2(1,3))-.5);
+     float radius=dot(lens,lens);
+     float beam=(abs(slot-on)<.3&&abs(code)>.5)?1:0;
+     float3 glass=slot<.5?float3(.035,.992,.359):slot<1.5?float3(1,.595,.02):float3(1,.028,.009);
+     float cover=1-smoothstep(.491,.592,radius);
+     float diode=.78+.22*smoothstep(.21,.48,abs(frac(lens.x*8)-.5)+abs(frac(lens.y*8)-.5));
+     glow=glass*(diode*cover*2.33+.181*exp2(-radius*2.1))*beam;
+     color=.065+cover*glass*(.209+beam);
+     gloss=.249;
     }else if(k==20){
      float rib=sin(g.y*39.06);
      color*=.881+.082*rib+.096*tint;

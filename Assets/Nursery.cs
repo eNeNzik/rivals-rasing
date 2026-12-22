@@ -238,6 +238,7 @@ public partial class Rivals {
  int treesInView;
  void DrawWildland(Camera lens){
   if(!driving||!world.gameObject.activeSelf||lens!=cam||greenery==null)return;
+  Shader.SetGlobalFloat("_RRCyclePhase",(float)(TrafficTime%16));
   var t=lens.transform;
   V eye=t.position;
   float far=sight[range];

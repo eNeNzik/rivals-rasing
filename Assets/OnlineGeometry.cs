@@ -30,7 +30,7 @@ public partial class Rivals {
    roads=routes.Select(r=>{
     var road=Road(r.path,r.width);
     road.approach=r.sharedApproach;road.gravel=r.gravel;
-    road.options=r.choices.Select(t=>new RRTurn{target=t.route,node=junctions.IndexOf(t.gate),enter=t.enter,exit=t.exit}).ToArray();
+    road.options=r.choices.Select(t=>new RRTurn{signal=SignalCode(t.gate,r.id),target=t.route,node=junctions.IndexOf(t.gate),enter=t.enter,exit=t.exit}).ToArray();
     return road;
    }).ToArray(),
    courses=meets.Select(m=>{

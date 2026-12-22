@@ -1,7 +1,24 @@
 using System;
 #pragma warning disable 0649
+// The sign denotes the axis. Identical clock and dilemma-zone rule for
+// local commuters and the dedicated simulation. Never stop in the box.
+public static class RRCrossing {
+ public static int Phase(int code,double time){
+  if(code==0)return 0;
+  double s=(time+Math.Abs(code)-1+(code<0?8:0))%16;
+  if(s<0)s+=16;
+  return s<6?0:s<7.25?1:2;
+ }
+ public static bool Wait(int code,double time,float distance,float speed,bool committed){
+  if(code==0||distance< -1.99f)return false;
+  int phase=Phase(code,time);
+  if(phase==0)return false;
+  if(phase==1&&committed&&speed>2&&distance<speed*(speed/14+.18f))return false;
+  return !(distance<=.55f&&committed&&speed>1.7f);
+ }
+}
 [Serializable] public class RRTurn {
- public int target,node;
+ public int target,node,signal;
  public float enter,exit;
 }
 [Serializable] public class RRPath {
@@ -52,8 +69,8 @@ using System;
  public float x,z,yaw,twist,vx,vz,omega,arc,duration;
  public double born,stamp;
  public bool sleeping;
- public bool Heavy=>kind=="lamp"||kind=="citylamp";
- public static float MinSpeed(string name)=>name=="lamp"||name=="citylamp"?3.8f:1.2f;
+ public bool Heavy=>kind=="lamp"||kind=="citylamp"||kind=="trafficlamp";
+ public static float MinSpeed(string name)=>name=="lamp"||name=="citylamp"||name=="trafficlamp"?3.8f:1.2f;
 }
 // Optional and present only on physical hit packets. Unlike an impulse,
 // the resolved velocity can be applied twice without adding energy.

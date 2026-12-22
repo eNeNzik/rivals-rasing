@@ -72,9 +72,9 @@ public partial class Rivals {
  enum Form{Arcade,Balcony,Marble,Sky,Inn,Chalet,Loft,Market,Hangar,Expo,Cottage,LoftGarden}
  struct BlockFace {
   public Form style;
-  public int floors,number;
-  public BlockFace(Form f,int n,int alt){style=f;floors=n;number=alt;}
-  public int Id=>((int)style*100+floors)*4+number;
+  public int floors,number,window;
+  public BlockFace(Form f,int n,int alt){style=f;floors=n;number=alt;window=0;}
+  public int Id=>((int)style*100+floors)*16+number*4+window;
   public float Bay=>style==Form.Sky||style==Form.Marble?3.88f:style==Form.Hangar?4.97f:3.37f;
   public float Height=>Bay*floors;
   public float W=>style switch{Form.Hangar=>36,Form.Market=>28,Form.Sky=>23,Form.Cottage=>13,Form.Loft=>23,Form.Expo=>30,_=>18};

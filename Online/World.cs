@@ -220,7 +220,7 @@ sealed partial class Host {
   PlaceTraffic(32,t);
   StoreWrecks(t);
   var cars=Collect();
-  SignalPass(cars,dt);
+  SignalPass(cars,dt,t);
   // Even at a low server tick rate, no bot can skip the width of a car.
   int steps=TireMotion.Substeps(dt);
   for(int step=0;step<steps;step++){

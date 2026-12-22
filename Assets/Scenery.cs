@@ -93,6 +93,7 @@ public partial class Rivals{
   OpenShops();
 #endif
   foreach(var rt in routes){if(rt.id<35)Furnish(rt);}
+  TrafficLights();
   Capital();
   for(int j=0;j<170;j++){
    V q=road[R.Range(0,N)]+XZ(R.Range(-320,320),R.Range(-240,240));

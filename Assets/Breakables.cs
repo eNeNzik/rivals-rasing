@@ -42,6 +42,17 @@ public partial class Rivals {
   }else if(key=="bin"){
    Piece("273C45",V.zero,U(.981f),.592f);
    Piece("B7C9B5",U(.84f),U(.891f),.64f);
+  }else if(key=="trafficlamp"){
+   Piece("333D40",U(-.15f),U(.812f),.351f);
+   Piece("52605D",U(.722f),U(4.32f),.175f);
+   Piece("E5A936",U(.823f),U(.945f),.313f);
+   Piece("E6DDBC",U(3.032f),U(4.589f),.566f,false,.171f);
+   Piece("1F2827",U(3.079f)+V.forward*.098f,U(4.533f)+V.forward*.098f,.494f,false,.198f);
+   for(int k=-1;k<=1;k++){
+    var shade=U(3.996f+.454f*k)+V.forward*.307f;
+    Piece("202B29",shade,shade+U(.047f),.382f,false,.232f);
+   }
+   Piece("404342",U(1.323f)+V.forward*.087f,U(1.722f)+V.forward*.087f,.178f,false,.154f);
   }else if(key=="lamp"||key=="citylamp"){
    float h=key=="lamp"?8.7f:6.5f;
    Piece("323D45",U(-.18f),U(1.14f),.42f);Piece("939DA3",U(1),U(h),.194f);Piece("E89F31",U(.82f),U(.99f),.442f);

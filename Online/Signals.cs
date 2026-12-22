@@ -5,7 +5,7 @@ sealed partial class Host {
  sealed class Approach {
   public int node=-1,blockId,partner;
   public float toGate,line,wait,scan,held,retry,nextStop,reroute;
-  public bool turning,open,admitted,inside,linked;
+  public bool turning,open,admitted,inside,linked,red;
   public float sharedLength;
   public float speedLimit=float.MaxValue;
   public void Reset(int id){
@@ -263,10 +263,10 @@ sealed partial class Host {
  }
  // A two-phase selection considers every car from the same tick. Age wins
  // ties; a blocked exit must not monopolise the intersection indefinitely.
- void SignalPass(RRCar[] cars,float dt){
+ void SignalPass(RRCar[] cars,float dt,double time){
   foreach(var gate in junctions)gate.Clear(botsById);
   foreach(var b in ai){
-   var a=b.approach;a.speedLimit=float.MaxValue;
+   var a=b.approach;a.speedLimit=float.MaxValue;a.red=false;
    if(b.car.hp<=0||b.car.race!=0||b.road==null){a.Reset(-1);continue;}
    Navigate(b,Pos(b.car));var j=b.trip;
    if(!j.bending){
@@ -285,6 +285,8 @@ sealed partial class Host {
     // The decision is made before the turn-in point, including the
     // extra approach length of an acute turn.
     if(a.turning)a.line=Max(a.line,a.toGate-j.remaining+1.45f);
+    if(b.car.kind==1&&t.signal!=0)
+     a.red=RRCrossing.Wait(t.signal,time,a.toGate-a.line,b.car.speed,a.admitted);
     if(!a.turning&&a.nextStop<65&&a.sharedLength==0){
      float space=Max(1.5f,a.toGate+a.nextStop-.7f);
      a.speedLimit=Max(4.8f,Sqrt(14*space));
@@ -302,6 +304,7 @@ sealed partial class Host {
     a.retry=Max(0,a.retry-dt);a.reroute=Max(0,a.reroute-dt);a.scan-=dt;
     if(a.toGate>a.line+52)continue;
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
+    if(a.red){a.admitted=false;continue;}
     if(a.scan<=0){
      float from=a.toGate-Min(24,a.line)+2;
      float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12+a.sharedLength;
@@ -335,7 +338,7 @@ sealed partial class Host {
    if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
    bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road&&first.approach.node==a.node;
-   bool clear=a.open&&a.retry<=0&&junctions[a.node].Blocking(b)==null;
+   bool clear=!a.red&&a.open&&a.retry<=0&&junctions[a.node].Blocking(b)==null;
    // A long approach can take several seconds to reach the turning
    // point. Share that time with one waiting follower from the same
    // lane, but only after the leader has moved and both paths are open.

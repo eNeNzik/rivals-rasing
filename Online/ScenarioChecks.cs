@@ -7,7 +7,7 @@ sealed partial class Host {
   var car=new RRCar{kind=2,id=-999,model=0,speed=32};
   foreach(var o in places.GroupBy(o=>o.kind).SelectMany(group=>group.Take(40)))Topple(o,V.UnitY,30,car,0);
   int count=movingParts.Count;
-  if(count!=280||broken.Count!=count)throw new Exception("missing destructible type");
+  if(count<320||count!=places.GroupBy(o=>o.kind).Sum(g=>Min(40,g.Count()))||broken.Count!=count)throw new Exception("missing destructible type");
   for(int k=1;k<=90;k++)DebrisStep(1f/60,k/60d);
   if(movingParts.Count!=0||broken.Values.Any(s=>!s.state.sleeping))throw new Exception("parts did not settle");
   changes.Clear();
@@ -52,7 +52,7 @@ sealed partial class Host {
 static partial class NetChecks {
  static async Task TestSharedObjects(){
   using(var test=new Host(new(){bind="127.0.0.1",port=0,racers=0,civilians=0})){
-   test.TestParts();Check(true,"280 simultaneous objects, idle, shaft contact and second wake");
+   test.TestParts();Check(true,"320 or more simultaneous objects, idle, shaft contact and second wake");
   }
   using var host=new Host(new(){bind="127.0.0.1",port=0,racers=0,civilians=0});
   var loop=host.Run();

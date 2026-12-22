@@ -59,7 +59,7 @@ public partial class Rivals {
     float pw=store/panels;
     Box(shell,lime,0xDFD3BB,0,1.53f,.159f,store+.428f,2.897f,.36f);
     if(shops||d.Office){
-     int room=d.Office||d.style==Form.Inn?8:d.style==Form.Market?0:d.style==Form.LoftGarden?12:alt==0?4:alt==1?12:0;
+     int room=d.window*4;
      shell.Plane(portalGlass,0xffffff,n*(z+.446f)+V.up*1.491f,-right*store,V.up*2.45f,store/4.928f,1,room);
      for(int s=-1;s<=1;s+=2)
       Box(trim,alloy,metal,.973f*s,1.336f,.49f,.087f,2.149f,.099f);

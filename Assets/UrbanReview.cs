@@ -7,6 +7,25 @@ public partial class Rivals{
  IEnumerator ReviewStreets(){
   BeginFrameSet("Streets",1600,900,2);
   SelectCar(1);Drive();EmptyStreet();
+  Ensure(signals>=9&&signalHeads==4*signals,"intersection signals");
+  int conflict=0,yellow=0;
+  for(int k=0;k<160;k++){
+   if(RRCrossing.Phase(7,k*.1)==0&&RRCrossing.Phase(-7,k*.1)==0)conflict++;
+   if(RRCrossing.Phase(7,k*.1)==1)yellow++;
+  }
+  Ensure(conflict==0&&yellow>=12,"green conflict");
+  foreach(var j in junctions){
+   if(j.phase==0)continue;
+   var waiting=new Vehicle{civil=true,roam=1,scanExit=4,gate=j,toGate=29,stopLine=14,roadSpeed=11};
+   cityClock=24-(j.phase-1);
+   Ensure(RedLight(waiting)&&GateSpeed(waiting,.029f)<15,"crosswalk brake");
+   waiting.toGate=14;
+   Ensure(GateSpeed(waiting,.02f)==0,"stop line");
+   cityClock+=8.1;j.first=waiting;waiting.scanExit=3;waiting.exitBlocked=false;
+   Ensure(!RedLight(waiting)&&GateSpeed(waiting,.01f)>21,"green release");
+   j.first=null;
+  }
+  cityClock=0;
   int[] counts=new int[12];
   foreach(var s in estates){
    counts[(int)s.kind]++;
@@ -24,6 +43,14 @@ public partial class Rivals{
    V at=Ground(XZ(620,30));
    FrameAt(at+new V(-282,116,-207),at+V.up*15,64);
    ReviewCapture("skyline"+light);
+  }
+  var node=junctions.Find(a=>a.phase!=0);
+  for(int k=0;k<3;k++){
+   var pt=node.center-V.right*22-V.forward*5;
+   yield return SetScene(pt,V.right,4);
+   cityClock=16-(node.phase-1)+(k==0?2:k==1?6.5:10);
+   FrameAt(AtPaving(pt,1.638f),AtPaving(pt+V.right*10-V.forward*2,3.23f),40);
+   ReviewCapture("lights"+k);
   }
   for(int k=0;k<counts.Length;k++){
    if(counts[k]==0)continue;
