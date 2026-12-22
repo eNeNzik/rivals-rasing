@@ -57,6 +57,21 @@ float3 rrSpec(float3 n,float3 v,float3 l,float rough,float3 baseF){
  float g=.25/((nv*(1-k)+k)*(nl*(1-k)+k));
  return min(18.0,d*g)*(baseF+(1-baseF)*rr5(1-vh))*nl;
 }
+sampler2D _RRStreets;
+float4 _RRStreetOrigin;
+float3 rrPavementLight(float3 p,float3 n){
+ float fade=saturate(_RRClimate.x+.49*_RRClimate.y+.25*_Rain+.48*_RRClimate.w);
+ if(fade<.01||_Studio>.5)return 0;
+ float2 coord=(p.xz-_RRStreetOrigin.xy)*_RRStreetOrigin.z;
+ float2 limit=abs(coord-.5);
+ float edge=1-smoothstep(.344,.487,max(limit.x,limit.y));
+ if(edge<.001)return 0;
+ float4 watt=tex2Dlod(_RRStreets,float4(coord,0,0));
+ float3 lamp=watt.r*float3(1.45,.85,.345)+watt.g*float3(.66,.81,1.15);
+ float h=watt.b*318.75-p.y;
+ float reach=smoothstep(-2.5,1.67,h)*(1-smoothstep(12,25,h));
+ return fade*lamp*edge*reach*saturate(.51+.49*n.y);
+}
 float3 rrHeadlights(float3 world,float3 normal){
  if(_Studio>.1||(_RRCar.y+_Rain+_RRClimate.w)<.02)return 0;
  float2 delta=world.xz-_RRHead.xy;

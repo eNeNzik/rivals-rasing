@@ -195,7 +195,7 @@ Shader "Valdoria/Regional terrain" {
     albedo=natural(p,n,macro,broad,dist);
     #endif
     float3 h=rrHeadlights(p,n);
-    float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9;
+    float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9+rrPavementLight(p,n);
     float3 color=rrSquare(albedo)*illum;
     if(reflectivity>.001){
      float3 spec=rrSpec(n,v,l,rough,.038);

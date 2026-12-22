@@ -78,7 +78,7 @@ public partial class Rivals{
       B("BCC3C6",x,.13f,z+s*.5f,2.55f,.29f,.91f);continue;
      }
      B("E6E5D7",x,cy,z,1.92f,2.02f,.19f);
-     B((i+j+floors)%6==0?"DDAB74/car":"214664/glass",x,cy,z+s*.115f,1.69f,1.82f,.09f);
+     B((i+j+floors)%6==0?"63574A/window":"14252D/window",x,cy,z+s*.115f,1.69f,1.82f,.09f);
      B("ACB9B9",x,cy,z+s*.174f,.075f,1.82f,.038f);
      B("D2C8AC",x,cy-1,z+s*.17f,2.1f,.14f,.44f);
      if(i>0&&(j+i)%4==0){
@@ -92,7 +92,7 @@ public partial class Rivals{
      }
     }
     for(int k=-1;k<=1;k++){
-     B("23445A/car",s*w*.5f,cy,k*depth*.305f,.19f,1.86f,1.89f);
+     B("172934/window",s*w*.5f,cy,k*depth*.305f,.19f,1.86f,1.89f);
      B("EAE3CB",s*w*.5f,cy-.97f,k*depth*.305f,.51f,.14f,2.05f);
     }
    }

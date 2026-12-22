@@ -81,7 +81,7 @@ Shader "Valdoria/Paint" {
      float pat=rrHash(floor(leaf));
      c*=.69+pat*.38+smoothstep(-.4,.6,n.y)*.24;
     }else if(_Foliage>2.5)c*=1.07;
-    float3 light=rrIrradiance(n,l,s);
+    float3 light=rrIrradiance(n,l,s)+rrPavementLight(i.world,n);
     float3 head=rrHeadlights(i.world,n);
     light+=rrSquare(head)*1.34;
     float3 color=rrSquare(c)*light;
@@ -157,7 +157,7 @@ Shader "Valdoria/Paint" {
      float lit=_Glow==2?(.06+.94*max(_RRClimate.x,_RRClimate.y*.72)):1;
      float3 emission=c;
      if(_Glow==2){
-      float id=rrHash(floor(float2((i.world.x+i.world.z)/2.7,i.world.y/3.0)));
+      float id=rrHash(floor(float2((i.world.x+i.world.z)*.112,i.world.y/3.8)));
       lit*=smoothstep(.173,.49,id);emission=lerp(float3(.765,.877,1),float3(1,.778,.467),id);
      }
      if(_Glow==3)emission*=.83+_Lamp*.48+_RRClimate.x*.22;

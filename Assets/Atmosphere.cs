@@ -87,6 +87,7 @@ public partial class Rivals {
    if(online||!paused&&!settings&&!mapOpen)lightClock=Repeat(lightClock+Time.deltaTime,SunPeriod);
    SkyFrame();
   }
+  IlluminateStreets();
   V origin=driving?loc+drawResidual:V.zero;
   V face=driving?Q.Euler(0,angle,0)*V.forward:V.forward;
   Shader.SetGlobalVector("_RRHead",new Vector4(origin.x,origin.z,face.x,face.z));

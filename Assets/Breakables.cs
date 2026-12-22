@@ -76,6 +76,13 @@ public partial class Rivals {
   o.transform.SetParent(root,false);Q yaw=Q.LookRotation(Flat(dir));o.transform.SetPositionAndRotation(p,yaw);
   o.GetComponent<MeshFilter>().sharedMesh=Prefab(key);o.GetComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");
   loose[id]=new Prop{t=o.transform,basePos=p,rest=yaw};
+#if !RR_BOT
+  if(key=="lamp"||key=="citylamp"){
+   V aim=yaw*V.forward;
+   var bulb=p+V.up*((key=="lamp"?8.7f:6.5f)+.78f)+aim*1.9f;
+   RegisterLight(id,bulb,p+aim*3.19f,key=="citylamp");
+  }
+#endif
  }
  bool KnockDown(int id,V normal,V incoming,Vehicle driver){
   if(!loose.TryGetValue(id,out var prop)||broken.Contains(id))return false;
