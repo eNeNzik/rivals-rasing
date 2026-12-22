@@ -189,8 +189,44 @@ sealed partial class Host {
   }
   ai.Clear();
  }
+ // Reconstruct the vectors at Costa Verde from a cancelled-race soak.
+ // No private player data. Unknown models use the default model here.
+ void TestBlockedWreck(){
+  (int id,float x,float z,float yaw,float life)[] spots=[
+   (3,-814.55f,543.33f,-51,0),(183,-809.75f,540.64f,-83.1f,.844f),
+   (203,-819.95f,531.03f,17.4f,.713f),(204,-802.15f,526.24f,-50.6f,1),
+   (205,-807.02f,532.85f,-48.8f,.843f),(209,-797.68f,519.63f,-62.6f,1),
+   (216,-805.41f,528.68f,-3.8f,.843f),(217,-794.68f,514.70f,-57,1),
+   (218,-801,521.11f,10,.74f),(223,-789.48f,516.83f,-9.9f,1)];
+  var road=world.roads[7];
+  int failures=0;
+  foreach(int count in new[]{2,10})foreach(int hz in new[]{10,30,90}){
+   ai.Clear();impacts.Clear();
+   foreach(var row in spots.Take(count)){
+    var p=new V(row.x,row.z);
+    int index=Enumerable.Range(0,road.x.Length-1).MinBy(k=>V.DistanceSquared(p,Point(road,k)))+1;
+    ai.Add(new Bot{road=road,lane=road.width*.49f,index=index,speed=23,
+     car=new(){id=-row.id,x=row.x,z=row.z,yaw=row.yaw,hp=row.life,kind=row.life>0?2:3,burnUntil=row.life==0?20:0}});
+   }
+   var group=ai.ToArray();
+   int passed=0;bool backed=false;int ticks=0;
+   for(int i=1;i<=60*hz;i++){
+    Tick(1f/hz,i/(double)hz);
+    ticks=i;backed|=group[1].car.reverse;
+    passed=group.Count(b=>b.car.z>560&&b.car.hp>0);
+    if(passed==count-1)break;
+   }
+   Console.WriteLine(FormattableString.Invariant($"RETURN_QUEUE hz={hz} released={passed}/{count-1} seconds={ticks/(double)hz:F2} reversed={backed} leadHp={group[1].car.hp:F3}"));
+   if(passed!=count-1||!backed){
+    foreach(var b in group.Skip(1).Where(x=>x.car.z<=560))DescribeApproach(b,hz,ticks/(double)hz);
+    failures++;
+   }
+  }
+  ai.Clear();impacts.Clear();
+  RequireDrive(failures==0,"recover space in front of a disabled car");
+ }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();
  }
 }
 static partial class NetChecks {
