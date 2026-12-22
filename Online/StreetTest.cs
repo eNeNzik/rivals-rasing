@@ -26,7 +26,7 @@ sealed partial class Host {
  void DescribeApproach(Bot b,int tick,double now){
   var a=b.approach;var j=b.trip;var r=b.response;var c=b.car;
   var winner=a.node<0?null:junctions[a.node].first;
-  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1}"));
+  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].departing)?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1}"));
  }
  internal void StreetTest(int seed,int seconds,int trace,int junction){
   SeedTraffic(seed);
@@ -69,8 +69,12 @@ sealed partial class Host {
      if(trace==-car.id&&i%Math.Max(1,hz/5)==0)
       Console.WriteLine($"TRACE t={i*dt:F2} p={p} yaw={car.yaw:F1} road={Array.IndexOf(world.roads,b.road)} index={b.index} sign={b.sign} v={car.speed:F2} limit={b.limit:F2} lane={b.lane:F2} offset={b.offset:F2} goal={b.avoid:F2} passing={b.passing} back={b.backUp:F1}");
     }
+    if(car.hp>0&&m.idle>=40&&m.idle<40+dt)DescribeApproach(b,i,i*dt);
     m.prior=p;m.yaw=car.yaw;
    }
+  }
+  foreach(var b in ai.Where(x=>x.car.hp>0&&seen[x].idle>12).OrderByDescending(x=>seen[x].idle)){
+   DescribeApproach(b,-1,seconds);
   }
   NetChecks.Metric("street",new{seed,hz,seconds,ai.Count,bornInside,stalls,waits,loops,swings,teleports,
    mps=seen.Values.Average(m=>m.metres)/seconds,longestStop=seen.Values.Max(m=>m.peak),

@@ -3,7 +3,7 @@ using V=System.Numerics.Vector2;
 
 sealed partial class Host {
  sealed class Approach {
-  public int node=-1;
+  public int node=-1,blockId;
   public float toGate,line,wait,scan,held,retry;
   public bool turning,open,admitted,inside;
   public float speedLimit=float.MaxValue;
@@ -71,6 +71,7 @@ sealed partial class Host {
   gate.centre=j.bending?output.At(j.exit-side*11,side,out _,out _):j.road.At(j.metres+b.approach.toGate*side,side,out _,out _);
  }
  bool ClearExit(Bot b,RRCar[] cars,float distance,float end){
+  b.approach.blockId=0;
   var spec=Specs(b.car);
   // Only cars at or near rest are fixed blockers. Moving traffic competes
   // for the same node in the priority pass and is tracked by the lane scan.
@@ -81,7 +82,7 @@ sealed partial class Host {
    foreach(var c in nearby){
     if(c==b.car||c.parked||c.speed>2&&c.hp>0||V.DistanceSquared(Pos(c),p)>49||!Collision(c,b.car))continue;
     var other=Specs(c);
-    if(BoxesMeet(p-Pos(c),f,spec.half+.38f,spec.width+.18f,Dir(c.yaw),other.half,other.width))return false;
+    if(BoxesMeet(p-Pos(c),f,spec.half+.38f,spec.width+.18f,Dir(c.yaw),other.half,other.width)){b.approach.blockId=c.id;return false;}
    }
   }
   return true;
