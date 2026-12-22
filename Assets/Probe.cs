@@ -75,7 +75,7 @@ public partial class Rivals{
   yield return Shot("plate");previewAngle=4;yield return Shot("frontPlate");
   Debug.Log("TAG_PASS 3-20 Cyrillic Latin single double front rear");
   previewAngle=39;viewDistance=8.55f;holding=false;
-  if(tune.isPlaying||motor.isPlaying)throw new System.Exception("Expected silent test"); Debug.Log("SILENT_TEST_OK"); yield return Shot("garage"); void Press(float x,float y){pressStart=pointer=new Vector2(x,y);clicking=true;DrawUI();clicking=false;pointer=Vector2.zero;} Press(492,620);if(selected!=1)throw new System.Exception("Selection");yield return Shot("coupe");
+  if(tune.isPlaying||motor.isPlaying)throw new System.Exception("Expected silent test"); Debug.Log("SILENT_TEST_OK"); yield return Shot("garage"); void Press(float x,float y){var p=new Vector2(x,y);SamplePointer(p,true,true,false);SamplePointer(p,false,false,true);pointer=Vector2.zero;} Press(492,620);if(selected!=1)throw new System.Exception("Selection");yield return Shot("coupe");
   Press(692,792);Ensure(workshop,"workshop");bank=3000;
   Press(468,293);Ensure(Level(0)==1&&bank==2570,"upgrade");yield return Shot("tuning");
   Press(458,203);Press(131,316);Press(469,299);Ensure(Variant(selected,0)==2&&bank==2570,"free paint");
@@ -119,7 +119,7 @@ public partial class Rivals{
   AnimateExit(exitTimer-.25f);Ensure(Mathf.Abs(ExitHudAlpha-.5f)<.001f,"half opacity");
   yield return Shot("exitFade");AnimateExit(exitTimer-.01f);yield return Shot("exitReady");
   AnimateExit(1f);Ensure(exitTimer==0&&Clearance(loc)<0,"exit apron");yield return Shot("exitControl");holding=false;
-  ResetAt(0);mapOpen=true;wide=true;yield return Shot("region");wide=false;yield return Shot("map");english=true;yield return Shot("map4x3",960);english=false;
+  ResetAt(0);CenterAtlas();mapOpen=true;wide=true;yield return Shot("region");wide=false;yield return Shot("map");english=true;yield return Shot("map4x3",960);english=false;
   Press(1270,134);Ensure(mapTab==1,"Garage tab");Press(1070,315);Ensure(!mapOpen&&marked==meets.Length+1,"Garage list");
   mapOpen=true;wide=true;var marker=BadgeAt(4);Press(marker.x,marker.y);Ensure(!mapOpen&&marked==4,"Locked marker");
   mapOpen=true;Press(1100,56);Ensure(mapOpen&&marked<0,"Clear marker");Press(1400,58);Ensure(!mapOpen,"Close map");

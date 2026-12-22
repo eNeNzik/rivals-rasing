@@ -5,6 +5,68 @@ using V=UnityEngine.Vector3;
 using U=UnityEngine.Vector2;
 using static UnityEngine.Mathf;
 public partial class Rivals {
+ void CheckMovingChart(){
+  V origin=loc;int checks=0,moving=0,edges=0;
+  completed=EventMask;mapAll=true;marked=-1;ShowPage(0,0);OpenMap();
+  void TapAt(U pt){
+   SamplePointer(pt,false,false,false);
+   SamplePointer(pt,true,true,false);
+   SamplePointer(pt,true,false,false);
+   SamplePointer(pt,false,false,true);
+   checks++;
+  }
+  for(int side=0;side<2;side++){
+   var button=new U(side==0?1518:1015,626);
+   for(int n=1;n<PageCount;n++){
+    TapAt(button);
+    Ensure(atlasPage==(side==0?n:PageCount-1-n),"same-pixel repeated page click "+n);
+    for(int t=0;t<9;t++){
+     SamplePointer(button,false,false,false);
+     Ensure(pointer==button,"page arrow hover flicker");
+    }
+   }
+  }
+  U row=AtlasRow(1).center;
+  SamplePointer(row,false,false,false);MoveCursor(1);
+  SamplePointer(row,false,false,false);Ensure(atlasKeys&&pointer==row,"keyboard kept mouse coordinates");
+  TapAt(row);Ensure(marked==1&&!mapOpen,"click after keyboard without moving");
+  marked=-1;OpenMap();
+  SamplePointer(row,true,true,false);ScrollAtlas(1);
+  SamplePointer(row,false,false,true);Ensure(mapOpen&&marked<0,"page changed during press");
+  ShowPage(0,0);
+  for(int mode=0;mode<2;mode++)for(int id=0;id<Sites;id++){
+   loc=Destination(id)+new V(-38,0,24);
+   marked=-1;mapAll=mode==1;OpenMap();ShowPage(SiteKind(id),0);PlacePins();
+   U at=pinAt[id];
+   Ensure(pinVisible[id],"not on chart "+id);
+   SamplePointer(at,false,false,false);ScrollAtlas(1);SamplePointer(at,true,true,false);
+   U car=WorldMap(loc);
+   for(int t=0;t<13;t++){
+    loc+=new V(2.3f,0,-.9f);TrackAtlas();PlacePins();
+    SamplePointer(at,true,false,false);
+    Ensure(pinAt[id]==at&&FindPin(pointer)==id,"motion stole marker "+id);
+    Ensure((Reader(atlasFrame,false).Project(loc)-WorldMap(loc)).sqrMagnitude<.001f,"car offset");
+    moving++;
+   }
+   Ensure((car-WorldMap(loc)).sqrMagnitude>.25f,"live car stalled");
+   SamplePointer(at,false,false,true);
+   Ensure(!mapOpen&&marked==id,"wrong destination "+id);
+   if(!wide&&pinCaption[id].width>0){
+    marked=-1;OpenMap();PlacePins();
+    if(pinCaption[id].width>0){
+     TapAt(pinCaption[id].center);
+     Ensure(!mapOpen&&marked==id,"click label "+id);edges++;
+    }
+   }
+   checks++;
+  }
+  loc=origin;marked=-1;mapAll=true;OpenMap();ShowPage(0,0);
+  SamplePointer(BadgeAt(0),true,true,false);
+  SamplePointer(BadgeAt(1),false,false,true);Ensure(mapOpen&&marked<0,"drag between pins");
+  TapAt(new U(1457,57));Ensure(!mapOpen,"close atlas");
+  pointer=U.zero;completed=0;
+  Debug.Log("MOVING_ATLAS_PASS clicks="+checks+" held_frames="+moving+" captions="+edges+" sites="+Sites);
+ }
  IEnumerator ReviewAtlas(){
   BeginFrameSet("Atlas",1600,900,4);
   SelectCar(0);Drive();EmptyStreet();
@@ -14,7 +76,7 @@ public partial class Rivals {
    ReviewCapture(key,false,true);
   }
   void PressAt(U at){
-   pressStart=pointer=at;clicking=true;DrawUI();clicking=false;pointer=U.zero;
+   SamplePointer(at,true,true,false);SamplePointer(at,false,false,true);pointer=U.zero;
   }
   Capture("country");
   Ensure(mapOpen&&shelf.Count==meets.Length,"atlas list count");
@@ -22,7 +84,7 @@ public partial class Rivals {
   for(int progress=0;progress<=2;progress++){
    completed=progress==0?0:progress==1?513:EventMask;
    for(int i=0;i<Sites;i++)for(int mode=0;mode<2;mode++){
-    loc=Destination(i);wide=mode>0;
+    loc=Destination(i);CenterAtlas();wide=mode>0;
     PlacePins();
     for(int j=0;j<Sites;j++){
      if(!atlasFrame.Contains(WorldMap(Destination(j))))continue;
@@ -33,8 +95,9 @@ public partial class Rivals {
    }
   }
   Debug.Log("PINS_PASS hits="+hits);
+  CheckMovingChart();
   ResetAt(0);
-  completed=0;wide=true;
+  CenterAtlas();completed=0;wide=true;
   for(int i=0;i<Sites;i++)if(!Reachable(i)){
    PressAt(BadgeAt(i));Ensure(marked<0&&mapOpen,"closed region marker");break;
   }

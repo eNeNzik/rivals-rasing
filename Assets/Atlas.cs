@@ -18,7 +18,7 @@ public partial class Rivals{
  bool wide;Texture2D region,relief;
  bool OutsideCity=>loc.x>3210||loc.z>1520||loc.z< -1950;
  U Map(V p)=>wide?new U(150+(p.x-5000)*.011f,120+p.z*.011f):new U(150+(p.x-1040)*.064f,120+(p.z+210)*.064f);
- U WorldMap(V p){if(!wide)return new U(503+(p.x-loc.x)*.195f,477-(p.z-loc.z)*.195f);U q=Map(p);return new U(47+q.x*3.04f,841.8f-q.y*3.04f);}
+ U WorldMap(V p)=>Reader(atlasFrame,false).Project(p);
  void MakeChart(){
   radarPoints=new U[Sites+1];TraceLanes();wide=true;PlotChart();region=chart;wide=false;PlotChart();
   if(gps==null)gps=new RoadGuide(this);

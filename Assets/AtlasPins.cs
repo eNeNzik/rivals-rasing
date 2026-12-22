@@ -25,7 +25,7 @@ public partial class Rivals {
   return true;
  }
  bool PinClear(U p,float r,int i){
-  if(!PinArea(p,r)||(p-WorldMap(loc)).sqrMagnitude<(23+r)*(23+r))return false;
+  if(!PinArea(p,r)||(p-WorldMap(atlasOrigin)).sqrMagnitude<(23+r)*(23+r))return false;
   for(int j=0;j<i;j++){
    if(!pinVisible[j])continue;
    float pad=pinRadius[j]+r+PinMargin;
@@ -39,7 +39,7 @@ public partial class Rivals {
  }
  U TownSpot(int i){
   U spot=WorldMap(suburbs[i])+new U(i==0?12:0,0);
-  U delta=spot-WorldMap(loc);
+  U delta=spot-WorldMap(atlasOrigin);
   if(Abs(delta.x)<76&&Abs(delta.y)<35)spot.y+=spot.y<448?43: -43;
   return spot;
  }
@@ -58,8 +58,8 @@ public partial class Rivals {
    pinAt=new U[Sites];pinVisible=new bool[Sites];pinRadius=new float[Sites];pinCaption=new Rect[Sites];
    lastMapMask=-1;
   }
-  U carAt=new U(loc.x,loc.z);
-  if(lastMapMask==completed&&mapWasWide==wide&&(lastAnchor-carAt).sqrMagnitude<.16f)return;
+  U carAt=new U(atlasOrigin.x,atlasOrigin.z);
+  if(lastMapMask==completed&&mapWasWide==wide&&lastAnchor==carAt)return;
   lastMapMask=completed;mapWasWide=wide;lastAnchor=carAt;
   // Assign the event and garage pins first, then the service markers.
   // The line always points to the exact start, even when the symbol
@@ -112,7 +112,7 @@ public partial class Rivals {
  int FindPin(U p){
   for(int i=0;i<Sites;i++){
    if(!pinVisible[i])continue;
-   if(!PrimaryPin(i,mapFocus)){if((pinAt[i]-p).sqrMagnitude<12*12)return i;continue;}
+   if(!PrimaryPin(i,lastPreview)&&i!=mapFocus){if((pinAt[i]-p).sqrMagnitude<12*12)return i;continue;}
    float d=pinRadius[i];
    if((pinAt[i]-p).sqrMagnitude<d*d||pinCaption[i].Contains(p))return i;
   }
@@ -177,8 +177,8 @@ public partial class Rivals {
    float d=PinSize(chosen);
    Icon(Hoop,at.x,at.y,d+14+3*Sin(Time.unscaledTime*4),Alpha(Status(chosen),.73f));
   }else if(!wide&&chosen>=0){
-   U v=WorldMap(Destination(chosen))-WorldMap(loc);
-   U dest=WorldMap(loc)+v/Max(Abs(v.x)/392,Abs(v.y)/284);
+   U v=WorldMap(Destination(chosen))-atlasFrame.center;
+   U dest=atlasFrame.center+v/Max(1,Max(Abs(v.x)/392,Abs(v.y)/284));
    if(PinArea(dest,16)){
     U n=v.normalized;
     Icon(Ball,dest.x,dest.y,42,Deep);Icon(Glyph(chosen),dest.x,dest.y,24,Status(chosen));
@@ -214,25 +214,25 @@ public partial class Rivals {
  void Atlas(){
   Fill(-2000,-2000,6000,6000,Deep);
   Logo(48,49);RaceText(126,22,331,71,"VALDORIA",45,White);
-  if(ActionButton(487,29,229,54,Target,T("Біля мене","Near me"),!wide)){wide=mapAll=false;Save();}
-  if(ActionButton(735,29,238,54,Peak,T("Уся карта","Full map"),wide)){wide=mapAll=true;Save();}
+  if(ActionButton(487,29,229,54,Target,T("Біля мене","Near me"),!wide)){wide=mapAll=false;CenterAtlas();Save();}
+  if(ActionButton(735,29,238,54,Peak,T("Уся карта","Full map"),wide)){wide=mapAll=true;CenterAtlas();Save();}
   if(!racing&&marked>=0&&ActionButton(1025,29,298,54,Cross,T("Зняти мітку","Clear marker")))marked=-1;
   if(ActionButton(1348,29,204,54,Back,T("Закрити","Close"))){mapFocus=-1;mapOpen=false;return;}
   RefreshGuide();ListSites();
   if(MapSelectors())return;
-  PlacePins();
-  int hot=FindPin(pointer);
+  TrackAtlas();PlacePins();
+  int hot=atlasKeys?-1:FindPin(pointer);
   int start=atlasPage*RowsPerPage,end=Min(shelf.Count,start+RowsPerPage);
   if(hot>=0){
-   if(clicking&&FindPin(pressStart)==hot){clicking=false;ChooseSite(hot);return;}
+   if(clicking&&mapPressed==hot){clicking=false;ChooseSite(hot);return;}
    Hover(SiteRect(hot));
   }
   for(int j=start;j<end;j++){
    Rect row=AtlasRow(j-start);
-   if(!row.Contains(pointer))continue;
+   if(atlasKeys||!row.Contains(pointer))continue;
    hot=shelf[j];
    Hover(row);
-   if(clicking&&row.Contains(pressStart)){clicking=false;ChooseSite(hot);return;}
+   if(clicking&&row.Contains(pressStart)&&mapPressed==hot){clicking=false;ChooseSite(hot);return;}
   }
   int focus=hot>=0?hot:mapFocus;
   int preview=focus;
@@ -240,6 +240,7 @@ public partial class Rivals {
    int activeRow=shelf.IndexOf(racing?active:marked);
    preview=activeRow>=start&&activeRow<end?shelf[activeRow]:shelf[start];
   }
+  lastPreview=preview;
   for(int j=start;j<end;j++)ListRow(shelf[j],AtlasRow(j-start),preview);
   Card(preview);
   Fill(45,110,916,734,Line);
@@ -258,14 +259,18 @@ public partial class Rivals {
    Label(109,176,146,38,"GPS   "+Distance(gps.length),17,RouteTint,true);
   }
   Compass(new U(889,177),53,53,0);
-  PaintSites(preview);
+  // Keep hover targets above moving online markers.
   if(online&&netMap)foreach(var c in netCars){
    if(c.kind!=0||c.id==userId||c.parked)continue;
    var pt=WorldMap(MapPosition(c));if(!OnChart(pt))continue;
    Icon(Ball,pt.x,pt.y,20,Deep);Icon(Ball,pt.x,pt.y,14,NetTint(c));
-   if((pt-pointer).sqrMagnitude<330)Label(pt.x+12,pt.y-17,172,36,c.name,16,White,true);
+   if(hot<0&&(pt-pointer).sqrMagnitude<330)Label(pt.x+12,pt.y-17,172,36,c.name,16,White,true);
   }
-  PlayerMark(WorldMap(loc),26);
+  U live=WorldMap(loc);
+  bool overCar=hot>=0&&pinVisible[hot]&&(pinAt[hot]-live).sqrMagnitude<42*42;
+  if(overCar)PlayerMark(live,22);
+  PaintSites(preview);
+  if(!overCar)PlayerMark(live,FindPin(live)<0?26:17);
   if(hints){
    Label(48,847,1040,43,racing?T("Під час гонки маршрут веде до контрольних точок.","Navigation follows the course during a race."):
     T("Колесо   Сторінки       Стрілки   Вибір       Enter   Прокласти маршрут","Wheel   Pages       Arrows   Select       Enter   Set route"),16,Muted,true);

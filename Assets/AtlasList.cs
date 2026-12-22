@@ -8,6 +8,24 @@ public partial class Rivals {
  const int RowsPerPage=7;
  readonly List<int> shelf=new List<int>(64);
  int mapFocus=-1,mapTab,atlasPage,atlasFilter,atlasMode;
+ bool atlasKeys;
+ int mapPressed=-1,lastPreview=-1;
+ V atlasOrigin;
+ void CenterAtlas(){
+  atlasOrigin=loc;lastPreview=mapPressed=-1;
+ }
+ // The map under the cursor is fixed. Live positions and the start
+ // of the route still follow the simulation, including online coasting.
+ void TrackAtlas(){
+  if(!down&&!clicking&&Flat(loc-atlasOrigin).sqrMagnitude>1120*1120)CenterAtlas();
+ }
+ void BeginMapPress(){
+  PlacePins();
+  mapPressed=FindPin(pointer);
+  int start=atlasPage*RowsPerPage;
+  for(int j=start;j<Min(shelf.Count,start+RowsPerPage);j++)
+   if(AtlasRow(j-start).Contains(pointer))mapPressed=shelf[j];
+ }
  int PageCount=>Max(1,(shelf.Count+RowsPerPage-1)/RowsPerPage);
  int SiteKind(int i)=>i<meets.Length?0:i<FuelStart?1:2;
  Rect AtlasRow(int row)=>new Rect(986,245+51*row,566,47);
@@ -46,10 +64,10 @@ public partial class Rivals {
   atlasPage=Clamp(atlasPage,0,PageCount-1);
  }
  void ShowPage(int tab,int page,bool focus=false){
-  mapTab=tab;atlasPage=page;ListSites();mapFocus=focus&&shelf.Count>0?shelf[atlasPage*RowsPerPage]:-1;
+  atlasKeys=focus;mapTab=tab;atlasPage=page;ListSites();mapFocus=focus&&shelf.Count>0?shelf[atlasPage*RowsPerPage]:-1;
  }
  void OpenMap(){
-  mapOpen=true;wide=mapAll;mapFocus=-1;
+  mapOpen=true;wide=mapAll;mapFocus=-1;atlasKeys=false;CenterAtlas();
   int id=racing?active:marked;
   if(id>=0&&id<Sites){
    if(id<meets.Length)atlasMode=atlasFilter=0;
@@ -65,7 +83,7 @@ public partial class Rivals {
   int last=mapFocus<0?-1:shelf.IndexOf(mapFocus);
   int i=last>=0?(last+shelf.Count+step)%shelf.Count:
     (RowsPerPage*atlasPage+(step>0?0:shelf.Count-1))%shelf.Count;
-  atlasPage=i/RowsPerPage;mapFocus=shelf[i];
+  atlasKeys=true;atlasPage=i/RowsPerPage;mapFocus=shelf[i];
  }
  void AtlasInput(){
   float wheel=Input.mouseScrollDelta.y;

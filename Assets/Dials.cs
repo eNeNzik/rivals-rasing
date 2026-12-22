@@ -49,9 +49,23 @@ public partial class Rivals{
  void Clicks(){
   if(testing)return;
   float z=Min(Screen.width/1600f,Screen.height/900f);
-  pointer=new Vector2(800+(Input.mousePosition.x-Screen.width*.5f)/z,450+(Screen.height*.5f-Input.mousePosition.y)/z);
-  if(mapOpen&&mapFocus>=0&&pointer==previousPointer)pointer=new Vector2(-1,-1);else previousPointer=pointer;
-  down=Input.GetMouseButton(0);if(Input.GetMouseButtonDown(0))pressStart=pointer; if(Input.GetMouseButtonUp(0)&&(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked||online||netPage>0)){clicking=true;DrawUI();clicking=false;}
+  var at=new Vector2(800+(Input.mousePosition.x-Screen.width*.5f)/z,450+(Screen.height*.5f-Input.mousePosition.y)/z);
+  SamplePointer(at,Input.GetMouseButton(0),Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0));
+ }
+ void SamplePointer(Vector2 at,bool held,bool pressed,bool released){
+  // Focus decides which card to preview. Never invalidate the mouse
+  // position just because keyboard navigation moved that focus.
+  if(pressed||released||held||(at-previousPointer).sqrMagnitude>.01f)atlasKeys=false;
+  previousPointer=pointer=at;down=held;
+  if(pressed){
+   pressStart=pointer;
+   if(mapOpen)BeginMapPress();
+  }
+  if(!released)return;
+  if(naming||!driving||settings||paused||racing||finished||mapOpen||wrecked||online||netPage>0){
+   clicking=true;DrawUI();clicking=false;
+  }
+  mapPressed=-1;
  }
  void OnDestroy(){
 #if !RR_BOT

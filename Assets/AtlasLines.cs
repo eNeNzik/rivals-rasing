@@ -37,10 +37,10 @@ public partial class Rivals {
    }
   }
  }
- void VisibleLanes(float w,float h){
+ void VisibleLanes(V center,float w,float h){
   onMap.Clear();
-  for(int x=MapBin(loc.x-w-26);x<=MapBin(loc.x+w+26);x++){
-   for(int z=MapBin(loc.z-h-26);z<=MapBin(loc.z+h+26);z++){
+  for(int x=MapBin(center.x-w-26);x<=MapBin(center.x+w+26);x++){
+   for(int z=MapBin(center.z-h-26);z<=MapBin(center.z+h+26);z++){
     if(mapSections.TryGetValue(Cell(x,z),out var shelf))onMap.AddRange(shelf);
    }
   }
@@ -68,7 +68,7 @@ public partial class Rivals {
   }
  }
  ChartView Reader(Rect area,bool radar)=>radar?new ChartView(area,loc,area.width/RadarSpan,angle):
-  wide?new ChartView(atlasFrame,XZ(5000,0),3.04f*.011f):new ChartView(atlasFrame,loc,.195f);
+  wide?new ChartView(atlasFrame,XZ(5000,0),3.04f*.011f):new ChartView(atlasFrame,atlasOrigin,.195f);
  void ClippedLine(Rect rect,U a,U b,float thickness,Color c){
   U d=b-a;float u=0,v=1,pad=thickness*.5f;
   if(!ClipGuideAxis(a.x,d.x,rect.x+pad,rect.xMax-pad,ref u,ref v)||
@@ -86,7 +86,7 @@ public partial class Rivals {
   Use(relief);GL.Begin(GL.QUADS);GL.Color(White);
   Corner(area.x,area.y);Corner(area.xMax,area.y);Corner(area.xMax,area.yMax);Corner(area.x,area.yMax);GL.End();
   float radius=area.size.magnitude*.51f/view.zoom;
-  VisibleLanes(radar?radius:2340,radar?radius:1878);
+  VisibleLanes(view.At(area.center.x,area.center.y),radar?radius:2340,radar?radius:1878);
   Use(null);GL.Begin(GL.QUADS);
   for(int pass=0;pass<3;pass++)foreach(var e in onMap){
    var r=routes[e.id];bool trunk=Trunk(r);
