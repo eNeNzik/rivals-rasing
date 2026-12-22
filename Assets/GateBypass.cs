@@ -10,7 +10,7 @@ public partial class Rivals {
   // A driver who has already been granted the crossing can follow a
   // clear route at walking pace. Do not force every follower to settle
   // to zero before they can use the same gap.
-  bool rolling=b.gate.first==b&&b.roadSpeed>.4f&&b.roadSpeed<4.8f;
+  bool rolling=b.roadSpeed>.38f&&b.roadSpeed<4.8f&&b.toGate>b.stopLine+.6f;
   if(!rolling&&(b.stoppedFor<.18f||b.roadSpeed>.5f)||b.passing||b.escapeTime>0||
      b.rejoining||b.offset<1.1f||b.inEvent||Abs(b.laneAngle)>.12f)return false;
   V dir=b.trackDir,side=V.Cross(V.up,dir),p=Flat(b.position);
