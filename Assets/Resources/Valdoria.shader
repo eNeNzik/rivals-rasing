@@ -22,6 +22,7 @@ Shader "Valdoria/Paint" {
    #pragma fragment frag
    #pragma multi_compile_fwdbase nolightmap nodynlightmap novertexlight
    #pragma target 3.5
+   #pragma multi_compile_instancing
    #include "UnityCG.cginc"
    #include "Lighting.cginc"
    #include "AutoLight.cginc"
@@ -39,6 +40,7 @@ Shader "Valdoria/Paint" {
     fixed4 tint:COLOR;
    };
    v2f vert(appdata_full v){
+    UNITY_SETUP_INSTANCE_ID(v);
     v2f o;o.tint=v.color;o.uv=v.texcoord.xy;o.local=v.vertex.xyz;
     o.norm=UnityObjectToWorldNormal(v.normal);
     o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -185,9 +187,10 @@ Shader "Valdoria/Paint" {
    #pragma vertex vs
    #pragma fragment ps
    #pragma multi_compile_shadowcaster
+   #pragma multi_compile_instancing
    #include "UnityCG.cginc"
    struct shadowData { V2F_SHADOW_CASTER; };
-   shadowData vs(appdata_base v){shadowData o; TRANSFER_SHADOW_CASTER_NORMALOFFSET(o) return o;}
+   shadowData vs(appdata_base v){UNITY_SETUP_INSTANCE_ID(v);shadowData o; TRANSFER_SHADOW_CASTER_NORMALOFFSET(o) return o;}
    float4 ps(shadowData i):SV_Target{SHADOW_CASTER_FRAGMENT(i)}
    ENDCG
   }

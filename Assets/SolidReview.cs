@@ -84,6 +84,26 @@ public partial class Rivals {
   FrameAt(saved+V.up*8-V.forward*6,saved);
   ReviewCapture("Span");
   Ensure(failed==0&&obstructed==0&&expectedTrees>300000&&groups.Count>20&&shapes>1200000,"physical survey "+failed+" invalid, "+obstructed+" lane overlaps");
+  if(SystemInfo.supportsInstancing){
+   int id=-1;
+   foreach(var entry in loose){
+    if(entry.Value.batch!=null&&barriers[entry.Key].kind=="lamp"){id=entry.Key;break;}
+   }
+   Ensure(id>=0&&postGroups.Count>=4,"missing roadside equipment");
+   var post=loose[id];
+   V p=post.basePos;
+   PutCar(Ground(p-V.forward*14,.05f),V.forward);
+   FrameAt(p+V.up*3.1f-V.forward*14,p+V.up*3);
+   ReviewCapture("Standing");int before=visiblePosts;
+   Ensure(before>0&&movedPosts==0,"intact equipment");
+   Ensure(KnockDown(id,-V.right,V.right*32,car),"post impulse");
+   for(int i=0;i<96;i++)Fall(1/60f);
+   ReviewCapture("Fallen");
+   Ensure(movedPosts==1&&visiblePosts==before-1&&post.debris!=null,"moving mesh count");
+   RestoreProps();ReviewCapture("Restored");
+   Ensure(visiblePosts==before&&movedPosts==0,"restored mesh count");
+   Debug.Log("RR_BATCH_PASS starts="+before+" families="+postGroups.Count);
+  }
   Debug.Log("RR_SOLIDS_PASS");
  }
 }

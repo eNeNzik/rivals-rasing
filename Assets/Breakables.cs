@@ -5,7 +5,24 @@ using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals {
  class Prop {
-  public Transform t; public V basePos,dir;public Q rest;public float time,fall,arc;
+  // Standalone pivots are needed only for custom assemblies and impacts.
+  Transform pivot;
+  public Transform owner;
+  public string label;
+#if !RR_BOT
+  public PlantDraw batch;
+#endif
+  public Transform t{
+   get{
+    if(!pivot){
+     pivot=new GameObject(label).transform;pivot.gameObject.layer=9;
+     pivot.SetParent(owner,false);pivot.SetPositionAndRotation(basePos,rest);
+    }
+    return pivot;
+   }
+   set{pivot=value;}
+  }
+  public V basePos,dir;public Q rest;public float time,fall,arc;
   public FallenBody debris;
  }
  Dictionary<string,Mesh> kits=new Dictionary<string,Mesh>();
@@ -93,11 +110,15 @@ public partial class Rivals {
  void PlaceProp(string key,V p,V dir,float radius,float depth=0){
   int id=barriers.Count;
   Block(p,key,radius,depth,Q.LookRotation(Flat(dir)).eulerAngles.y);if(id==barriers.Count)return;
-  var o=new GameObject(key,typeof(MeshFilter),typeof(MeshRenderer));o.layer=9;
-  o.transform.SetParent(root,false);Q yaw=Q.LookRotation(Flat(dir));o.transform.SetPositionAndRotation(p,yaw);
-  o.GetComponent<MeshFilter>().sharedMesh=Prefab(key);o.GetComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");
-  loose[id]=new Prop{t=o.transform,basePos=p,rest=yaw};
+  var yaw=Q.LookRotation(Flat(dir));
+  var prop=loose[id]=new Prop{owner=root,label=key,basePos=p,rest=yaw};
+  var shape=Prefab(key);
 #if !RR_BOT
+  if(key=="speed"||key=="trafficlamp"||!SystemInfo.supportsInstancing){
+   var go=prop.t.gameObject;
+   go.AddComponent<MeshFilter>().sharedMesh=shape;
+   go.AddComponent<MeshRenderer>().sharedMaterial=Mat("FFFFFF");
+  }else StorePost(id,prop,key,shape);
   if(key=="lamp"||key=="citylamp"){
    V aim=yaw*V.forward;
    var bulb=p+V.up*((key=="lamp"?8.7f:6.5f)+.78f)+aim*1.9f;
