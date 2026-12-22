@@ -47,7 +47,7 @@ sealed partial class Host {
    behind.car.parked=true;
    RequireDrive(OrderReverse(b,others,3),"reverse planned class "+kind);
    for(int i=0;i<150;i++)DriveBot(b,others,1/60f,i/60d);
-   RequireDrive(b.car.z<15059&&b.response.reverseLock>0&&!b.car.reverse&&b.backUp<=.02f,
+   RequireDrive(b.car.z<15059&&b.response.reverseLock>0&&!b.car.reverse&&b.backUp==0,
     $"finite reverse, hold-off and return to forward class {kind} pos={b.car.z}");
    ai.Clear();
    var follower=TestDriver(road,kind,20,2.54f,0,13);
@@ -62,6 +62,33 @@ sealed partial class Host {
    RequireDrive(follower.response.evade<=0,"no evasive move for legal oncoming lane class "+kind);
   }
   ai.Clear();
+ }
+ // Two independent road guides share the same strip of pavement.
+ // Reproduce the case where a driver would follow an opposing car in reverse.
+ void TestFork(){
+  int passed=0;
+  foreach(var hz in new[]{10,30,90})foreach(var first in new[]{1,2})foreach(var second in new[]{1,2})
+  foreach(var gap in new[]{5.5f,10f,74f}){
+   ai.Clear();var north=TestStreet(6.6f);var south=TestStreet(6.6f);
+   float lane=north.width*.49f;
+   Array.Fill(south.x,15000+lane*2);
+   var a=TestDriver(north,first,230,lane,0,gap>20?15:0);
+   var b=TestDriver(south,second,230+gap,lane,180,gap>20?20:0);
+   b.index--;b.sign=-1;
+   var specA=Specs(a.car);var specB=Specs(b.car);
+   int contacts=0,backing=0;float end=0;
+   for(int k=0;k<25*hz;k++){
+    Tick(1f/hz,(k+1d)/hz);
+    if(a.car.reverse&&b.car.reverse)backing++;
+    if(BoxesMeet(Pos(a.car)-Pos(b.car),Dir(a.car.yaw),specA.half,specA.width,Dir(b.car.yaw),specB.half,specB.width))contacts++;
+    end=a.car.z-b.car.z;
+    if(end>28)break;
+   }
+   if(end>28&&contacts==0&&backing==0&&a.car.hp==(first==1?.51f:1)&&b.car.hp==(second==1?.51f:1))passed++;
+   else Console.WriteLine(FormattableString.Invariant($"FORK_FAIL hz={hz} a={first} b={second} gap={gap} end={end} backing={backing} overlaps={contacts} hp={a.car.hp},{b.car.hp}"));
+  }
+  ai.Clear();
+  RequireDrive(passed==36,$"shared pavement and opposing reverse {passed}/36");
  }
  void TestService(){
   int services=0,total=0;
@@ -108,7 +135,7 @@ sealed partial class Host {
   ai.Clear();
  }
  internal void RunDriving(){
-  TestContacts();TestEscape();TestShoulder();TestService();
+  TestContacts();TestEscape();TestShoulder();TestService();TestFork();
  }
 }
 static partial class NetChecks {
