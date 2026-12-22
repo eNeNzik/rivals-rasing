@@ -103,9 +103,12 @@ palette=[
  ('Glass edge','12171F'),('Aux lamp','F7EEE7'),('Stop','FB0924'),('Coolant','2B91A0'),
  ('Insert','873029'),('Alcantara','2C2F32'),('Ceramic vents','171A21'),('Crystal','405E77'),
  ('Back glass','162837'),('Route','0A2030'),('Cluster','111622'),('Hands','925338'),('Cotton','364660'),
- ('Strap','A61317'),('Visor','153946'),('Jacket','1A2835')]
+ ('Strap','A61317'),('Visor','153946'),('Jacket','1A2835'),
+ ('Shell ceramic','E4E1DC'),('Weave','1B1A1E'),('Stitch','B5BEC9'),('Chevron','E03022'),
+ ('Espresso','382319'),('Copper','815234'),('Ochre','B97C58'),('Sandstone','DEAA86'),('Tawny','714238')]
 BODY,AERO,BRIGHT,RIM,TYRE,GLASS,CAB,LAMP,TAIL,LENS,GRILL,CHROME,EDGE,TREAD,CARBON,DISC,CAL,LEATHER,LINE,STEEL,SATIN,MIRROR,AMBER,DIAL,PLATE,HEAT,SIGN,WHITE,TINT,FOG,STOP,AQUA,SEAT,SUEDE,VENTS,CRYSTAL=range(36)
 REARVIEW,TABLET,CLUSTER,SKIN,DENIM,BELT,VISOR,SUIT=range(36,44)
+IVORY,GRAPHITE,SADDLE,PULSE,HAIR,MALT,OCHRE,SANDSTONE,TAWNY=range(44,53)
 O,X,Y,Z=map(V,[(0,0,0),(1,0,0),(0,1,0),(0,0,1)])
 sides=(-1,1)
 def lerp(x,y,t):return x+(y-x)*t
@@ -705,7 +708,7 @@ class Coach:
             if not self.far:
                 anchor=self.pane(k,self.start+.293,.159)
                 pos=anchor+V((.198*k,.045,.042 if self.tall else .056))
-                if self.name=='Huracan':pos=V((.999*k,anchor.y+.089,anchor.z+.059))
+                if self.name=='Huracan':pos=V((.999*k,anchor.y+.177,anchor.z+.051))
                 mirror=self.part('MirrorL' if k>0 else 'MirrorR',anchor)
                 size=V((.238,.155,.128)) if not self.tall else V((.253,.163,.218))
                 if self.name=='Huracan':size=V((.23,.153,.099))
@@ -1146,7 +1149,7 @@ class Coach:
     def pipes(self):
         # x,z positions shared with Unity's moving outlets.
         if self.name=='Civic':return [(.114,.232,.045),(.036,.237,.029)]
-        if self.name=='Huracan':return [(.406,.489,.073)]
+        if self.name=='Huracan':return [(.406,.47,.073)]
         if self.name in ('Charger','M4','Mustang','WRX','R8'):
             return [(.609,.239,.059),(.742,.24,.061)]
         if self.name=='Carrera':return [(.479,.231,.057),(.608,.231,.057)]
@@ -1266,59 +1269,218 @@ class Coach:
                         w.spindle(GRILL,p,axis,[(-.008,.009),(.001,.009)],8,close=True)
                         w.spindle(CHROME,p,axis,[(.001,.006),(.005,.006)],6,close=True,flat=True)
                     w.sweep(BRIGHT,[pt(2*tau/3,.018,h*.702),pt(pi,.015,h*.702),pt(-2*tau/3,.018,h*.702)],.0024,4)
+    def racingHelmet(self,eyes):
+        # Pivot at the neck. The shell is lofted through horizontal stations
+        # with a pronounced chin projection, an undercut and a rolled seal.
+        h=eyes+V((0,.028,-.013))
+        m=self.part('Helmet',eyes+V((0,.041,-.105)))
+        rings=[(-.133,.073,.114,.047),(-.121,.103,.145,.092),(-.106,.11,.161,.11),
+               (-.077,.117,.162,.131),(-.048,.125,.151,.14),(-.029,.128,.14,.144),
+               (.016,.129,.135,.146),(.054,.126,.132,.143),(.076,.119,.126,.137),
+               (.1,.106,.114,.125),(.126,.086,.091,.102),(.145,.063,.062,.075),
+               (.156,.038,.035,.044),(.161,.012,.011,.017),(.162,.0005,.0005,.0006)]
+        def shell(t,z,d=0):
+            a,b=next(((a,b) for a,b in zip(rings,rings[1:]) if z<=b[0]),(rings[-2],rings[-1]))
+            f=sat((z-a[0])/(b[0]-a[0]))
+            rx,front,back=[lerp(a[i],b[i],f) for i in [1,2,3]]
+            # Below the eye port the cheek guards wrap into the chin.
+            jaw=.027*smooth((-.028-z)/.072)*sin(t)**2
+            radius=(front if cos(t)>0 else back)
+            return h+V((sin(t)*(rx+d),-cos(t)*(radius+d),z+jaw))
+        around=lin(-pi,pi,36)[:-1]
+        m.grid(IVORY,[[shell(t,s[0]) for t in around] for s in rings],loop=True,
+               shade=lambda i,j:.72+min(1,i*.3)*.28)
+        m.cap(LINE,[shell(t,-.133) for t in around],-Z)
+        m.cap(IVORY,[shell(t,.162) for t in around],Z)
+        # Graphics are thin surface panels and follow the shell through
+        # steering, suspension travel, and driver head motion.
+        def band(key,a,b,low,high,d,cols=28):
+            m.grid(key,[[shell(t,lerp(low(t),high(t),f),d) for t in lin(a,b,cols)] for f in unit(4)])
+        band(LEATHER,-pi,pi,lambda t:-.131,lambda t:-.11,.0023,36)
+        band(GRAPHITE,-pi,pi,lambda t:-.11,lambda t:-.104,.003,36)
+        band(GRAPHITE,-pi,pi,lambda t:.007-.064*cos(t),lambda t:.076+.005*cos(t),.0026,52)
+        def visor(t,f):
+            w=abs(t)/1.43
+            bottom=-.025-.009*sin(t*2.72)**2+.032*w**5
+            top=.058+.012*sin(t*1.61)**2-.018*w**6
+            return shell(t,lerp(bottom,top,f),.0095+.011*(1-w*w)+.0027*sin(f*pi))
+        ts=lin(-1.43,1.43,32)
+        m.grid(VISOR,[[visor(t,f) for t in ts] for f in unit(8)])
+        for f in (0,1):
+            m.sweep(TREAD,[visor(t,f) for t in ts],.004,6)
+            m.sweep(EDGE,[visor(t,f)+V((sin(t),-cos(t),0))*.003 for t in ts],.00125,4)
+        m.grid(GRAPHITE,[[visor(t,1)+V((sin(t)*dx,-cos(t)*dx,z)) for t in ts]
+                        for dx,z in ((.003,-.005),(.005,.004),(.003,.008),(-.017,.022))])
+        m.sweep(GRAPHITE,[shell(t,-.113,.0036) for t in around],.004,5,True)
+        m.sweep(TREAD,[shell(t,-.125,.005) for t in around],.005,6,True)
+        # Brake ducts on the chin, visor fasteners and a pair of tear-off posts.
+        for k in sides:
+            for x in (.153,.248,.343):
+                points=[shell(k*(x+v),z,.0038) for v,z in [(-.028,-.09),(.037,-.09),(.022,-.067),(-.031,-.069)]]
+                m.cap(LINE,points,-Y)
+                m.sweep(EDGE,points,.001,4,True)
+            c=shell(k*1.431,.019,.003)
+            m.spindle(GRAPHITE,c,k*X,[(-.002,.027),(.007,.026),(.012,.02)],18,close=True)
+            m.spindle(STEEL,c,k*X,[(.013,.016),(.015,.015)],16,close=True)
+            m.spindle(LINE,c,k*X,[(.016,.007),(.017,.006)],6,close=True)
+            m.sweep(SATIN,[c+V((k*.017,-.006,.001)),c+V((k*.017,.006,-.001))],.001,5)
+            a=k*1.061
+            m.spindle(SATIN,visor(a,.301),V((sin(a),-cos(a),0)),[(0,.006),(.005,.003),(.007,.005)],10,close=True)
+            for d in (0,.097):
+                m.sweep(GRAPHITE,[shell(k*(.673+d+.077*u),-.087+.029*u,.0045)
+                                  for u in unit(5)],.0034,5,cap=True)
+            # Swept side chevrons and flush twin crown vents.
+            for mat,lo,hi in ((PULSE,0,.013),(GRAPHITE,.016,.023)):
+                m.grid(mat,[[shell(k*t,-.088+u+.116*smooth((t-.6)/2.303),.0052)
+                          for t in lin(.58,pi,26)] for u in [lo,hi]],k*X)
+            for mat,a,b in [(GRAPHITE,.335,.637),(PULSE,.626,.789)]:
+                m.grid(mat,[[shell(k*lerp(a,b,t),z,.0021) for t in unit(4)]
+                             for z in lin(.082,.16,12)],Z-Y)
+            m.grid(GRAPHITE,[[shell(k*(t+u),z,d) for u in (-.117,.117)] for t,z,d in [
+                    (.48,.089,.005),(.482,.093,.012),(.555,.111,.01),(.688,.13,.003)]],Z-Y)
+            m.sweep(LINE,[shell(k*t,.091,.011) for t in lin(.386,.589,7)],.003,5)
+            band(PULSE,k*1.515,k*3.141,lambda t:.064-.044*cos(t),lambda t:.072-.047*cos(t),.004,17)
+        m.grid(GRAPHITE,[[shell(t,z,d) for t in lin(-.092,.092,6)] for z,d in [(-.1,.002),(-.076,.004),(-.065,.003)]],-Y)
+        m.grid(PULSE,[[shell(t,z,.005) for t in lin(-.223,.223,6)] for z in [.102,.109]],-Y)
+
     def pilot(self):
-        # Stunt driver. Helmet, shoulder straps and suit form one removable
-        # assembly. The articulated links run along -Y (+Z after export).
+        # Both occupants and the steering rig share one H point in each body.
         seat=min(self.peak+.029,self.start+.614)+.55
         eyes=V((self.w*.386,seat,min(self.roof-.205,self.h+.154)))
-        c=eyes+V((0,.044,-.369))
+        c=eyes+V((0,.033,-.354))
         actor=self.part('Occupant',eyes)
         cloth=DENIM if self.civil else SUIT
-        head=eyes+V((0,.028,-.016))
-        actor.ellipse(cloth,c,(.398,.278,.475),14,9,Q(X,-.196))
-        actor.spindle(cloth,head-Z*.174,Z,[(-.072,.109),(.016,.087),(.091,.078)],12,close=True)
+        n=12 if self.civil else 21
+        def body(z,x,y,roll=0):
+            return [c+V((sin(a)*x,-cos(a)*y+roll,z)) for a in lin(0,tau,n)[:-1]]
+        levels=[(-.254,.141,.121,.021),(-.166,.177,.141,.008),(-.096,.163,.132,.004),
+                (-.021,.154,.131,.006),(.059,.188,.138,.004),(.113,.207,.136,.012),
+                (.149,.212,.114,.008),(.175,.198,.086,.011),(.192,.135,.074,.012),
+                (.212,.084,.071,.009)]
+        actor.grid(cloth,[body(*level) for level in levels[::2 if self.civil else 1]],loop=True)
+        actor.spindle(SKIN if self.civil else GRAPHITE,eyes+Y*.052,Z,
+                      [(-.214,.074),(-.166,.071),(-.106,.063),(-.071,.058)],n,close=True)
+        actor.spindle(cloth,eyes+Y*.047,Z,[(-.172,.093),(-.15,.09),(-.136,.083)],n)
         if self.civil:
-            actor.ellipse(SKIN,head,(.188,.211,.241),14,9)
-            actor.ellipse(CAB,head+V((0,.022,.044)),(.203,.227,.174),15,8)
-            actor.ellipse(EDGE,head+V((0,-.089,.007)),(.181,.034,.048),10,5)
+            self.commuter(actor,c,eyes)
         else:
-            actor.ellipse(LEATHER,head,(.238,.269,.279),24,12)
-            actor.ellipse(BRIGHT,head+V((0,.009,.056)),(.236,.252,.183),23,10)
-            actor.ellipse(VISOR,head+V((0,-.048,.021)),(.246,.232,.113),24,9)
-            actor.ellipse(EDGE,head+V((0,-.052,-.061)),(.223,.221,.093),21,8)
-            for k in sides:
-                actor.spindle(SATIN,head+Z*.014,k*X,[(.105,.024),(.124,.021)],15,close=True)
-                actor.sweep(BODY,[head+V((k*.049,-.102,.098)),head+V((k*.057,-.052,.136)),head+V((k*.054,.047,.141)),head+V((k*.055,.103,.097))],.007,5)
-                actor.sweep(BELT,[c+V((k*.143,.023,.166)),c+V((k*.114,-.111,.096)),c+V((k*.038,-.157,-.166))],(.024,.006),6,axis=Y)
+            self.racingHelmet(eyes)
+            actor.spindle(EDGE,eyes+Y*.047,Z,[(-.15,.091),(-.134,.085),(-.131,.078)],n)
+            actor.sweep(EDGE,[c+V((0,y,z)) for z,y in [(-.218,-.118),(-.076,-.129),(.053,-.138),(.123,-.126),(.188,-.064)]],.006,6)
+            actor.sweep(SATIN,[c+V((0,y,z)) for z,y in [(-.14,-.139),(-.076,-.133),(.053,-.143),(.123,-.13),(.185,-.069)]],.0023,6)
+            actor.box(STEEL,c+V((0,-.121,.142)),(.009,.012,.021),.003,Q(X,-.47))
+            actor.spindle(GRAPHITE,c-Y*.159-Z*.164,-Y,[(-.029,.054),(.014,.054),(.019,.044)],18,close=True)
+            actor.spindle(SATIN,c-Y*.159-Z*.164,-Y,[(.019,.027),(.025,.026)],17,close=True)
+            actor.box(BELT,c-Y*.187-Z*.164,(.053,.011,.011),.002)
+            actor.sweep(GRAPHITE,[c+V((x,-.15+.106*x*x/.040,-.189)) for x in lin(-.205,.205,13)],(.007,.03),6,axis=Z)
         for k in sides:
-            # k > 0 in authoring coordinates is left in the imported mesh.
-            leg=c+V((k*.112,-.09,-.207))
-            actor.sweep(cloth,[leg,leg+V((k*.071,-.296,.037)),leg+V((k*.052,-.656,-.172))],[.078,.072,.055],9,cap=True)
-            label='L' if k>0 else 'R'
-            shoulder=eyes+V((k*.18,.015,-.207))
+            leg=c+V((k*.112,-.09,-.217))
+            knee=leg+V((k*.071,-.306,.038));ankle=leg+V((k*.059,-.613,-.194))
+            actor.sweep(cloth,[leg,knee,ankle],[.08,.074,.05],9,cap=True)
+            shoulder=eyes+V((k*.179,.027,-.21))
             grip=self.handsAt+V((k*.166,0,.036))
             if self.civil:
                 actor.sweep(cloth,[shoulder,lerp(shoulder,grip,.45)-Z*.154,grip],[.072,.064,.042],10,cap=True)
-                actor.ellipse(SKIN,grip,(.087,.111,.119),9,5)
+                actor.ellipse(SKIN,grip,(.087,.105,.105),9,5)
                 continue
-            # Mesh origin at proximal joint. Scale only the long axis in play.
-            for name,rad,at in [('Sleeve',.067,shoulder),('Cuff',.056,shoulder+V((k*.074,-.121,-.241)))]:
-                link=self.part(name+label,at)
-                link.spindle(cloth,at,-Y,[(-.134,rad*.49),(-.067,rad*.93),(.053,rad*1.13),(.427,rad),(.597,rad*.978),(.67,rad),(.705,rad*1.046),(.816,rad*.922),(.924,rad*.91),(1.,rad*.833),(1.092,rad*.6)],11,close=True)
-                for j,z in enumerate((.292,.36,.767)):
-                    r=rad*(1.084 if z<.6 else 1.015)
-                    link.spindle(EDGE if j!=0 else BODY,at,-Y,[(z,r),(z+.029,r)],11)
-                if name=='Cuff':
-                    link.spindle(TINT,at,-Y,[(.792,rad*.993),(.94,rad*.955),(1.013,rad*.817)],11)
-                    link.spindle(PLATE,at,-Y,[(.824,rad*1.012),(.855,rad*1.001)],11)
-            glove=self.part('Grip'+label,grip)
-            glove.ellipse(CAB,grip+V((k*.014,.013,0)),(.091,.087,.114),14,8)
-            glove.ellipse(EDGE,grip+V((k*.024,.033,.004)),(.064,.048,.089),14,7)
-            glove.sweep(BODY,[grip+V((k*.038,.042,-.03)),grip+V((k*.04,.057,.007)),grip+V((k*.026,.047,.041))],.004,4)
-            for j in range(4):
-                h=(j-1.5)*.021
-                glove.sweep(LEATHER,[grip+V((k*x,y,h)) for x,y in [(.037,.009),(.034,-.021),(.015,-.037),(-.012,-.033),(-.021,-.014)]],[.012,.013,.012,.011,.01],7,cap=True)
-            glove.sweep(CAB,[grip+V((k*x,y,z)) for x,y,z in [(.017,.025,-.017),(-.016,.032,.004),(-.038,.01,.022),(-.031,-.019,.034)]],.014,7,cap=True)
+            # Four-point webbing with edge stitches, ribbed adjusters and a
+            # common rotary buckle. Width is stable across the collar roll.
+            strap=[c+V((k*x,y,z)) for x,y,z in [(.133,.144,.168),(.127,.064,.189),
+                   (.119,.011,.198),(.112,-.059,.186),(.109,-.109,.148),(.107,-.136,.101),
+                   (.091,-.147,.034),(.074,-.149,-.039),(.054,-.151,-.096),(.029,-.155,-.164)]]
+            actor.sweep(BELT,strap,(.006,.029),8,axis=X)
+            for off in (-.021,.021):
+                actor.sweep(SADDLE,[p+V((off,-.004,.004)) for p in strap],.00113,4)
+            loc=strap[6]
+            for dx in (-.032,.032):
+                actor.box(STEEL,loc+V((dx,-.008,0)),(.008,.014,.042),.002,Q(Y,k*.205))
+            for dz in (-.019,.019):
+                actor.box(GRAPHITE,loc+V((dz*k*.205,-.012,dz)),(.069,.013,.007),.002,Q(Y,k*.205))
+            for j in range(3):
+                actor.box(IVORY,strap[5]+V((.003*k*j,-.008,.009*j)),(.031,.002,.004),0,Q(Y,k*.225))
+            actor.sweep(PULSE,[c+V((k*x,y,z)) for x,y,z in [(.068,-.097,.168),(.153,-.093,.157),
+                                    (.193,-.057,.143),(.205,-.02,.129)]],.0052,5)
+            actor.ellipse(SUEDE,knee-Y*.013+Z*.05,(.125,.151,.065),10,6)
+            actor.sweep(SADDLE,[leg+X*k*.081,knee+X*k*.074,ankle+X*k*.051],.0034,5)
+            actor.ellipse(GRAPHITE,ankle-Y*.039,(.12,.197,.107),10,6,Q(X,-.34))
+            actor.box(TREAD,ankle+V((0,-.034,-.042)),(.123,.199,.024),.008,Q(X,-.34))
+            self.racingSleeve(eyes,k,shoulder,grip)
+
+    def racingSleeve(self,eyes,k,shoulder,grip):
+        label='L' if k>0 else 'R'
+        for name,rad,at in [('Sleeve',.069,shoulder),('Cuff',.057,shoulder+V((k*.074,-.121,-.241)))]:
+            link=self.part(name+label,at)
+            cuff=name=='Cuff'
+            profile=[(-.156,.516),(-.1,.847),(.018,1.06),(.137,1.14),(.192,1.121),
+                     (.238,1.041),(.256,1.082),(.308,1.046),(.393,1.081),(.464,1.016),(.653,.944),
+                     (.712,1.023),(.744,.944),(.767,.981),(.811,.933),(.873,.922),(.961,.867),
+                     (1.,.815),(1.087,.543)]
+            link.spindle(SUIT,at,-Y,[(f,r*rad) for f,r in profile],16,close=True)
+            def spot(t,z,r):
+                return at+V((sin(t)*r*rad,-z,cos(t)*r*rad))
+            # Angular inserts and piping follow the fabric folds.
+            for side in sides:
+                az=(pi/2)*side
+                link.grid(GRAPHITE,[[spot(az+dx-.211*z,z,r+.011) for dx in lin(-.434,.434,5)]
+                                  for z,r in profile[2:-2]],X*side)
+                for dx in (-.442,.442):
+                    link.sweep(SADDLE if side*dx<0 else EDGE,[spot(az+dx-.211*z,z,r+.021)
+                               for z,r in profile[2:-2]],(.0017,.0021),5,axis=X)
+            for z,r,width,key in [(.307,1.074,.069,PULSE),(.389,1.096,.021,SADDLE),(.566,1.007,.032,GRAPHITE)]:
+                link.spindle(key,at,-Y,[(z,r*rad), (z+width,(r+.016)*rad)],16)
+            if cuff:
+                link.spindle(GRAPHITE,at,-Y,[(.762,rad*1.063),(.824,rad*1.016),(.94,rad*.966),(1.013,rad*.793)],16)
+                link.spindle(IVORY,at,-Y,[(.785,rad*1.076),(.814,rad*1.049)],16)
+                link.spindle(BELT,at,-Y,[(.818,rad*1.049),(.832,rad*1.037)],16)
+                for z in (.853,.877):
+                    link.spindle(EDGE,at,-Y,[(z,rad*1.028),(z+.006,rad*1.025)],16)
+        glove=self.part('Grip'+label,grip)
+        def pt(x,y,z):return grip+V((k*x,y,z))
+        glove.ellipse(GRAPHITE,pt(.016,.021,.001),(.092,.081,.116),16,11)
+        glove.ellipse(SUEDE,pt(.021,.038,.006),(.071,.056,.101),16,9)
+        glove.ellipse(GRAPHITE,pt(.046,.018,.004),(.033,.047,.102),14,8)
+        glove.sweep(PULSE,[pt(x,y,z) for x,y,z in [(-.006,.049,-.041),(.011,.061,-.019),(.019,.067,.024),(.033,.046,.053)]],.0039,5)
+        glove.sweep(SADDLE,[pt(x,y,z) for x,y,z in [(.042,.042,-.034),(.046,.052,.004),(.046,.043,.042)]],.00145,4)
+        for j in range(4):
+            h=(j-1.5)*.022
+            glove.sweep(GRAPHITE,[pt(x,y,h) for x,y in [(.047,.026),(.048,-.008),(.033,-.033),(.009,-.044),(-.014,-.035),(-.024,-.01)]],
+                        [.013,.013,.013,.012,.012,.011],9,cap=True)
+            glove.ellipse(LEATHER,pt(.054,.019,h),(.021,.049,.019),10,5)
+            glove.sweep(SADDLE,[pt(x,y,h+.007) for x,y in [(.061,.024),(.06,-.009),(.044,-.036),(.017,-.051)]],.00134,4)
+            glove.sweep(PULSE if j==3 else EDGE,[pt(.06,-.012,h-.006),pt(.062,-.012,h+.006)],.003,5)
+        thumb=[pt(x,y,z) for x,y,z in [(.011,.03,-.024),(-.014,.035,.002),(-.035,.022,.029),(-.038,.001,.041),(-.025,-.024,.037)]]
+        glove.sweep(GRAPHITE,thumb,[.022,.019,.016,.015,.012],9,cap=True)
+        glove.sweep(LEATHER,[p+V((-.011*k,.009,.002)) for p in thumb],.006,6,cap=True)
+        glove.ellipse(SATIN,pt(.016,.064,.018),(.032,.011,.039),11,6)
+        glove.ellipse(GRAPHITE,pt(.016,.069,.018),(.024,.004,.03),10,5)
+
+    def commuter(self,actor,c,eyes):
+        # Commuters use a lighter face and one diagonal three-point belt.
+        variant=list(civil_specs).index(self.name)
+        h=eyes+V((0,.028,-.016))
+        hair=(GRAPHITE,HAIR,MALT,SUEDE)[variant%4]
+        skin=(SKIN,OCHRE,SANDSTONE,TAWNY)[(variant*5+variant//4)%4]
+        actor.ellipse(skin,h,(.179,.216,.243),16,11,Q(X,.112))
+        actor.ellipse(skin,h+V((0,-.032,-.042)),(.154,.148,.153),13,9)
+        actor.ellipse(skin,h+V((0,-.11,-.002)),(.031,.038,.057),10,6,Q(X,-.25))
+        actor.ellipse(skin,h+V((0,-.122,-.01)),(.034,.031,.021),10,5)
+        actor.ellipse(hair,h+V((0,.028,.057)),(.195,.213,.164+(.016 if variant%2 else 0)),16,9)
+        actor.ellipse(hair,h+V((0,.088,.004)),(.157,.069,.174),12,6)
+        if variant%3==0:
+            actor.ellipse(hair,h+V((0,.021,.106)),(.177,.205,.104),11,6)
+        for k in sides:
+            actor.ellipse(hair,h+V((k*.079,.009,.046)),(.036,.098,.105),9,6)
+            actor.ellipse(skin,h+V((k*.09,-.005,-.002)),(.028,.041,.061),8,6)
+            actor.sweep(hair,[h+V((k*x,y,z)) for x,y,z in [(.009,-.102,.037),(.041,-.097,.043),(.062,-.081,.039)]],.004,5)
+            actor.ellipse(IVORY,h+V((k*.038,-.096,.017)),(.034,.012,.012),8,4)
+            actor.ellipse(LINE,h+V((k*.036,-.102,.017)),(.011,.006,.011),7,4)
+            if variant%3!=1:
+                actor.ellipse(TINT,h+V((k*.043,-.104,.015)),(.078,.024,.047),10,5,Q(Z,k*.184))
+                actor.sweep(EDGE,[h+V((k*x,y,z)) for x,y,z in [(0,-.115,.023),(.079,-.094,.023),(.095,.007,.018)]],.004,5)
+        actor.sweep(HAIR,[h+V((.021*k,-.109,-.043)) for k in [-1,1]],.0019,4)
+        actor.sweep(GRAPHITE,[c+V((x,y,z)) for x,y,z in [(.248,.108,.243),(.137,-.087,.18),(.071,-.141,.118),
+                             (-.041,-.144,-.054),(-.152,-.128,-.187)]],(.007,.026),6,axis=X)
+
     def inside(self):
         m=self.shell;cw=self.w
         high=self.roof;h=self.h;y0=self.start
@@ -1397,13 +1559,13 @@ class Coach:
                     m.sweep(SEAT,[back+lean@V((j*.149,-.099,z)) for z in lin(-.177,.168,8)],.003,5)
             m.box(LEATHER,(x,seat+.283,neck),(.27,.158,.194),.041,lean)
             m.sweep(CAB,[V((k*cw*.81,seat+.251,h)),back+V((k*.165,-.123,.137)),back+V((k*.189,-.141,-.211))],.021,4)
-            m.box(CAB,(k*cw*.841,seat-.094,h-.276),(.088,1.183,.456),.028)
+            m.box(CAB,(k*cw*(.812 if self.name=='Huracan' else .841),seat-.094,h-.276),(.088,1.183,.456),.028)
             m.box(SUEDE,(k*cw*.789,seat-.094,h-.235),(.052,.78,.186),.024)
             m.box(SATIN,(k*cw*.754,seat-.281,h-.211),(.021,.149,.025),.009)
             if self.fine:
                 m.ellipse(TINT,(k*cw*.754,seat-.436,h-.405),(.046,.185,.185),13,5)
                 m.box(EDGE,(k*cw*.737,seat-.077,h-.333),(.083,.573,.077),.022)
-            if self.end-seat>.945:
+            if self.end-seat>.945 and self.name not in ('Huracan','R8','Z370'):
                 m.box(LEATHER,(x,seat+.837,cushion),(.664,.413,.18),.06)
                 m.box(LEATHER,(x,seat+.992,cushion+.256),(.613,.139,.494),.038,lean)
                 m.box(LEATHER,(x,seat+1.049,min(h,cushion+.546)),(.227,.122,.136),.031,lean)
@@ -1427,7 +1589,7 @@ class Evo(Coach):
         self.base=.121
         self.upper=self.h-self.base
         self.xwindow=.901
-        self.R=.373
+        self.R=.362
         self.track=.791
     @staticmethod
     def rail(y,points):
@@ -1439,7 +1601,7 @@ class Evo(Coach):
                 return lerp(v,w,smooth(u))+(b-a)*u*(1-u)*((1-u)*g-u*h)
         return points[-1][1]
     def width(self,y):
-        return self.rail(y,[(-self.a,.901,.16),(-1.77,.938,.038),(-1.31,.954,0),
+        return self.rail(y,[(-self.a,.914,.094),(-1.77,.94,.049),(-1.31,.954,0),
             (-.783,.919,-.077),(-.16,.893,0),(.424,.914,.071),(1.31,self.w,0),
             (1.794,.951,-.043),(self.a,.902,-.21)])
     def crest(self,y):
@@ -1466,8 +1628,8 @@ class Evo(Coach):
         # at the outer end connects the foremost faces to the wheelhouse.
         fade=smooth((-y-1.724)/(self.a-1.724))
         u=min(1.035,abs(x)/self.width(y))
-        tip=.043*(sqrt(u*u+.001)-.03162)+.061*u*u+.132*u**6
-        tip+=.028*smooth((z-.35)/.134)+.014*smooth((.195-z)/.074)
+        tip=.048*(sqrt(u*u+.001)-.03162)+.089*u*u+.096*u**6
+        tip+=.049*smooth((z-.336)/.155)+.004*smooth((.225-z)/.097)
         return V((x*(1-.027*fade*u**8),y+tip*fade,z))
     def D(self,y,u):
         p=abs(u);w=self.width(y)*self.xwindow
@@ -1497,7 +1659,7 @@ class Evo(Coach):
         # front corners and the top edge prevents daylight through the cavity.
         m=self.shell;n=self.count
         def P(u,f):
-            return self.surf(-1,u,f)+Y*(.096*(1-smooth((abs(u)-.881)/.119))*smooth((1-f)/.119))
+            return self.surf(-1,u,f)+Y*(.1*(1-smooth((abs(u)-.887)/.113))*smooth((1-f)/.119))
         levels=sorted(set(unit(n(10,4,2))+[.879]))
         m.grid(GRILL,[[P(u,f) for u in self.cross] for f in levels],-Y)
         m.grid(EDGE,[[P(u,0),self.surf(-1,u,0)] for u in self.cross],Z)
@@ -1526,9 +1688,9 @@ class Evo(Coach):
                        [(.0,.157,.029),(.121,.158,.021),(.181,.189,.02)]])
             # Sculpted arc blade. A fork with a hidden lower turn, rounded
             # return and a short, separate horizontal fin crosses the plenum.
-            panel(BODY,[[(.276,.149,-.011),(.332,.155,-.008),(.409,.174,-.002)],
-                        [(.42,.159,-.011),(.48,.179,-.01),(.54,.209,-.004)],
-                        [(.525,.203,-.012),(.565,.223,-.012),(.609,.254,-.006)],
+            panel(BODY,[[(.276,.149,-.016),(.332,.155,-.016),(.409,.174,-.015)],
+                        [(.36,.162,-.012),(.482,.183,-.014),(.54,.209,-.009)],
+                        [(.489,.196,-.017),(.558,.233,-.017),(.63,.268,-.009)],
                         [(.644,.331,-.008),(.692,.341,-.009),(.747,.341,-.004)]])
             panel(BODY,[[(.551,.24,-.004),(.606,.267,-.008),(.632,.282,-.005)],
                        [(.769,.299,-.009),(.801,.304,-.011),(.852,.326,-.004)],
@@ -1607,12 +1769,12 @@ class Evo(Coach):
             if not self.far:
                 m.sweep(EDGE,loop,.0051,n(6,4,3),True)
                 guide(SATIN,[(.038,.075),(.022,.506),(.015,.972),(.841,.957),(.986,.84)],.013,.0031)
-            for t0,r0 in ((.176,.412),(.523,.398)):
-                for pts in [[(t0-.122,.139),(t0,r0),(t0+.066,.866)],[(t0,r0),(t0+.193,.218)]]:
-                    if self.hi:guide(EDGE,pts,.017,.013)
-                    guide(LAMP,pts,.021,.0071 if not self.far else .013)
+            for t0,r0 in ((.177,.509),(.515,.477)):
+                for pts in [[(t0-.135,.078),(t0,r0),(t0+.071,.942)],[(t0,r0),(t0+.235,.183)]]:
+                    if self.hi:guide(EDGE,pts,.015,.0105)
+                    guide(LAMP,pts,.026,.0069 if not self.far else .013)
             if self.far:continue
-            for t,r in [(.348,.637),(.733,.556)]:
+            for t,r in [(.344,.752),(.737,.71)]:
                 origin=H(t,r,.0155)
                 axis=(H(t+.025,r,0)-origin+Z*.0155).cross(H(t,r+.025,0)-origin+Z*.0155).normalized()
                 if axis.z<0:axis=-axis
@@ -1623,7 +1785,7 @@ class Evo(Coach):
             if self.hi:
                 guide(AMBER,[(.565,.952),(.954,.946)],.014,.003)
                 guide(BRIGHT,[(.151,.055),(.91,.067)],.013,.0024)
-                lens(GLASS,.031,.023,.976)
+                lens(GLASS,.035,.023,.976)
                 # Seam wraps around the lower edge of the lamp, sweeping back
                 # to the base of the windscreen.
                 path=[self.D(-self.a+.032+.039*u,k*u*.494)+Z*.0025 for u in unit(12)]
@@ -1642,7 +1804,7 @@ class Evo(Coach):
         m.grid(BODY,[[P(y,.171,.028),P(y,.187,.035),P(y,.209+.041*t,.028),
                       P(y,.22+.084*t,.013),P(y,.245+.063*t,.003)]
                       for t,y in zip(unit(n(23,8,3)),lin(-.909,.878,n(23,8,3)))],X*k,flat=True)
-        if not self.hi and self.far:return
+        if self.far:return
         ring=[P(y,z,.017) for y,z in bevel([(.309,.248),(.823,.269),(.912,.549),(.807,.539),(.676,.452)],.086,n(3,1,1))]
         m.cap(GRILL,ring,X*k)
         m.sweep(TREAD,ring,.0075,n(5,4,3),True)

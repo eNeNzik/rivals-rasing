@@ -50,6 +50,8 @@ public partial class Rivals {
    C(0x405E77,0.788f), // Crystal
    C(0x162837,.861f),C(0x0A2030,.478f),C(0x111622,.488f),
    C(0x935C40,.251f),C(0x374560,.264f),C(0xBD2634,.311f),C(0x163D50,.927f),C(0x252B35,.308f),
+   C(0xE4E1DC,.658f),C(0x1B1A1E,.329f),C(0xB5BEC9,.191f),C(0xE03022,.459f),
+   C(0x382319,.268f),C(0x815234,.241f),C(0xB97C58,.249f),C(0xDEAA86,.249f),C(0x714238,.249f),
   };
   var colors=new Color[64];
   swatches.CopyTo(colors,0);
@@ -90,6 +92,19 @@ public partial class Rivals {
   public Transform steering,left,right;
   public Arms[] hands;
   public Transform driver;
+  public Transform helmet;
+  public float glance,nod,lean;
+  // Input is steering rack angle, not the many turns of the steering wheel.
+  // The driver looks through the turn slightly ahead of the chassis.
+  public void Helm(float steer,float speed,float dt){
+   if(!helmet||!helmet.gameObject.activeInHierarchy||!panels.enabled)return;
+   float pace=InverseLerp(.55f,8,Abs(speed));
+   float blend=dt<=0||dt>.25f?1:1-Exp(-Min(.12f,dt)*7.2f);
+   glance=Lerp(glance,pace*Clamp(.73f*steer,-19,19),blend);
+   nod=Lerp(nod,Clamp(1.44f*dynamics.pitch.value+dynamics.landing*5.5f,-3,7),blend);
+   lean=Lerp(lean,Clamp(-dynamics.roll.value*1.71f-.093f*glance,-5,5),blend);
+   helmet.localRotation=Q.Euler(nod,glance,lean);
+  }
   public float gripAngle,driveSpeed;
   public void VisibleDriver(bool seated,bool throughEyes){
    if(driver&&driver.gameObject.activeSelf!=(seated&&!throughEyes))driver.gameObject.SetActive(seated&&!throughEyes);
@@ -113,6 +128,7 @@ public partial class Rivals {
   public void Motion(Vehicle car,float speed,float steer,float dt){
    #if !RR_BOT
    RideArt(car,local?driveSpeed:speed,dt);
+   Helm(steer,local?driveSpeed:speed,dt);
    #endif
    Q direction=Q.AngleAxis(steer,V.up);
    float turn=Clamp(-steer*4.32f,-103,103);
@@ -204,6 +220,8 @@ public partial class Rivals {
   if(!v.civil)g.hands=new[]{new Arms(v.body,"L",-1),new Arms(v.body,"R",1)};
 #endif
   MountChassis(v);
+  g.helmet=g.frame.Find("Helmet");
+  if(g.helmet)g.helmet.SetParent(g.driver,true);
   if(local){g.VisibleDriver(false,false);g.street.enabled=false;g.far.enabled=false;}
  }
  void RigTick(){

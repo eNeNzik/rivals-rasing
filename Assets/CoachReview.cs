@@ -59,12 +59,19 @@ public partial class Rivals {
   Cut("Stance",new V(-4.21f,.694f,5.98f),V.up*.647f,24);
   Cut("Street",new V(-.02f,.802f,7.19f),new V(0,.511f,.52f),18);
   var eye=car.rig.fit.eye;
+  var g=car.rig;Ensure(g.helmet&&g.helmet.parent==g.driver,"helmet hierarchy");
+  for(int step=0;step<18;step++)g.Helm(18,21,.016f);
+  Ensure(g.glance>8&&g.glance<15,"turn gaze");
+  Cut("Glance",eye+new V(.434f,.062f,.491f),eye-V.up*.052f,41);
+  for(int step=0;step<64;step++)g.Helm(0,0,.016f);
+  Ensure(Abs(g.glance)<.04f,"neutral gaze");
   Debug.Log("RR_BODY size="+car.rig.panels.bounds.size+" wheel="+car.body.Find("WheelFL").localPosition+" eye="+eye);
   Cut("Side",eye+new V(-1.449f,.26f,.676f),eye-V.up*.073f,26);
   Cut("Pilot",eye+new V(.571f,.011f,.358f),eye-V.up*.077f,54);
   Cut("Harness",eye+new V(.437f,.084f,.133f),eye-V.up*.186f,67);
   Cut("Glove",eye+new V(.523f,.033f,.062f),eye+new V(.094f,-.237f,.548f),46);
   cameraMode=1;yield return null;
+  Ensure(!g.helmet.gameObject.activeInHierarchy,"helmet hidden in first person");
   ReviewCapture("Cockpit");
  }
  IEnumerator ReviewCars(){

@@ -136,7 +136,7 @@ Shader "Valdoria/Coachwork" {
     }
     float3 light=sky+localLight;
     float2 st=abs(n.y)>.7?p.xz:(abs(p.x)<abs(p.z)*.535?p.xy:p.zy);
-    float cabin=(id==6||id==17||id==33||id==32);
+    float cabin=(id==6||id==17||id==33||id==32||id>=39);
     float contact=lerp(.48,1,smoothstep(.019,.72,p.y));
     float ao=lerp(1,contact,saturate(coat+.46*(id==1)));
     if(id<36||id>38)ao*=saturate(i.n.w+.021);
@@ -181,7 +181,7 @@ Shader "Valdoria/Coachwork" {
      albedo=lerp(albedo,float3(.083,.076,.074)*(.59+.54*grain.b+spray.r*.43),burnt);
      rough=lerp(rough,.819,saturate(dirt+burnt));
     }
-    if(i.state.z>.001){
+    if(i.state.z>.001&&id<39){
      float3 diff=p-i.hit.xyz;
      float reach=max(saturate(1.22-length(diff)*.758)*sqrt(i.hit.w),i.scar);
      float2 uv=float2(st.x*10,(st.y+.057*sin(st.x*3.67)+.013*sin(st.x*21))*316);
@@ -245,6 +245,17 @@ Shader "Valdoria/Coachwork" {
     if(id==29)glow=.078+.92*running;
     if(id==30)glow=.028+1.87*brake;
     if(id==31)glow=.601;
+    if(id==42){
+     // Coated polycarbonate. Tint at the centre, grazing amber at the edge.
+     float3 tint=lerp(float3(.021,.109,.142),float3(.412,.186,.032),fres);
+     color=color*float3(.491,.696,.814)+tint*(.327+gloss*.49*nv)*light;
+    }
+    if(id>=39&&id!=42){
+     float cloth=id==40||id==41||id==43||id==45;
+     float threads=sin((st.x+st.y)*1271)*sin((st.x-st.y)*1198);
+     color*=1+cloth*.079*threads*(1-smoothstep(.35,1.815,range));
+     color+=c*float3(.088,.091,.096)*(1-burnt);
+    }
     if(id==9){color+=c*.167*brake;}
     if(id==10||id==18||id==34)color*=.571;
     color=color*ao+glow*c*(1-burnt);
