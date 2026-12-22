@@ -208,8 +208,8 @@ Shader "Hidden/Valdoria/Lens" {
    // Preserve road markings in a shallow film. Strong glints can show
    // through even where sky reflection already dominates the wet tarmac.
    float amount=saturate(shine.a*(.31+.94*wet));
-   float3 linear=scene*scene;
-   float3 result=lerp(linear,rgb*rgb,amount);
+   float3 radiance=scene*scene;
+   float3 result=lerp(radiance,rgb*rgb,amount);
    return sqrt(max(result,0));
   }
   float4 grade(v2f_img i):SV_Target{
