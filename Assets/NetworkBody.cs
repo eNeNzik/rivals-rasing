@@ -51,7 +51,7 @@ public partial class Rivals {
   if(shell){
    shell.vertices=local?undamaged:b.original;
    shell.RecalculateBounds();shell.RecalculateNormals();
-   b.body.Find("Shell").GetComponent<Renderer>().SetPropertyBlock(null);
+   Polish(b);
    ResetPlates(b);
   }
   if(local)frontWear=rearWear=leftWear=rightWear=0;

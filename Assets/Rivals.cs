@@ -7,6 +7,7 @@ using Q=UnityEngine.Quaternion;
 public partial class Rivals : MonoBehaviour {
  float previewAngle=39;Transform studio,world; Camera cam; Light sun;
  class Vehicle {
+  public Rig rig;public float radius=.37f;
   public float bumperPressure,moveSeconds,roofHeight=1.37f;
   public int frontMask,netModel,netPaint,netRole;
   public string netWear;
@@ -32,51 +33,26 @@ public partial class Rivals : MonoBehaviour {
   public bool charred,sliding,civil;public float passTime,passSide,previousGap;public bool inEvent;public V roadPoint;public V drift,heading; public float tumble;public int roam=-1,node,sign;public float travel,pace,lane,wheelAngle,hp=1,cool,attack,think,stagger,push,offset;
   public int type;public bool done;public Mesh bent;public Vector3[] original; public Q correction; public bool forwardZ;
   public void Show(V p,Q q,float speed,float steer,float dt=-1){
-   position=p;body.SetPositionAndRotation(p,q*correction);wheelAngle=Repeat(wheelAngle+(dt<0?Time.deltaTime:dt)*speed*(civil?168.5f:155),360);
+   position=p;body.SetPositionAndRotation(p,q*correction);wheelAngle=Repeat(wheelAngle+(dt<0?Time.deltaTime:dt)*speed*(Rad2Deg/radius),360);
    Q roll=Q.AngleAxis(wheelAngle,V.right),front=Q.AngleAxis(steer,V.up)*roll;
    for(int i=0;i<wheels.Count;i++)wheels[i].localRotation=(frontMask&(1<<i))!=0?front:roll;
+   rig?.Motion(this,speed,steer,dt<0?Time.deltaTime:dt);
   }
  }
  Vehicle car; List<Vehicle> rivals=new List<Vehicle>();
  readonly string[] paints={"F54616","00AAC6","FFB423","F4F5FD","7643BE","277ACD"};
  Vehicle Make(int type,int color,string commuter=null,int networkPaint=-1){
-  string Coat(int slot,string stock){
-   if(networkPaint<0)return Finish(type,slot,stock);
-   int shade=(networkPaint>>(slot*4))&15;
-   return shade>0&&shade<shades[slot].Length?shades[slot][shade]:stock;
-  }
   var model=Instantiate(Resources.Load<GameObject>(commuter??Fleet[type].asset));
   var v=new Vehicle{body=model.transform,type=type,civil=commuter!=null,driverId=++driverSerial};
   v.queueGap=1.45f+Repeat(v.driverId*.618034f,1)*2.65f;
   v.reaction=.34f+Repeat(v.driverId*.381966f+.27f,1)*.29f;
-  foreach(var mr in model.GetComponentsInChildren<MeshRenderer>()){
-   mr.gameObject.layer=10;
-   if(mr.name=="Shell")v.roofHeight=Clamp(mr.bounds.max.y-model.transform.position.y,1.04f,2.1f);
-   if(mr.name.StartsWith("Wheel")){
-    if(mr.name.StartsWith("WheelF")){v.frontMask|=1<<v.wheels.Count;v.forwardZ=mr.bounds.center.z>0;}
-    v.wheels.Add(mr.transform);
-   }
-   var ms=mr.sharedMaterials;
-   for(int k=0;k<ms.Length;k++){
-    string label=ms[k]?ms[k].name.Split(' ')[0]:"";
-    if(label=="Glazing"){
-     if(!mats.TryGetValue("WindowGlass",out var m))mats["WindowGlass"]=m=new Material(Resources.Load<Shader>("Windshield"));
-     ms[k]=m;continue;
-    }
-    string style=label switch{
-     "Leather"=>"29252A","Mesh"=>"373D41/car","Carbon"=>"151821","Steel"=>"747C84/car","Metal"=>"242730/car","Body"=>(color<0||networkPaint>=0?Coat(0,Fleet[type].color):v.civil?fleetColors[color]:paints[color])+"/paint","Lens"=>"9B101A/car","Lamp"=>(color<0||networkPaint>=0?Coat(3,"EEFFFF"):"EEFFFF")+"/light", "Aero"=>(color<0||networkPaint>=0?Coat(4,"212630"):"212630")+"/car","Chrome"=>"CCD0D4/chrome","Tail"=>"FF1325/rear",
-     "Glass"=>"091727/glass","Brake"=>"FF380E","Rubber"=>"1B1D21/Tread","Tire"=>(color<0||networkPaint>=0?Coat(2,"1B1D21"):"1B1D21")+"/Tread","Rim"=>(color<0||networkPaint>=0?Coat(1,"A1A5A8"):"A1A5A8")+"/chrome","Plate"=>"FBEDDB",_=>"20252B"};
-    ms[k]=Mat(style);
-   }
-   mr.sharedMaterials=ms;
-  }
-  if(color<0)WheelDetails(v,type);
+  Coach(v,color,commuter,networkPaint);
   v.correction=Q.Euler(0,v.forwardZ?0:180,0);
   if(!v.civil){
    v.nick=color<0?driverName:BotHandle();
    Plates(v);
   }
-  if(color>=0)PopulationLOD(v,color);
+  if(color>=0)PopulationLOD(v);
   return v;
  }
  V loc,vel;float angle,nitro=1,spin,steer,elapsed,countdown,unbanked,bank,multi=1,tipTime,finishTime,slide;
@@ -332,7 +308,7 @@ public partial class Rivals : MonoBehaviour {
   ShowOnWheels(longitudinal+(dirt&&gas>0?Max(0,12-speed*.49f)+slip*7:0),steer*24,dt);
  }
  void LateUpdate(){
-  AtmosphereTick();MarkerMotion();Effects();WorldMotion();Reflections();
+  AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();Reflections();
 #if !RR_BOT
   TagDepth();
 #endif
@@ -350,7 +326,9 @@ public partial class Rivals : MonoBehaviour {
   if(cameraMode==2){
    t.position=loc+drawResidual+V.up+Q.Euler(-lookPitch,lookYaw,0)*V.forward*zoom;t.LookAt(loc+drawResidual+V.up*.78f);cam.fieldOfView=47;
   }else if(cameraMode==1){
-   t.position=loc+drawResidual+q*new V(-.36f,selected==0?1.19f:1.09f,1.23f);t.rotation=q*Q.Euler(4,0,0);cam.fieldOfView=71;
+   Q cabin=car.body.rotation*Q.Inverse(car.correction);
+   t.position=car.body.position+cabin*car.rig.fit.eye;
+   t.rotation=cabin*Q.Euler(5.7f,0,0);cam.fieldOfView=76;
   }else{
    // Online menus leave the car rolling. The chase height and aim must
    // continue to follow it on slopes, even when controls are captured.

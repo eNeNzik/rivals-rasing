@@ -13,8 +13,8 @@ public partial class Rivals {
    if(civil!=null){
     var model=Resources.Load<GameObject>(civil).transform;
     V size=model.Find("Shell").GetComponent<MeshRenderer>().bounds.size;
-    // Mirror tips extend beyond the body but do not stop the whole car.
-    box.half=size.z*.5f;box.width=size.x*.5f-.125f;
+    // Mirrors are separate breakaway pieces and excluded from Shell.
+    box.half=size.z*.5f;box.width=size.x*.5f;
     box.wheelbase=Mathf.Abs(model.Find("WheelFL").localPosition.z-model.Find("WheelRL").localPosition.z);
    }
    Ensure(box.wheelbase>2&&box.width>.75f&&box.half>1.78f,"vehicle footprint "+civil);

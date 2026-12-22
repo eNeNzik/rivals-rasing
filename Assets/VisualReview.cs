@@ -101,7 +101,8 @@ public partial class Rivals {
   bots=traffic=false;freeLimit=civilLimit=0;quality=range=2;
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
-  yield return ReviewLandscape();
+  if(ReviewOption("-rrcars"))yield return ReviewCars();
+  else yield return ReviewLandscape();
   EndFrameSet();
   Ensure(logErrors==0&&reviewCount>0,"review logs and capture count");
   Debug.Log("RR_VIS_PASS frames="+reviewCount);Application.Quit();

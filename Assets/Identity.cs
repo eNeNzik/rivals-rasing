@@ -11,8 +11,6 @@ public partial class Rivals {
  static readonly string[] handles={"Echo","Velo","Spark","Zephyr","Slip","Nox","Alta","Turbo","Rift","Zero","Quartz","Delta","Orbit","Wave","Bolt","Nord","Pixel","Arco","Flare","Volta","Apex","Jet","Nova","Drift","Solar","Riva","Lynx","Luna","Ghost","Sky","Atlas","Titan"};
  static readonly string[] surnames={"R","GT","RX","Fox","Sky","Ray","Reef","Rush","RS","Ace","Max","Red","Sun","Pro","SV","Key","Ink","Way","Line","Shift","Cross","Blue","Twin","Ace","Z","Dash","Run"};
  // Seat centres from Tools/cars.py, in the car's local +Z forward frame.
- static readonly float[] rearY={.676f,.538f,.680f,.652f,.583f,.676f,.604f,.651f,.636f,.513f,.556f,.489f};
- static readonly float[] rearZ={.094f,.132f,.094f,.094f,.112f,.094f,.109f,.094f,.098f,.136f,.124f,.142f};
  string BotHandle(){
   for(int k=0;;k++){
    string name=handles[tags.Next(handles.Length)]+(tags.Next(3)==0?tags.Next(10,100).ToString():surnames[tags.Next(surnames.Length)])+(k>4?tags.Next(10,100).ToString():"");

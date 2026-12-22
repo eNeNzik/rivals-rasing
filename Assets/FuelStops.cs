@@ -140,7 +140,7 @@ public partial class Rivals {
   b.hp=MaxBody(b);b.stagger=b.cool=b.push=0;
   if(b.bent){
    b.bent.vertices=b.original;b.bent.RecalculateBounds();b.bent.RecalculateNormals();
-   b.body.Find("Shell").GetComponent<Renderer>().SetPropertyBlock(null);ResetPlates(b);
+   Polish(b);ResetPlates(b);
   }
   Record("station_repair",(b.civil?"civil ":"racer ")+stop);
  }

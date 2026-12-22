@@ -1,0 +1,78 @@
+#if RR_VERIFY
+using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using static UnityEngine.Mathf;
+public partial class Rivals {
+ void Walkaround(Vehicle v,string key,bool road=false){
+  V p=v.body.position;Q r=v.body.rotation*Q.Inverse(v.correction);
+  float h=v.roofHeight;
+  float size=Max(.852f,(h+2.2f)*.276f);
+  void Capture(string side,V d,float y,float fov){
+   FrameAt(p+r*d*size,p+V.up*y,fov);ReviewCapture(key+side);
+  }
+  Capture("-F",new V(4.38f,1.66f,6.13f),h*.482f,25);
+  Capture("-B",new V(-3.89f,1.32f,-6.47f),h*.482f,25);
+  if(!v.civil&&!road)Capture("-L",new V(-7.75f,1.25f,.09f),h*.46f,24);
+ }
+ IEnumerator ReviewCars(){
+  BeginFrameSet("Motor",1440,810,4);
+  owned=(1<<Fleet.Length)-1;
+  weather=0;
+  Ensure(coachFit.Length==Fleet.Length+civilianNames.Length,"coach count");
+  for(int i=0;i<Fleet.Length;i++){
+   if(driving)ToGarage();
+   SelectCar(i);yield return null;yield return null;
+   var g=car.rig;
+   string name=Fleet[i].asset;
+   Debug.Log($"RR_COACH {name} eye={g.fit.eye} shellScale={g.panels.transform.localScale} shellSize={g.panels.bounds.size} rotation={g.panels.transform.localRotation.eulerAngles} radius={g.fit.radius}");
+   Ensure(car.wheels.Count==4&&g.left&&g.right&&g.steering,"rig "+name);
+   Walkaround(car,name);
+   if(i==0||i==11||i==10){
+    V wheel=car.body.Find("WheelFL").position;
+    FrameAt(wheel+(wheel.x>0?V.right:V.left)*1.75f+V.up*.37f+V.forward*.64f,wheel,29);
+    ReviewCapture(name+"-tyre");
+   }
+   Drive();EmptyStreet();
+   yield return SetScene(road[1],Forward(1),0,3);
+   cameraMode=1;yield return null;
+   ReviewCapture(name+"-seat");
+   Walkaround(car,"sun"+name,true);
+   cameraMode=0;
+  }
+  ToGarage();
+  car.body.gameObject.SetActive(false);
+  for(int i=0;i<civilianNames.Length;i++){
+   var b=Make(civilTypes[i],(i+2)%fleetColors.Length,civilianNames[i]);
+   b.Show(V.zero,Q.identity,0,0,0);b.detail.ForceLOD(0);
+   yield return null;
+   Walkaround(b,civilianNames[i]);
+   if(i==0||i==2||i==11){
+    for(int n=1;n<=2;n++){
+     b.detail.ForceLOD(n);yield return null;
+     Walkaround(b,civilianNames[i]+"-"+n);
+    }
+   }
+   b.body.gameObject.SetActive(false);Destroy(b.body.gameObject);
+  }
+  for(int i=0;i<Fleet.Length;i++){
+   SelectCar(i);yield return null;
+   CheckPlateMount();
+   var g=car.rig;
+   float old=car.wheelAngle;
+   float step=2*PI*g.fit.radius*.25f;
+   car.Show(V.zero,Q.identity,step,18,1f);
+   Ensure(Abs(DeltaAngle(car.wheelAngle,old)-(-90))<.002f,"wheel arc "+i);
+   for(int j=0;j<4;j++){
+    var t=car.wheels[j];
+    Ensure(g.brakes[j]&&(t.localPosition-g.brakes[j].localPosition).sqrMagnitude<.00001f,"hub "+i);
+    Ensure(Abs(t.localPosition.y-g.fit.radius)<.001f,"ride height "+i);
+    Ensure(V.Angle(g.brakes[j].right,t.right)<.1f,"caliper "+i);
+   }
+  }
+  Debug.Log("RR_COACH_PASS chassis=32 seat=12 plates=24");
+ }
+}
+#endif

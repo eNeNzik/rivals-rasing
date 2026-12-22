@@ -1,0 +1,168 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+
+public partial class Rivals {
+ Material vehicleFinish,vehicleGlass;
+ // Indices are the centre of each UV band in Tools/cars.py. The artist file
+ // keeps named slots, the player needs just one opaque pass plus the glass.
+ void PrepareCoatings(){
+  if(vehicleFinish)return;
+  Color[] swatches={
+   C(0xB02924,0.861f), // Paint
+   C(0x222936,0.52f), // Aero
+   C(0xCED4DA,0.907f), // Bright
+   C(0x9098A4,0.751f), // Alloy
+   C(0x202228,0.287f), // Sidewall
+   C(0x283440,0.78f), // Glass
+   C(0x1B1D22,0.201f), // Cabin
+   C(0xF5F9FF,0.746f), // Road lamp
+   C(0xFF152A,0.751f), // Tail
+   C(0x7E101B,0.674f), // Lens
+   C(0x11151B,0.081f), // Grille
+   C(0xB0B8C0,0.889f), // Chrome
+   C(0x373C42,0.372f), // Edge
+   C(0x191B1F,0.156f), // Tread
+   C(0x232629,0.528f), // Carbon
+   C(0x7C7977,0.437f), // Ceramic
+   C(0xF13B0F,0.643f), // Caliper
+   C(0x3A3B40,0.284f), // Hide
+   C(0x090C10,0.041f), // Seam
+   C(0x636D72,0.472f), // Steel
+   C(0x727886,0.556f), // Satin
+   C(0x95B1CD,0.91f), // Mirror
+   C(0xFE8C1A,0.65f), // Amber
+   C(0xD7FCFF,0.597f), // Dial
+   C(0xE1DDC7,0.443f), // Linen
+   C(0x794A34,0.263f), // Defroster
+   C(0xFCD043,0.684f), // Signal
+   C(0xDEEAF0,0.666f), // Reverse
+   C(0x12171F,0.89f), // Glass edge
+   C(0xF7EEE7,0.548f), // Aux lamp
+   C(0xFB0924,0.674f), // Stop
+   C(0x2B91A0,0.534f), // Coolant
+   C(0x873029,0.284f), // Insert
+   C(0x2C2F32,0.185f), // Alcantara
+   C(0x171A21,0.156f), // Ceramic vents
+   C(0x405E77,0.788f), // Crystal
+  };
+  var colors=new Color[64];
+  swatches.CopyTo(colors,0);
+  var table=new Texture2D(64,1,TextureFormat.RGBA32,false,true){name="Coachwork finishes",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+  table.SetPixels(colors);table.Apply(false,true);
+  vehicleFinish=new Material(Resources.Load<Shader>("Coachwork")){name="Valdoria • panels",enableInstancing=true};
+  vehicleFinish.SetTexture("_Finishes",table);
+  vehicleGlass=new Material(Resources.Load<Shader>("Windshield")){name="Valdoria • safety glass"};
+ }
+ sealed class Rig {
+  public Fit fit;
+  public bool local;
+  public MeshRenderer panels,street,far;
+  public Transform steering,left,right;
+  public Transform[] brakes=new Transform[4];
+  public readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
+  public float soil,stop,wear,burn,lastSpeed,phase,blade,previous;
+  public Vector4 hit;
+  public Q axis;
+  public void Sync(){
+   tint.SetVector("_Condition",new Vector4(soil,stop,wear,burn));
+   tint.SetVector("_Hit",hit);
+   panels.SetPropertyBlock(tint);
+   if(!local){street.SetPropertyBlock(tint);far.SetPropertyBlock(tint);}
+  }
+  public void Motion(Vehicle car,float speed,float steer,float dt){
+   Q direction=Q.AngleAxis(steer,V.up);
+   if(steering)steering.localRotation=Q.AngleAxis(-steer*6.35f,new V(0,.326f,1).normalized);
+   for(int j=0;j<4;j++){
+    var caliper=brakes[j];
+    if(!caliper)continue;
+    caliper.localPosition=car.wheels[j].localPosition;
+    if((car.frontMask&(1<<j))!=0)caliper.localRotation=direction;
+   }
+   if(dt>0&&!local&&burn==0){
+    float newStop=MoveTowards(stop,speed>1&&lastSpeed-speed>dt*1.74f?1:0,dt*9);
+    if(Abs(newStop-stop)>.034f||newStop!=stop&&(newStop==1||newStop==0)){stop=newStop;Sync();}
+   }
+   lastSpeed=speed;
+  }
+  public void Wipe(bool wet,float dt,float speed){
+   if(wet||phase>.001f){
+    phase+=dt*(.87f+.42f*InverseLerp(0,46,speed));
+    if(phase>=1)phase=wet?Repeat(phase,1):0;
+    blade=Sin(phase*PI);blade*=blade;
+    if(left)left.localRotation=Q.AngleAxis(-blade*61,axis*V.up);
+    if(right)right.localRotation=Q.AngleAxis(-blade*60,axis*V.up);
+   }
+  }
+ }
+ static void FixColour(MaterialPropertyBlock tint,string key,string hex){
+  ColorUtility.TryParseHtmlString("#"+hex,out Color c);tint.SetColor(key,c);
+ }
+ void Coach(Vehicle v,int color,string commuter,int networkPaint){
+  bool local=color<0,special=local||networkPaint>=0;
+  string Coat(int slot,string stock){
+   if(!special)return stock;
+   if(networkPaint<0)return Finish(v.type,slot,stock);
+   int shade=(networkPaint>>(slot*4))&15;
+   return shade>0&&shade<shades[slot].Length?shades[slot][shade]:stock;
+  }
+  int model=commuter==null?v.type:Fleet.Length+System.Array.IndexOf(civilianNames,commuter);
+  var fit=coachFit[model];v.radius=fit.radius;
+  var g=v.rig=new Rig{local=local,fit=fit,axis=Q.Euler(-fit.windshield,0,0)};
+#if !RR_BOT
+  PrepareCoatings();
+  FixColour(g.tint,"_Basecoat",special?Coat(0,Fleet[v.type].color):v.civil?fleetColors[color]:paints[color]);
+  FixColour(g.tint,"_Alloy",Coat(1,v.civil?"9FA7AE":"9EA6AE"));
+  FixColour(g.tint,"_Rubber",Coat(2,"212328"));
+  FixColour(g.tint,"_LED",Coat(3,"ECF6FF"));
+  FixColour(g.tint,"_Bodykit",Coat(4,"232833"));
+#endif
+  foreach(var mr in v.body.GetComponentsInChildren<MeshRenderer>()){
+   mr.gameObject.layer=10;
+   string id=mr.name;
+   if(id=="Shell"){
+    g.panels=mr;
+    v.roofHeight=Clamp(mr.bounds.max.y-v.body.position.y,1.04f,2.2f);
+   }else if(id.StartsWith("Wheel")){
+    if(id.StartsWith("WheelF")){v.frontMask|=1<<v.wheels.Count;v.forwardZ=mr.bounds.center.z>0;}
+    v.wheels.Add(mr.transform);
+   }else if(id=="Street")g.street=mr;
+   else if(id=="Horizon")g.far=mr;
+   else if(id=="WiperL")g.left=mr.transform;
+   else if(id=="WiperR")g.right=mr.transform;
+   else if(id=="Handwheel")g.steering=mr.transform;
+#if !RR_BOT
+   var ms=mr.sharedMaterials;
+   for(int k=0;k<ms.Length;k++)ms[k]=ms[k]&&ms[k].name.StartsWith("Glazing")?vehicleGlass:vehicleFinish;
+   mr.sharedMaterials=ms;mr.SetPropertyBlock(g.tint);
+   mr.lightProbeUsage=LightProbeUsage.Off;
+   mr.reflectionProbeUsage=ReflectionProbeUsage.Off;
+   if(id=="Horizon")mr.shadowCastingMode=ShadowCastingMode.Off;
+#endif
+  }
+  for(int j=0;j<4;j++)g.brakes[j]=v.body.Find("Brake"+v.wheels[j].name.Substring(5));
+  if(local){g.street.enabled=false;g.far.enabled=false;}
+ }
+ void RigTick(){
+#if !RR_BOT
+  if(!driving||car==null||car.rig==null)return;
+  float dt=Min(.075f,Time.deltaTime);
+  var g=car.rig;
+  float lit=MoveTowards(g.stop,brakeLevel>.001f?1:0,dt*12);
+  if(lit!=g.stop){g.stop=lit;g.Sync();}
+  g.Wipe(weather==3,dt,actual);
+  foreach(var b in commuters)Sweep(b,dt);
+  foreach(var b in rivals)Sweep(b,dt);
+  void Sweep(Vehicle b,float t){
+   if(b.rig!=null&&b.hp>0&&(b.position-loc).sqrMagnitude<45*45)b.rig.Wipe(weather==3,t,b.rig.lastSpeed);
+  }
+#endif
+ }
+ static void Polish(Vehicle v){
+  if(v.rig==null)return;
+  var g=v.rig;g.soil=g.wear=g.burn=0;g.hit=Vector4.zero;g.Sync();
+ }
+}

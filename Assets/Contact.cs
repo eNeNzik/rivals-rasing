@@ -93,12 +93,13 @@ public partial class Rivals{
   }
   FitPlates(car,shell,undamaged,verts);
   panel.vertices=verts;panel.RecalculateBounds();panel.RecalculateNormals();
-  var pb=new MaterialPropertyBlock();pb.SetFloat("_Damage",damage);pb.SetVector("_Hit",point);
-  shell.GetComponent<Renderer>().SetPropertyBlock(pb);
+  if(car.rig!=null){
+   car.rig.wear=damage;car.rig.hit=point;car.rig.Sync();
+  }
  }
  void Repair(){
   if(panel){panel.vertices=undamaged;panel.RecalculateBounds();panel.RecalculateNormals();}
-  car.body.Find("Shell").GetComponent<Renderer>().SetPropertyBlock(null);
+  Polish(car);
   damage=shake=impactDelay=tipTime=frontWear=rearWear=leftWear=rightWear=0;drowned=wentOut=false;if(smoke)smoke.Clear();
   ResetPlates(car);
  }

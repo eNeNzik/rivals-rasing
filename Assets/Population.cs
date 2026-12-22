@@ -195,28 +195,18 @@ public partial class Rivals{
   foreach(var b in rivals)SetTrafficDetail(b);
   foreach(var b in salvage)SetTrafficDetail(b);
  }
- void PopulationLOD(Vehicle b,int color){
+ void PopulationLOD(Vehicle b){
 #if !RR_BOT
   var lod=b.body.gameObject.AddComponent<LODGroup>();
-  var detailed=b.body.GetComponentsInChildren<Renderer>();
-  var fade=new LOD(.009f,detailed);
-  if(b.civil)lod.SetLODs(new[]{fade});
-  else{
-   // Keep full wheel, cabin and damage geometry in close views.
-   var small=Instantiate(Resources.Load<GameObject>(b.type==0||b.type==5?"Saloon":"Coupe"),b.body,false);
-   small.name="Distant";small.transform.localScale=new V(1,1,Fleet[b.type].half/2.2f);
-   var simple=small.GetComponentsInChildren<Renderer>();
-   foreach(var mr in simple){
-    mr.gameObject.layer=10;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-    var list=mr.sharedMaterials;
-    for(int k=0;k<list.Length;k++){
-     string name=list[k]?list[k].name.Split(' ')[0]:"";
-     list[k]=Mat(name=="Body"?paints[color]+"/car":name=="Lamp"?"E7F5FF/light":name=="Tail"?"E22217/light":name=="Rim"?"989FA8":"151922");
-    }
-    mr.sharedMaterials=list;
-   }
-   lod.SetLODs(new[]{new LOD(.06f,detailed),new LOD(.007f,simple)});
-  }
+  var detailed=new List<Renderer>(26);
+  var street=b.rig.street;var far=b.rig.far;
+  foreach(var r in b.body.GetComponentsInChildren<Renderer>())
+   if(r!=street&&r!=far)detailed.Add(r);
+  // These three representations share a silhouette, lighting and paint.
+  // Detail decreases before vehicles consume a large share of the frame budget.
+  lod.SetLODs(new[]{new LOD(.167f,detailed.ToArray()),
+                     new LOD(.047f,new Renderer[]{street}),
+                     new LOD(.0063f,new Renderer[]{far})});
   lod.RecalculateBounds();b.detail=lod;b.detailSize=lod.size;SetTrafficDetail(b);
 #endif
  }

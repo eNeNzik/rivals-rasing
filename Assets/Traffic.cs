@@ -5,8 +5,9 @@ using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals{
  readonly List<Vehicle> commuters=new List<Vehicle>();
- public static readonly string[] civilianNames={"Metro","Estate","Delivery","Saloon","Trail","Pickup","Compact","Shuttle","Coupe","Taxi"};
- static readonly int[] civilTypes={1,5,0,3,8,0,2,0,4,7};
+ public static readonly string[] civilianNames={"Metro","Estate","Delivery","Saloon","Trail","Pickup","Compact","Shuttle","Coupe","Taxi",
+  "Sportback","Roadster","Wagon","Tourer","Retro","Electric","Courier","Utility","Ranger","Limo"};
+ static readonly int[] civilTypes={1,5,0,3,8,0,2,0,4,7,8,1,2,0,7,2,2,0,2,0};
  readonly string[] fleetColors={"D1D4D9","30434B","A83D34","849290","CEE0DD","515865","307688","E9DAAE"};
  int spawnIndex,skill;
  float spawnTimer,skillTime;

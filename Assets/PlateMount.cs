@@ -24,7 +24,11 @@ public partial class Rivals {
   }
  }
  readonly PlateSeat[] plateSeats=new PlateSeat[2*Fleet.Length];
- static V PlateCenter(int type,int end)=>end==0?new V(0,rearY[type],-Fleet[type].half-rearZ[type]):new V(0,.368f,Fleet[type].half+.167f);
+ static V PlateCenter(int type,int end){
+  Fit fit=coachFit[type];
+  float d=Fleet[type].half+fit.seatDepth;
+  return end==0?new V(0,fit.tail,-d):new V(0,fit.chin,d);
+ }
  static Matrix4x4 PlateSpace(Vehicle v,Transform shell)=>
   Matrix4x4.Rotate(v.correction)*Matrix4x4.TRS(shell.localPosition,shell.localRotation,shell.localScale);
  static void SetPlatePose(Vehicle v,int end,V center,Q tilt){

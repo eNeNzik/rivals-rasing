@@ -5,6 +5,17 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.IO;
 public static class Release {
+ static bool CheckParts(GameObject model){
+  foreach(string id in new[]{"Shell","Horizon","Street","WheelFL","WheelFR","WheelRL","WheelRR",
+   "BrakeFL","BrakeFR","BrakeRL","BrakeRR","WiperL","WiperR","Handwheel","MirrorL","MirrorR"}){
+   var part=model.transform.Find(id);
+   if(part==null||!part.GetComponent<MeshFilter>()||part.GetComponent<MeshFilter>().sharedMesh.vertexCount<4){
+    Debug.LogError("Missing moving or detail part "+model.name+" "+id);return false;
+   }
+  }
+  return true;
+ }
+
  [MenuItem("Rivals/Build Windows")]
  public static void Build()=>WindowsAll();
  public static void Verify()=>Generate(true);
@@ -46,12 +57,12 @@ public static class Release {
     var civil=(ModelImporter)AssetImporter.GetAtPath("Assets/Resources/"+asset+".fbx");
     if(!civil.isReadable){civil.isReadable=true;civil.SaveAndReimport();}
     var car=Resources.Load<GameObject>(asset);
-    if(!car||car.GetComponentsInChildren<MeshRenderer>().Length!=5||car.transform.Find("Shell")==null)throw new System.Exception("Invalid traffic asset "+asset);
+    if(!car||!CheckParts(car)||car.transform.Find("Shell")==null)throw new System.Exception("Invalid traffic asset "+asset);
     foreach(var r in car.GetComponentsInChildren<MeshRenderer>())Debug.Log("CIVIL "+asset+" "+r.name+" "+r.bounds.size+" "+r.transform.localPosition);
    }
    foreach(var spec in Rivals.Fleet){string id=spec.asset;
     var importer=(ModelImporter)AssetImporter.GetAtPath("Assets/Resources/"+id+".fbx"); if(!importer.isReadable){importer.isReadable=true; importer.SaveAndReimport();} var m=Resources.Load<GameObject>(id);
-    if(!m || m.GetComponentsInChildren<MeshRenderer>().Length!=5)throw new System.Exception("Missing model "+id);
+    if(!m || !CheckParts(m))throw new System.Exception("Missing model "+id);
     foreach(var t in m.GetComponentsInChildren<MeshRenderer>()) Debug.Log("MODEL "+id+" "+t.name+" "+t.bounds.size+" "+t.transform.localPosition);
    }
    var path="Assets/Valdoria.unity";

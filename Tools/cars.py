@@ -1,572 +1,44 @@
-import bpy as b, math, pathlib, bmesh, sys
-from math import pi,cos,sin
-from mathutils import Vector
+"""Rivals Racing • body shop
+Run with Blender 5.2 in background mode. Options after -- are asset names,
+--traffic-only, --sports-only, --lod-check and --audit. Profiles in metres.
++x right, -y ahead, +z up. All structural stations are relative to the axles.
+The artist file preserves named materials. FBX streams an integer surface id
+and local occlusion in UV0 to batch opaque surfaces on each articulated part.
+"""
+import sys, pathlib, math, json, array
+from math import pi, tau, cos, sin, exp, sqrt, atan2, acos, radians
+import bpy as b
+from mathutils import Vector as V, Quaternion as Q
+
 root=pathlib.Path(__file__).resolve().parents[1]
 out=root/'Assets'/'Resources'
 out.mkdir(exist_ok=True,parents=True)
-def finish(o,mat,bevel=0):
-    o.data.materials.append(mats[mat])
-    if bevel:
-        mod=o.modifiers.new('Edge','BEVEL'); mod.width=bevel;mod.segments=3;mod.harden_normals=True
-        o.modifiers.new('Weighted normals','WEIGHTED_NORMAL')
-    return o
-def box(mat,x,y,z,w,l,h,bevel=.012,rot=(0,0,0)):
-    b.ops.mesh.primitive_cube_add(size=1,location=(x,y,z))
-    o=b.context.object
-    o.dimensions=(w,l,h)
-    b.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    o.rotation_euler=rot
-    return finish(o,mat,min(bevel,min(w,l,h)*.43))
-def cyl(mat,x,y,z,r,d,rot=(0,pi/2,0)):
-    b.ops.mesh.primitive_cylinder_add(vertices=48,radius=r,depth=d,location=(x,y,z),rotation=rot)
-    return finish(b.context.object,mat,min(.016,d*.25))
-def tube(mat,pts,r,closed=False):
-    curve=b.data.curves.new(mat,'CURVE')
-    curve.dimensions='3D';curve.bevel_depth=r;curve.bevel_resolution=1;curve.use_fill_caps=True
-    spl=curve.splines.new('POLY');spl.points.add(len(pts)-1)
-    for pt,vec in zip(spl.points,pts):pt.co=(*vec,1)
-    spl.use_cyclic_u=closed
-    obj=b.data.objects.new(mat,curve);b.context.collection.objects.link(obj)
-    obj.data.materials.append(mats[mat])
-def badge(txt,y,z,size,mat):
-    b.ops.object.text_add(location=(0,y,z),rotation=(pi/2,0,pi if y>0 else 0))
-    g=b.context.object;g.data.body=txt;g.data.size=size;g.data.extrude=.002;g.data.align_x='CENTER';g.data.align_y='CENTER';g.data.resolution_u=4
-    g.data.materials.append(mats[mat]);b.ops.object.convert(target='MESH')
-def panel(mat,rings,smooth=True):
-    n=len(rings[0]);faces=[]
-    for k in range(1,len(rings)):
-        for j in range(n):
-            a=(k-1)*n+j;d=(k-1)*n+(j+1)%n
-            faces.append((a,d,d+n,a+n))
-    faces.extend([tuple(range(n)),tuple(range((len(rings)-1)*n,len(rings)*n))])
-    mesh=b.data.meshes.new(mat);mesh.from_pydata([pt for row in rings for pt in row],[],faces)
-    bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(mesh);bm.free()
-    if smooth:
-        for f in mesh.polygons:f.use_smooth=len(f.vertices)==4
-    obj=b.data.objects.new(mat,mesh);b.context.collection.objects.link(obj)
-    return finish(obj,mat)
-def shell():
-    def width(y):
-        u=y/a
-        return (.923 if sport else .942)+(.092 if sport else .066)*math.exp(-((abs(y)-ax)/.61)**2)-nose*.67*abs(u)**8
-    def belt(y):
-        u=y/a
-        return h+.032*u-.008*u*u-.87*dip*max(-u,0)**3+(.021 if sport else .013)*math.exp(-((abs(y)-ax)/.5)**2)
-    def arc(y):
-        return .155+math.sqrt(max(0,.435**2-(abs(y)-ax)**2))+.205*min(1,max(0,(.485-abs(abs(y)-ax))/.05))
-    layers=[]
-    for j in range(193):
-        y=a*(j/96-1)
-        w=width(y);top=belt(y);floor=arc(y)
-        if floor>top-.066: floor=top-.066
-        profile=[(.60,.15),(.70,floor),(.91,floor),(.961,floor+.018),(.98,floor+.046),(.974,floor+(top-floor)*.27),(.975,floor+(top-floor)*.42),(.987,floor+(top-floor)*.66),(.992,top-.146),(1,top-.10),(.999,top-.083),(.994,top-.069),(.984,top-.054),(.967,top-.035),(.942,top-.016),(.905,top-.003),(.84,top+.008),(.795,top+.012),(.728,top+.012),(.681,top+.008),(.606,top+.006),(.532,top+.009),(.491,top+.017),(.47,top+.019),(.41,top+.018),(.27,top+.019),(.12,top+.021),(.025,top+.021)]
-        # Keep the arch lip concentric above the tyre, with no folded surfaces.
-        profile=[(x,max(floor+.047,z) if 7<=i<=11 else z) for i,(x,z) in enumerate(profile)]
-        if start+.06<y<end-.06:
-            profile=[(x,min(z,h-.17) if x<.74 else z) for x,z in profile]
-        layers.append([(w*x,y,z) for x,z in profile]+[(-w*x,y,z) for x,z in reversed(profile)])
-    # Radius the bonnet and boot returns before closing the bumper skin.
-    for end_sign in [-1,1]:
-        border=layers[0 if end_sign<0 else -1]
-        for j in range(1,8):
-            u=j*pi/14
-            lip=[]
-            for x,y,z in border:
-                k=min(1.,max(0.,(z-.44)/.19))
-                radius=(.095 if sport else .076) if end_sign<0 else .052
-                # Outer edge rolls down into the bumper instead of a sharp vertical cap.
-                y+=end_sign*(.049*math.sin(u)*k+.003*(1-k)*math.sin(u))
-                z-=radius*(1-cos(u))*k
-                x*=1-.028*(1-cos(u))*k
-                lip.append((x,y,z))
-            if end_sign<0:layers.insert(0,lip)
-            else:layers.append(lip)
-    panel('Body',layers)
-    # Curved roof, windshield and rear glass.
-    def greenhouse(t):
-        y=start+t*(end-start)
-        m=peak
-        if y<m: rise=max(0,(y-start)/(peak-start))**.91
-        elif y>rear: rise=max(0,1-(y-rear)/(end-rear))**.89
-        else:rise=1
-        rise=1-(1-rise)**(1.83 if idx in [6,10] else 1.36)
-        z=h+.025+(roof-h-.025)*rise+.024*math.sin(pi*t)
-        return y,z,.859-(.208 if idx in (6,9,10,11) else .158)*rise
-    cab=[];top=[];paths=[[],[]]
-    for i in range(65):
-        t=i/64;y,z,w=greenhouse(t)
-        row=[(.805,h-.048),(.85,h+.007),(w+.064,z-.068),(w+.04,z-.037),(w,z-.023),(.90*w,z-.006),(.63*w,z+.009),(.19*w,z+.018)]
-        cab.append([(x,y,v) for x,v in row]+[(-x,y,v) for x,v in reversed(row)])
-        for j,s in enumerate((-1,1)):paths[j].append((s*(w+.008),y,z-.012))
-        if peak-.08<=y<rear+.12:
-            xw=w+.037
-            row=[(xw,-.044),(xw,-.015),(xw-.012,.004),(xw*.86,.024),(xw*.6,.038),(.12,.046)]
-            top.append([(x,y,z+v) for x,v in row]+[(-x,y,z+v) for x,v in reversed(row)])
-    panel('Glazing',cab);panel('Body',top)
-    # Cockpit, seat bolsters and upholstery visible through the tinted glass.
-    box('Leather',0,(end+start)*.5,h-.109,1.68,end-start-.015,.19,.036)
-    box('Metal',0,start+.22,h+.039,1.58,.365,.098,.041,(-.09,0,0))
-    for side in (-1,1):
-        xx=side*.405
-        yc=(peak+rear)*.5+.07
-        zz=roof-.28
-        box('Leather',xx,yc,zz,.425,.146,.449,.061,(.167,0,0))
-        for sign in (-1,1):
-            box('Leather',xx+sign*.182,yc-.049,zz,.096,.19,.355,.034,(.16,0,sign*.22))
-            tube('Brake',[(xx+sign*.173,yc-.143,zz-.071),(xx+sign*.167,yc-.127,zz+.085),(xx+sign*.127,yc-.053,zz+.141)],.003)
-            cyl('Steel',xx+sign*.079,yc+.031,roof-.131,.007,.14,(0,0,0))
-        box('Leather',xx,yc+.049,roof-.107,.242,.137,.161,.054,(.145,0,0))
-    tube('Leather',[(-.4+.169*cos(i*pi/24),start+.564+.056*sin(i*pi/24),h+.046+.167*sin(i*pi/24)) for i in range(48)],.019,True)
-    box('Metal',-.4,start+.56,h+.064,.127,.058,.085)
-    box('Rubber',0,peak+.042,roof-.081,.249,.044,.072,.016)
-    box('Glass',0,peak+.069,roof-.081,.216,.01,.054)
-    tube('Metal',[(0,peak+.025,roof-.08),(0,peak+.01,roof+.012)],.013)
-    for side in (-1,1):
-        tube('Metal',[(side*.845,start+.115,h+.013),(side*.771,peak-.166,roof-.116),(side*.72,peak+.07,roof-.045),(side*.724,rear-.08,roof-.03),(side*.851,end-.14,h+.019)],.017)
-        tube('Body',[(side*.865,end-.125,h+.006),(side*.826,end-.27,h+.106),(side*.735,rear+.023,roof-.044)],.049)
-        if not hatch:tube('Rubber',[(side*.858,.1,h+.01),(side*.736,.107,roof-.041)],.023)
-    for j in range(8):
-        y=rear+.18+(end-rear-.28)*j/8
-        yy,zz,ww=greenhouse((y-start)/(end-start))
-        tube('Metal',[(k*ww/10,yy+.003,zz+.022-.026*(k/10)**2) for k in range(-9,10)],.00165)
-    for path in paths:
-        tube('Body',path,.028)
-        tube('Body',[(x*.96,y,z-.052) for x,y,z in path[-(9 if hatch else 14):]],.075)
-    for s in (-1,1):
-        tube('Rubber',[(s*.858,y,h+.012) for y in [start+.1,0,end-.25,end-.11]],.017)
-        if not sport:tube('Rubber',[(s*.854,.152,h),(s*.727,.152,roof-.005)],.034)
-        for side in [-1,1]:
-            seq=[]
-            for j in range(37):
-                t=j*pi/36;y=side*ax+.421*math.cos(t)
-                seq.append((s*(width(y)*.979+.002),y,min(.354+.421*math.sin(t),belt(y)-.068)))
-            tube('Body',seq,.015)
-            tube('Rubber',[(x,y,z-.038) for x,y,z in seq],.022)
-        tube('Rubber',[(s*.917,-ax+.41,.164),(s*.939,-.60,.177),(s*.938,.62,.177),(s*.93,ax-.4,.164)],.044)
-        for y in ([-.84,min(.67,ax-.42)] if sport else [-.85,.157,ax-.43]):
-            tube('Rubber',[(s*width(y)*k,y,v) for v,k in [(.183,.961),(.201,.982),(.33,.976),(.46,.978),(.64,.986),(belt(y)-.16,.993),(belt(y)-.106,1.002),(belt(y)-.061,.989)]],.0038)
-        for y in ([.42] if sport else [.017,ax-.59]):
-            box('Rubber',s*(width(y)-.016),y,h-.151,.013,.181,.027)
-            box('Chrome',s*(width(y)-.007),y,h-.149,.012,.137,.017)
-        if idx in [6,9,11]:
-            tube('Rubber',[(s*.943,-.38,.285),(s*.966,.528,.389),(s*1.004,.875,.618)],.034)
-        for i in range(3 if idx in [5,7,8] else 0):
-            box('Rubber',s*.989,-ax+.49+i*.059,h-.195,.021,.034,.155,.009,(-.26,0,0))
-        tube('Body',[(s*.83,-.866,h-.041),(s*.994,-.844,h+.092)],.043)
-        box('Rubber',s*1.047,-.822,h+.107,.206,.183,.123,.047)
-        box('Body',s*1.049,-.85,h+.144,.211,.147,.076,.033)
-        box('Glass',s*1.049,-.727,h+.106,.172,.009,.077)
-        # Mirror indicators, beltline trim, door sill and opening panel gaps.
-        box('Lamp',s*1.06,-.923,h+.132,.134,.012,.012,.003)
-        tube('Metal',[(s*(width(y)*.98),y,belt(y)-.035) for y in [start+i*(end-start)/18 for i in range(19)]],.005)
-        tube('Rubber',[(s*width(y)*.69,y,belt(y)+.012) for y in [-a+.07+i*(-1.12+a)/18 for i in range(19)]],.005)
-        box('Aero',s*.934,0,.168,.07,2*ax-.9,.083)
-        if idx in (3,5,7,9,11): box('Brake',s*.972,0,.175,.014,2*ax-.91,.015,.002)
-        if idx in (9,11):
-            tube('Rubber',[(s*.938,.15,.22),(s*.975,.60,.611),(s*1.013,.844,.715)],.08)
-            box('Metal',s*.966,.566,.46,.037,.26,.36,.016,(-.42,0,0))
-            for j in range(5):box('Rubber',s*.993,.49+j*.03,.34+j*.054,.025,.212,.029)
-    tube('Rubber',[(-.66,start+.08,h+.083),(-.25,start+.14,h+.121),(.06,start+.21,h+.154)],.012)
-    tube('Rubber',[(.02,start+.08,h+.083),(.38,start+.16,h+.13),(.69,start+.21,h+.142)],.012)
-    if idx in (0,3,5,7,11):
-        for s in (-1,1):
-            for i in range(6):
-                y=-a+.48+.056*i
-                box('Rubber',s*.357,y,belt(y)+.031,.135,.029,.016,.006,(.075,0,0))
-    if idx in (0,5):
-        box('Rubber',0,-a+.66,belt(-a+.66)+.037,.46,.217,.031,.022,(.08,0,0))
-        box('Body',0,-a+.79,belt(-a+.79)+.051,.50,.417,.026,.009,(-.045,0,0))
-    if idx in (9,11,10):
-        for j in range(6):
-            y=end-.22+.062*j
-            box('Metal',0,y,belt(y)+.065,.92,.037,.031)
-    # Separate wheel liners, swept shoulder crease and chrome sill surround.
-    for side in (-1,1):
-        for axle in (-ax,ax):
-            arcpts=[(side*(width(axle+.409*cos(k*pi/46))*.979),axle+.409*cos(k*pi/46),.363+.404*sin(k*pi/46)) for k in range(47)]
-            tube('Rubber',arcpts,.02)
-        tube('Aero',[(side*.96,-ax+.45,.16),(side*.978,-.6,.143),(side*.977,.46,.144),(side*.977,ax-.38,.19)],.031)
-        tube('Chrome' if idx in (0,2,8,10) else 'Metal',[(side*.857,start+.14,h+.015),(side*.86,.32,h+.019),(side*.856,end-.12,h+.05)],.009)
-        tube('Metal',[(side*(width(t)*.991),t,belt(t)-.12) for t in [(-ax+.52)+u*(2*ax-1.04)/30 for u in range(31)]],.007)
-        for j in range(6):
-            box('Lens',side*(.594+.032*j),a+.052,h-.183,.021,.011,.023,.004)
-        tube('Aero',[(side*.89,-a+.25,.153),(side*.887,-a+.034,.135),(side*.66,-a-.083,.142),(side*.45,-a-.098,.141),(side*.02,-a-.093,.151)],.023)
-        # Black trim strips curve up to the lower rear valance.
-        tube('Rubber',[(side*.841,a-.047,.36),(side*.74,a+.066,.362),(side*.52,a+.074,.318),(side*.3,a+.09,.322)],.017)
-        box('Lens',side*.69,a+.034,.39,.229,.043,.038,.012)
-        if idx in (1,4,7,10):
-            box('Body',side*.324,a-.063,h+.042,.658,.13,.047,.019,(-.08,0,0))
-    if idx not in (1,9,11):
-        box('Body',0,rear-.11,roof+.062,.068,.152,.038,.022,(.22,0,0))
-    # Lower intakes, splitter, projector housings and model-specific daytime running lights.
-    z0=h-dip-(.06 if idx in (1,9,11) else .111)
-    f=-a
-    def ring(mat,x,y,z,r,thick):
-        tube(mat,[(x+cos(i*pi/20)*r,y,z+sin(i*pi/20)*r) for i in range(40)],thick,True)
-    def front(mat,coords,r=.012):
-        tube(mat,[(s*x,f-.085,z) for x,z in coords],r)
-    box('Aero',0,f+.034,.148,1.81,.219,.047,.02)
-    box('Metal',0,f-.074,.151,1.64,.028,.019)
-    gw=[.55,.51,.56,.54,.536,.48,.523,.512,.51,.575,.436,.48][idx]
-    box('Rubber',0,f-.009,.349,gw*2,.107,.275,.046)
-    # Extruded hexagonal grille cells with a recessed black backing.
-    vs=[];fs=[]
-    for row in range(7):
-        for j in range(-14,15):
-            X=(j+.5*(row%2))*.039;Z=.236+row*.035
-            if abs(X)>gw-.04: continue
-            base=len(vs)
-            for radius,dy in [(.023,-.071),(.019,-.071),(.019,-.056)]:
-                for k in range(6):
-                    t=pi*(k+.5)/3;vs.append((X+radius*cos(t),f+dy,Z+radius*sin(t)))
-            for k in range(12):
-                n=k+1 if k%6!=5 else k-5
-                fs.append((base+k,base+n,base+n+6,base+k+6))
-    mesh=b.data.meshes.new('Grille');mesh.from_pydata(vs,[],fs)
-    grille=b.data.objects.new('Grille',mesh);b.context.collection.objects.link(grille);finish(grille,'Mesh')
-    if idx in (0,2,3,5,7,8,9):
-        box('Metal',0,f-.086,z0-.088,.14,.009,.058)
-        badge(['S R T','','GTI','R','','STI','','GT','M','V10','',''][idx],f-.095,z0-.088,.041,'Chrome')
-    if idx in (0,2,3,5,7,9):
-        box('Rubber',0,f-.009,z0-.092,1.687,.115,.193,.04)
-        for j in range(4):box('Metal',0,f-.07,z0-.138+j*.039,.84,.01,.009,.002)
-        if idx in [2,3]:box('Brake',0,f-.081,z0-.038,1.52,.016,.019)
-    for s in (-1,1):
-        box('Rubber',s*.729,f-.014,.351,.264,.125,.226,.041,(0,s*(.21 if sport else 0),0))
-        for j in range(4):
-            box('Metal',s*.729,f-.081,.283+j*.041,.178,.012,.01,.003)
-        if idx==8:
-            box('Rubber',s*.182,f-.015,.486,.349,.151,.503,.072)
-            for j in range(5): box('Rim',s*(.054+.062*j),f-.093,.48,.01,.016,.386)
-        if idx==10:
-            cyl('Rubber',s*.645,f-.019,z0-.048,.136,.113,(pi/2,0,0))
-            ring('Lamp',s*.645,f-.085,z0-.048,.113,.012)
-            for k in [-1,1]:
-                for l in [-1,1]:box('Lamp',s*.645+k*.046,f-.088,z0-.048+l*.04,.043,.009,.024)
-        else:
-            box('Rubber',s*.641,f-.012,z0-.089,.445,.109,.154,.038,(0,s*(.045 if idx<6 else -.115),0))
-            for k in range(2 if idx in [0,2,5,8] else 1):
-                x=s*(.686-.126*k)
-                cyl('Rim',x,f-.071,z0-.092,.046,.014,(pi/2,0,0))
-                cyl('Glass',x,f-.082,z0-.092,.036,.013,(pi/2,0,0))
-                ring('Lamp',x,f-.091,z0-.092,.03,.008)
-            if idx==11:
-                front('Lamp',[(.432,z0-.127),(.72,z0-.063),(.82,z0-.111)])
-                front('Lamp',[(.72,z0-.063),(.775,z0-.013)])
-            elif idx==7:
-                for j in range(3):front('Lamp',[(.47+j*.044,z0-.13),(.52+j*.044,z0-.038)],.01)
-            elif idx==1:
-                front('Lamp',[(.428,z0-.135),(.538,z0-.12),(.619,z0-.069),(.808,z0-.018)])
-            elif idx in [4,6,9]:
-                front('Lamp',[(.451,z0-.065),(.816,z0-.018),(.776,z0-.132),(.682,z0-.152)])
-            else:front('Lamp',[(.456,z0-.042),(.799,z0-.031),(.814,z0-.114),(.751,z0-.149),(.573,z0-.144)])
-        if idx!=10:
-            tube('Chrome',[(s*.398,f-.063,z0-.171),(s*.792,f-.066,z0-.17),(s*.842,f-.061,z0-.072)],.006)
-        for j in range(4):
-            box('Metal',s*(.623+j*.059),-a-.077,.345,.012,.017,.154,.003,(0,s*.11,0))
-        tube('Aero',[(s*.015,-a-.08,.193),(s*.53,-a-.082,.183),(s*.577,-a-.074,.207),(s*.763,-a-.06,.219)],.013)
-    # Wraparound bumper and front valance. Long spans are split below before shaping.
-    for s in (-1,1):
-        if idx not in (1,9,11):tube('Body',[(s*.518,-a-.074,.221),(s*.567,-a-.074,.439),(s*.669,-a-.073,.478),(s*.803,-a-.072,.481)],.023)
-        box('Lamp',s*.73,-a-.09,.264,.148,.01,.016,.004)
-        tube('Metal',[(s*.603,a+.018,.358),(s*.731,a+.029,.336),(s*.858,a+.022,.373)],.009)
-        if idx in (0,7,8):
-            tube('Metal',[(s*.145,-a+.037,belt(-a+.037)+.036),(s*.145,-a+.42,belt(-a+.42)+.039),(s*.145,-a+.99,belt(-a+.99)+.037),(s*.145,start-.05,belt(start-.05)+.034)],.007)
-    # Form a continuous cut line around the trunk and its recessed license frame.
-    for side in (-1,1):
-        cut=[]
-        for j in range(20):
-            y=end+(a-end)*j/19
-            cut.append((side*(.599-.036*j/19),y,belt(y)+.009))
-        tube('Rubber',cut,.004)
-        tube('Rubber',[(side*.842,a+.008,h-.249),(side*.77,a+.008,h-.285),(side*.65,a+.008,h-.414),(side*.483,a+.008,h-.451),(side*.01,a+.008,h-.451)],.004)
-        tube('Body',[(side*.85,a+.02,.46),(side*.743,a+.038,.428),(side*.44,a+.042,.408),(side*.03,a+.048,.405)],.018)
-        box('Metal',side*.665,a+.029,.353,.356,.047,.083,.017)
-        for k in range(8):
-            box('Rubber',side*(.51+k*.045),a+.058,.353,.009,.014,.065,.002,(0,side*.241,0))
-        for k in range(3):
-            cyl('Metal',side*(.287+k*.221),a+.017,.464,.012,.009,(pi/2,0,0))
-        if not hatch:
-            box('Chrome',side*.124,a+.043,h-.274,.062,.034,.018,.003)
-    box('Carbon',0,a+.023,.267,.91,.181,.132,.023)
-    for k in range(-3,4):box('Metal',k*.115,a+.05,.201,.017,.198,.132,.004,(-.18,0,0))
-    # Upper grille reveal, bumper crease and wraparound headlamp lens brows.
-    for side in [-1,1]:
-        tube('Body',[(side*(.014+j*.022),-a-.082,z0+.006+.014*(j/19)**2) for j in range(20)],.012)
-        tube('Metal',[(side*(.015+.045*j),-a-.07,.199+.024*(j/17)**3) for j in range(18)],.008)
-        tube('Rubber',[(side*.849,-a+.023,.461),(side*.891,-a+.185,.483),(side*.933,-a+.312,.521)],.006)
-        if idx in (1,4,6,9,11):
-            rows=[]
-            for j in range(22):
-                t=j/21;xx=.452+t*.42
-                yy=-a-.071+.18*t*t
-                zz=z0-.119+.159*t
-                hh=.03+.049*math.sin(pi*t)
-                rows.append([(side*xx,yy-.018,zz-hh),(side*xx,yy-.024,zz+hh*.62),(side*xx,yy+.03,zz+hh),(side*xx,yy+.12,zz+hh*1.15),(side*xx,yy+.08,zz-hh)])
-            panel('Metal',rows)
-            tube('Lamp',[(side*(.452+t*.42),-a-.105+.18*t*t,z0-.098+.163*t+.014*sin(t*pi)) for t in [j/21 for j in range(22)]],.009)
-            tube('Chrome',[(side*(.452+t*.42),-a-.093+.18*t*t,z0-.14+.16*t) for t in [j/21 for j in range(22)]],.006)
-            tube('Lamp',[(side*.721,-a+.013,z0+.031),(side*.821,-a+.098,z0+.018),(side*.818,-a+.002,z0+.051)],.006)
-        else:
-            tube('Metal',[(side*(.405+.448*j/20),-a-.096,z0-.004+.014*sin(j*.16)) for j in range(21)],.009)
-        for j in range(5):
-            tube('Lens',[(side*(.815+.007*j),a+.049,h-.162),(side*(.87+.008*j),a-.05,h-.144),(side*(.89+.007*j),a-.17,h-.092)],.006)
-    if idx in (9,11):
-        # angular bumper tunnels and lower carbon canards
-        for side in (-1,1):
-            tube('Body',[(side*.373,f-.088,.432),(side*.604,f-.121,.213),(side*.728,f-.127,.182)],.026)
-            tube('Aero',[(side*.313,f-.108,.182),(side*.753,f-.124,.164),(side*.848,f-.081,.209)],.021)
-            for k in range(5):
-                tube('Metal',[(side*(.492+k*.039),f-.096,.376),(side*(.621+k*.032),f-.112,.222)],.008)
-    # Recessed sill joint, light projector reflectors and side repeaters
-    for side in (-1,1):
-        for j in range(9):
-            box('Steel',side*(.56+.021*j),-a-.089,z0-.128,.009,.003,.011,.001)
-        tube('Carbon',[(side*(width(y)*.975),y,.203+.008*sin(y*3)) for y in [(-ax+.51)+j*(2*ax-1.02)/20 for j in range(21)]],.004)
-        for j in range(6):
-            box('Mesh',side*.775,a+.034,.33+j*.012,.147,.017,.004,0)
-        box('Lens',side*(width(-ax-.42)*.97),-ax-.42,.52,.014,.104,.021,.004)
-    # Rear glass, spoiler, deck lid and three-dimensional tail lamps.
-    wing=idx in [3,5,6,7,11]
-    if wing or idx in (0,4,8,9):
-        lift=.162 if wing else .061
-        for s in (-1,1):
-            box('Metal',s*.54,a-.162,h+.048,.048,.151,lift+.008,.012,(.19,0,0))
-            if wing:box('Metal',s*.894,a-.131,h+lift,.022,.265,.105)
-        box('Aero',0,a-.131,h+lift,1.80 if wing else 1.641,.221,.045,.02,(-.104,0,0))
-    if not hatch:box('Tail',0,end-.22,h+.216,.42,.027,.019)
-    z=h-.143
-    if idx in (0,3,7,9,10,11):
-        box('Rubber',0,a+.006,z,1.692,.083,.219,.029)
-    if idx in (9,10): box('Tail',0,a+.055,z+.035,1.56,.013,.026)
-    def back(points,r=.014):
-        tube('Tail',[(s*x,a+.062,z+dz) for x,dz in points],r)
-    for s in (-1,1):
-        if idx not in (0,3,7,9,10,11):
-            box('Rubber',s*.604,a+.004,z,.506,.097,.177,.041)
-        if idx==0:
-            back([(0,.073),(.745,.073),(.785,.055),(.796,.023),(.794,-.046),(.766,-.079),(.395,-.079),(.324,-.049),(0,-.049)])
-            for j in range(9): box('Brake',s*(.419+.04*j),a+.05,z,.019,.024,.065,.005)
-        elif idx in (1,6):
-            ring('Tail',s*.667,a+.063,z,.078,.018)
-            ring('Brake',s*.667,a+.061,z,.041,.009)
-            back([(.755,.022),(.841,.06)],.021)
-            back([(.38,.016),(.57,-.015)],.011)
-        elif idx==7:
-            for j in range(3):
-                x=.44+.134*j
-                back([(x,-.078),(x+.041,.002),(x+.014,.078)],.032)
-        elif idx==11:
-            for j in range(3):
-                x=.31+.163*j
-                back([(x,.064),(x+.088,0),(x,-.052)],.014)
-                back([(x+.088,0),(x+.147,0)],.014)
-        elif idx in (2,4,5,8):
-            back([(.362,.022),(.764,.064),(.827,.042),(.817,-.052),(.558,-.044)])
-            for j in range(6): box('Tail',s*(.553+j*.037),a+.055,z+.009,.017,.016,.047,.004)
-        else:
-            back([(.386,.032),(.788,.063),(.827,-.014),(.785,-.05),(.689,-.052)])
-            for j in range(7):back([(.49+.042*j,.012),(.455+.042*j,-.031)],.008)
-        box('Tail',s*.779,a+.05,.41,.153,.021,.023)
-        tube('Rubber',[(s*.831,a+.007,h-.018),(s*.842,a+.007,h-.25),(s*.608,a+.007,h-.31),(s*.562,a+.007,.413)],.006)
-    badge(['D O D G E','MX - 5','GTI','TYPE R','GR 86','WRX','370 Z','GT','M 4','R 8','911','E V O'][idx],a+.073,z-(.011 if idx!=10 else .025),.055 if idx==0 else .077,'Rim')
-    box('Aero',0,a-.027,.236,1.732,.192,.201,.042)
-    exhaust=[-.715,-.567,.567,.715] if idx in (0,5,7,8,10,11) else [-.641,.641] if idx!=3 else [-.166,0,.166]
-    for x in exhaust:
-        cyl('Chrome',x,a+.041,.257,.072,.136,(pi/2,0,0));cyl('Rubber',x,a+.113,.257,.058,.012,(pi/2,0,0))
-        ring('Metal',x,a+.12,.257,.046,.005)
-    for x in [-.393,-.283,.283,.393]:box('Rubber',x,a-.007,.179,.022,.261,.139)
-    # Recessed rear camera, reverse optics and two asymmetric trim inserts.
-    box('Rubber',0,a+.065,h-.264,.087,.035,.026,.005)
-    ring('Steel',0,a+.086,h-.264,.009,.002)
-    for s in (-1,1):
-        box('Metal',s*.77,a+.049,.387,.181,.026,.049,.008)
-        for k in range(9):
-            box('Lens' if k%2 else 'Tail',s*(.7+.017*k),a+.068,.389,.011,.006,.02,.002)
-        for j in range(2):
-            xx=s*(.362+j*.265)
-            ring('Metal',xx,a+.042,.456,.014,.0025)
-        # Repeated diffuser blades are level with the lower surface.
-        for n in range(4):
-            xx=s*(.069+.074*n)
-            tube('Steel',[(xx,a+.069,.185),(xx,a+.084,.151),(xx,a+.033,.129)],.004)
-        for j in range(4):
-            tube('Mesh',[(s*(.384+k*.018),a+.061,.296+j*.013+.005*sin(k*.9)) for k in range(9)],.004)
-        # Window weather seals and high-mounted rear-quarter outlines.
-        tube('Metal',[(s*(w*.99),y,z-.008) for y,z,w in [greenhouse(.1+.81*j/36) for j in range(37)]],.006)
-        tube('Chrome' if idx in (0,8,10) else 'Rubber',[(s*.861,start+.163+k*(end-start-.39)/30,h+.026) for k in range(31)],.004)
-        tube('Steel',[(s*(1.046+.091*cos(k*pi/18)),-.721,h+.105+.04*sin(k*pi/18)) for k in range(36)],.002,True)
-        # Thin painted shoulders following the exact bonnet surface.
-        strip=[-a+.12+k*(a+start-.19)/35 for k in range(36)]
-        tube('Body',[(s*.475*width(y),y,belt(y)+.018) for y in strip],.006)
-        for k in range(6):
-            yy=start-.107-.026*k
-            tube('Mesh',[(s*(.19+.147*t/8),yy,belt(yy)+.021) for t in range(9)],.004)
-        for k in range(3):
-            yy=-ax+.522+.055*k
-            tube('Metal',[(s*width(yy)*.997,yy,belt(yy)-.103),(s*width(yy)*.992,yy+.026,belt(yy)-.147)],.008)
-        # Cluster, seat seams, buckles and dashboard air outlets.
-        box('Brake',s*.162,(peak+rear)*.5-.061,h+.008,.039,.051,.028,.005)
-        for sign in (-1,1):
-            tube('Steel',[(s*.405+sign*(.126-.02*sin(j*pi/14)),(peak+rear)*.5-.026-.025*j/14,roof-.379+.22*j/14) for j in range(15)],.002)
-        for k in range(5):box('Steel',s*.576,start+.406,h+.04+.009*k,.122,.007,.003,0)
-        ring('Steel',-.4+.077*s,start+.418,h+.096,.061,.003)
-        for k in range(9):
-            theta=.3+k*.315
-            box('Lamp',-.4+.077*s+.052*cos(theta),start+.425,h+.096+.052*sin(theta),.005,.004,.004,0)
-    # Roof antenna and fuel door flush with the rear fender.
-    if idx not in (1,9,11):
-        yy,zz,ww=greenhouse((rear-start-.13)/(end-start))
-        panel('Body',[[(x,yy+v,zz+.042+dz) for x,dz in [(-w,0),(-w*.6,z*.71),(0,z),(w*.6,z*.71),(w,0)]] for v,w,z in [(-.09,.011,.002),(-.015,.031,.024),(.039,.022,.066),(.063,.01,.052),(.079,.008,.002)]])
-    sy=ax-.028
-    tube('Metal',[(width(y)*.998,y,belt(y)-.101+.051*sin(k*pi/20)) for k in range(40) for y in [sy+.076*cos(k*pi/20)]],.003,True)
-def merge(group,name,center):
-    b.ops.object.select_all(action='DESELECT')
-    for o in group:o.select_set(True)
-    b.context.view_layer.objects.active=group[0]
-    b.ops.object.convert(target='MESH');b.ops.object.join()
-    o=b.context.object;o.name=name
-    b.context.scene.cursor.location=center
-    b.ops.object.origin_set(type='ORIGIN_CURSOR')
-    b.ops.object.transform_apply(location=False,rotation=True,scale=True)
-
-specs=[["Charger","Dodge Charger","SRT Hellcat",0,48,6.55,1,"F54616",2.54,1.52,0.99,1.45,1,5],["Mazda","Mazda MX-5","RF",0,45,6.05,1.09,"CF1936",1.96,1.16,0.852,1.21,0.89,8],["Golf","Volkswagen Golf","GTI",3800,50,6.8,1.08,"E2E9EB",2.12,1.31,0.994,1.47,0.924,5],["Civic","Honda Civic","Type R",5600,52,7.15,1.09,"197EF5",2.29,1.36,0.966,1.412,0.938,10],["GR86","Toyota GR86","GT",7000,53,7.45,1.13,"FC6024",2.13,1.3,0.897,1.274,0.921,7],["WRX","Subaru WRX","STI",9200,55,7.82,1.1,"1C46CB",2.28,1.342,0.99,1.45,0.947,9],["Z370","Nissan 370Z","Nismo",11800,57,8.16,1.11,"E4B429",2.18,1.275,0.918,1.29,0.955,6],["Mustang","Ford Mustang","GT",14200,60,8.7,1.04,"26463C",2.39,1.36,0.965,1.338,0.985,5],["M4","BMW M4","Competition",17400,62,9.1,1.1,"32A578",2.38,1.43,0.95,1.35,0.981,8],["R8","Audi R8","V10",21500,66,9.8,1.12,"AAADB9",2.17,1.33,0.827,1.19,1.01,5],["Carrera","Porsche 911","Carrera S",25500,68,10.15,1.16,"2E92E4",2.235,1.23,0.87,1.25,0.967,10],["Huracan","Lamborghini Huracán","EVO",32000,72,10.8,1.13,"B5E322",2.215,1.312,0.803,1.128,1.025,5]]
-for idx,(name,display,trim,price,speed,power,handling,color,a,ax,h,roof,sx,spokes) in enumerate(specs):
-    if '--traffic-only' in sys.argv:break
-    if '--race-from' in sys.argv and idx<int(sys.argv[sys.argv.index('--race-from')+1]):continue
-    if '--race-to' in sys.argv and idx>=int(sys.argv[sys.argv.index('--race-to')+1]):break
-    sport=idx not in (0,2,3,5)
-    hatch=idx in (2,3)
-    start,peak,rear,end,nose,dip=[
-        (-1.235,-.3,.72,1.745,.063,.096),(-.848,.061,.648,1.189,.153,.123),
-        (-1.30,-.52,1.335,1.907,.055,.077),(-1.31,-.423,.846,2.036,.087,.115),
-        (-1.03,-.164,.62,1.727,.114,.119),(-1.25,-.407,.838,1.701,.069,.082),
-        (-1.005,.016,.415,1.837,.141,.126),(-1.03,-.097,.617,1.974,.064,.093),
-        (-1.15,-.21,.724,1.904,.083,.078),(-1.447,-.33,.417,1.65,.121,.103),
-        (-.955,-.17,.387,1.927,.146,.114),(-1.563,-.276,.336,1.61,.116,.158)][idx]
-    b.ops.wm.read_factory_settings(use_empty=True)
-    mats={}
-    for key,c in dict(Glazing=(.16,.24,.29),Leather=(.065,.05,.05),Steel=(.33,.33,.36),Carbon=(.02,.025,.03),Mesh=(.055,.06,.065),Aero=(.04,.06,.09),Chrome=(.69,.72,.76),Tire=(.015,.017,.018),Lens=(.18,.02,.015),Metal=(.06,.07,.09),Body=(.05,.55,.78) if sport else (.92,.21,.02),Glass=(.035,.08,.12),Rubber=(.012,.015,.021),Rim=(.32,.35,.4),Lamp=(.85,.96,1),Tail=(1,.01,.02),Brake=(.85,.12,.012)).items():
-        m=b.data.materials.new(key);m.diffuse_color=(*c,1);mats[key]=m
-    mats['Body'].diffuse_color=tuple(int(color[i:i+2],16)/255 for i in [0,2,4])+(1,)
-    for key,mat in mats.items():
-        mat.use_nodes=True
-        bsdf=mat.node_tree.nodes.get('Principled BSDF')
-        bsdf.inputs['Base Color'].default_value=mat.diffuse_color
-        bsdf.inputs['Metallic'].default_value=.92 if key in ['Chrome','Rim','Steel'] else .48 if key=='Body' else .03
-        bsdf.inputs['Roughness'].default_value=.21 if key in ('Body','Chrome','Rim','Glass','Glazing') else .47
-        if key=='Body':bsdf.inputs['Coat Weight'].default_value=.87
-        if key=='Glazing':bsdf.inputs['Transmission Weight'].default_value=.86
-    shell()
-    merge(list(b.context.scene.objects),'Shell',(0,0,0))
-    body=b.context.object
-    bm=bmesh.new();bm.from_mesh(body.data)
-    edges=[e for e in bm.edges if e.calc_length()>.39 and all(abs(v.co.y)>a-.215 for v in e.verts)]
-    bmesh.ops.subdivide_edges(bm,edges=edges,cuts=6,use_grid_fill=True)
-    for v in bm.verts:
-        x,y,z=v.co
-        taper=min(1,max(0,(abs(y)-a+.53)/.51))
-        taper=taper*taper*(3-2*taper)
-        curv=(.258 if sport else .173) if y<0 else .174
-        # Pinch nose and pull in the rocker panels while keeping the wheel wells round.
-        v.co.x*=1-.045*taper*abs(x)**2
-        if abs(y)>a-.36:
-            v.co.y+=(1 if y>0 else -1)*taper*(.053*math.exp(-((z-.427)/.09)**2)-.044*math.exp(-((z-.20)/.09)**2))
-        if abs(y)<ax-.48 and z<h-.135:
-            v.co.x*=1-.021*math.sin(pi*(max(.152,z)-.152)/h)**2
-        if y<-ax and z>.38:
-            if idx in (9,11):v.co.z-=.099*taper*max(0,1-x*x*1.52)*min(1,max(0,(z-.408)*4.9))
-            v.co.z-=taper*(.07 if idx in (9,11,1,4) else .031)*min(1,(z-.38)*3)
-        if y>ax and z>.44:v.co.z+=.036*taper*(1-x*x)
-        v.co.y-=(1 if y>0 else -1)*taper*(curv*x*x+max(0,.33-z)*.14)
-    bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>4])
-    bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(body.data);bm.free()
-    body.scale.x=sx
-    b.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    # The nickname plate is supplied by the game. Add only flat dark mounts AFTER
-    # shaping the body so that a 455 x 115 x 14 mm plate stays flush on every car.
-    rear_offset=(.094,.132,.094,.094,.112,.094,.109,.094,.098,.136,.124,.142)[idx]
-    mounts=[]
-    for sign,z,offset in [(-1,.368,.167),(1,h-.314,rear_offset)]:
-        face=offset-.006
-        back=-.022
-        mounts.append(box('Rubber',0,sign*(a+(face+back)*.5),z,.484,face-back,.139,.008))
-    merge([body]+mounts,'Shell',(0,0,0))
-    for s in (-1,1):
-        for f in (-1,1):
-            prev=set(b.context.scene.objects)
-            y=f*ax
-            x=.844*sx
-            # Radial tyre with rounded shoulders, bead, sidewall bulge and longitudinal rain channels.
-            profile=[(-.149,.267),(-.158,.31),(-.148,.345),(-.13,.365),(-.105,.37)]
-            for u in (-.084,-.035,.014,.063):
-                profile.extend([(u-.006,.37),(u-.004,.36),(u+.004,.36),(u+.006,.37)])
-            profile.extend([(.077,.369),(.092,.361),(.103,.345),(.111,.316),(.105,.288),(.101,.269),(.078,.261),(-.137,.261)])
-            vs=[];fs=[];n=len(profile)
-            for j in range(72):
-                t=j*pi/36
-                for k,(u,r) in enumerate(profile):
-                    vs.append((s*(x+u),y+r*cos(t),.37+r*sin(t)))
-                    m=(j+1)%72
-                    fs.append((j*n+k,j*n+(k+1)%n,m*n+(k+1)%n,m*n+k))
-            mesh=b.data.meshes.new('Radial');mesh.from_pydata(vs,[],fs)
-            for face in mesh.polygons:face.use_smooth=True
-            tyre=b.data.objects.new('Radial',mesh);b.context.collection.objects.link(tyre);finish(tyre,'Tire')
-            cyl('Metal',s*(x+.012),y,.37,.269,.023)
-            cyl('Steel',s*(x+.046),y,.37,.205,.014)
-            for radius in (.201,.167,.091,.258,.271,.286,.312,.352):
-                u=.053 if radius<.25 else .109 if radius<.334 else .099
-                tube('Steel' if radius<.25 else 'Rim' if radius<.28 else 'Rubber',[(s*(x+u),y+radius*cos(i*pi/40),.37+radius*sin(i*pi/40)) for i in range(80)],.002 if radius>.28 else .004,True)
-            for radius in [.181,.153]:
-                for k in range(28):
-                    t=k*pi/14+radius*6
-                    box('Rubber',s*(x+.054),y+radius*cos(t),.37+radius*sin(t),.003,.009,.009,0,(t,0,0))
-            box('Brake',s*(x+.067),y+.167,.37,.023,.064,.163,.011)
-            for j in range(spokes):
-                t=2*pi*j/spokes
-                for branch in [-1,1] if spokes<8 else [0]:
-                    rows=[]
-                    for v in range(13):
-                        u=v/12;r=.046+.22*u
-                        phi=t+.086*sin(pi*u)+branch*(.06+.15*u**1.5)
-                        ww=(.017 if branch else .025)-u*.008+.006*sin(2*pi*u)
-                        face=.087+.016*u-.012*sin(u*pi)
-                        rows.append([(s*(x+face+d),y+r*cos(phi)-w*sin(phi),.37+r*sin(phi)+w*cos(phi)) for d,w in [(0,-ww),(.002,-ww*.78),(.002,ww*.78),(0,ww),(-.014,ww),(-.014,-ww)]])
-                    panel('Rim',rows)
-                    tube('Chrome',[(s*(x+.09+.016*v/12-.012*sin(v/12*pi)),row[1][1],row[1][2]) for v,row in enumerate(rows)],.0016)
-            for k in range(36):
-                angle=k*pi/18
-                tube('Rubber',[(s*(x-.132+u*.099),y+.371*cos(angle+(.04 if u==1 else 0)),.37+.371*sin(angle+(.04 if u==1 else 0))) for u in range(3)],.0036)
-            for k in range(16):
-                t=k*pi/8
-                box('Steel',s*(x+.104),y+.244*cos(t),.37+.244*sin(t),.004,.006,.009,.001,(t,0,0))
-            tube('Metal',[(s*(x+.107),y+.228+k*.004,.37-.066) for k in range(7)],.005)
-            for rad in [.036,.066,.236]:
-                tube('Chrome',[(s*(x+.103),y+rad*cos(k*pi/30),.37+rad*sin(k*pi/30)) for k in range(60)],.0014,True)
-            cyl('Rubber',s*(x+.081),y,.37,.068,.018)
-            cyl('Rim',s*(x+.095),y,.37,.036,.014)
-            for j in range(5):
-                t=2*pi*j/5
-                cyl('Rim',s*(x+.098),y+.049*cos(t),.37+.049*sin(t),.008,.009)
-            merge(list(set(b.context.scene.objects)-prev),'Wheel'+('F' if f<0 else 'R')+('L' if s<0 else 'R'),(s*x,y,.37))
-    for obj in b.context.scene.objects:
-        bm=bmesh.new();bm.from_mesh(obj.data)
-        bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3])
-        bm.to_mesh(obj.data);bm.free()
-    b.context.preferences.filepaths.save_version=0; b.ops.wm.save_as_mainfile(filepath=str(root/'Tools'/(name+'.blend')))
-    b.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),axis_forward='-Z',axis_up='Y',bake_space_transform=True,bake_anim=False,object_types={'MESH'},use_mesh_modifiers=True)
-    print('TRIANGLES',sum(len(p.vertices)-2 for obj in b.context.scene.objects for p in obj.data.polygons));print('MODEL',name,[(o.name,tuple(round(v,3) for v in o.dimensions)) for o in b.context.scene.objects])
-
-
-
-
-
-
-
-# Autonomous traffic. To regenerate these ten meshes without touching the players' cars,
-# pass -- --traffic-only after the path to this script on Blender's command line.
-# Half-length, half-width, axle offset, belt height, roof height, and the four
-# longitudinal stations of the glasshouse, in metres. Blender forward is -Y.
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+# id, display, trim, base price, speed, acceleration, handling, paint,
+# half length, axle, cowl, height, half width, spokes
+specs=[
+    ["Charger","Dodge Charger","SRT Hellcat",0,48,6.55,1,"F54616",2.54,1.52,0.99,1.45,1,5],
+    ["Mazda","Mazda MX-5","RF",0,45,6.05,1.09,"CF1936",1.96,1.16,0.852,1.21,0.89,8],
+    ["Golf","Volkswagen Golf","GTI",3800,50,6.8,1.08,"E2E9EB",2.12,1.31,0.994,1.47,0.924,5],
+    ["Civic","Honda Civic","Type R",5600,52,7.15,1.09,"197EF5",2.29,1.36,0.966,1.412,0.938,10],
+    ["GR86","Toyota GR86","GT",7000,53,7.45,1.13,"FC6024",2.13,1.3,0.897,1.274,0.921,7],
+    ["WRX","Subaru WRX","STI",9200,55,7.82,1.1,"1C46CB",2.28,1.342,0.99,1.45,0.947,9],
+    ["Z370","Nissan 370Z","Nismo",11800,57,8.16,1.11,"E4B429",2.18,1.275,0.918,1.29,0.955,6],
+    ["Mustang","Ford Mustang","GT",14200,60,8.7,1.04,"26463C",2.39,1.36,0.965,1.338,0.985,5],
+    ["M4","BMW M4","Competition",17400,62,9.1,1.1,"32A578",2.38,1.43,0.95,1.35,0.981,8],
+    ["R8","Audi R8","V10",21500,66,9.8,1.12,"AAADB9",2.17,1.33,0.827,1.19,1.01,5],
+    ["Carrera","Porsche 911","Carrera S",25500,68,10.15,1.16,"2E92E4",2.235,1.23,0.87,1.25,0.967,10],
+    ["Huracan","Lamborghini Huracán","EVO",32000,72,10.8,1.13,"B5E322",2.215,1.312,0.803,1.128,1.025,5]
+]
+# A-pillar foot and roof joint, C-pillar roof joint and deck joint.
+stations=[
+    (-1.19,-.23,.69,1.727),(-.836,.057,.60,1.24),
+    (-1.25,-.46,1.37,1.94),(-1.32,-.41,.72,1.958),
+    (-1.06,-.16,.526,1.647),(-1.22,-.42,.788,1.635),
+    (-1.02,-.047,.41,1.755),(-1.025,-.066,.556,1.954),
+    (-1.15,-.171,.679,1.875),(-1.47,-.32,.402,1.448),
+    (-1.047,-.14,.362,1.877),(-1.568,-.259,.324,1.512)]
+# Half length, width, axle, cowl, height, four stations.
 civil_specs = {
     'Metro':    (1.87, .826, 1.17, .921, 1.45, -1.17, -.45, .93, 1.63),
     'Estate':   (2.29, .910, 1.375,.960, 1.52, -1.25, -.44, 1.72, 2.12),
@@ -577,255 +49,1276 @@ civil_specs = {
     'Compact':  (2.12, .906, 1.31, .931, 1.51, -1.22, -.48, 1.14, 1.84),
     'Shuttle':  (2.54, .997, 1.52, 1.06, 1.99, -1.87,-1.11, 2.13, 2.34),
     'Coupe':    (2.13, .911, 1.30, .870, 1.28, -1.03, -.16, .46, 1.65),
-    'Taxi':     (2.39, .955, 1.36, .972, 1.51, -1.31, -.47, .92, 1.63)
+    'Taxi':     (2.39, .955, 1.36, .972, 1.51, -1.31, -.47, .92, 1.63),
+    'Sportback':(2.396,.969,1.44,.986,1.39,-1.21,-.321,.811,2.056),
+    'Roadster': (1.999,.885,1.229,.87,1.246,-.83,.01,.496,1.025),
+    'Wagon':    (2.198,.922,1.353,.959,1.47,-1.257,-.421,1.442,1.980),
+    'Tourer':   (2.406,.99,1.464,1.011,1.788,-1.619,-.714,1.791,2.254),
+    'Retro':    (2.399,.938,1.393,.911,1.372,-.936,-.341,.682,1.442),
+    'Electric': (2.061,.945,1.386,.943,1.573,-1.411,-.653,.843,1.743),
+    'Courier':  (2.157,.93,1.309,.993,1.915,-1.467,-.768,1.948,2.063),
+    'Utility':  (2.56,1.006,1.554,1.063,1.815,-1.383,-.746,-.018,.116),
+    'Ranger':   (2.066,.974,1.257,1.135,1.815,-.953,-.614,1.645,1.909),
+    'Limo':     (2.596,.986,1.594,.976,1.462,-1.292,-.361,1.002,1.748)
 }
-civil_colors = {
-    'Body':(.24,.43,.68), 'Glass':(.022,.049,.09), 'Rubber':(.019,.021,.027),
-    'Plate':(.8,.82,.78), 'Lamp':(.79,.95,1), 'Tail':(1,.018,.008),
-    'Rim':(.47,.52,.57),'Brake':(1,.44,.01)
-}
+# Nose and tail heights, deck taper, front/rear corner curvature,
+# rubber radius, tyre width, rim radius, roof width, grille, lamp, tail.
+details=[
+ (.821,1.022,.105,.162,.145,.361,.274,.269,.772, 'bar','eye','race'),
+ (.574,.916,.153,.284,.177,.311,.211,.232,.71, 'smile','gem','circle'),
+ (.827,1.011,.085,.183,.091,.322,.225,.254,.808, 'gti','gti','box'),
+ (.728,1.005,.113,.206,.18,.341,.249,.263,.78, 'type','saber','hook'),
+ (.656,.922,.15,.239,.16,.319,.229,.248,.71, 'hex','crescent','lance'),
+ (.806,1.032,.089,.156,.147,.338,.246,.25,.77, 'rally','hook','arch'),
+ (.60,.965,.141,.24,.24,.342,.259,.263,.707, 'shark','boomerang','z'),
+ (.794,1.015,.129,.178,.14,.354,.277,.26,.742, 'pony','slit','bars'),
+ (.749,1.003,.121,.147,.156,.349,.279,.266,.76, 'kidney','claw','razor'),
+ (.656,.899,.124,.233,.173,.341,.277,.26,.735, 'shield','wedge','pixel'),
+ (.55,.895,.166,.258,.263,.345,.274,.264,.714, 'twin','oval','targa'),
+ (.524,.878,.133,.275,.163,.341,.279,.265,.717, 'blade','y','chevron'),
+]
+# Compact van, city taxi, crossovers, electric car, saloons and light trucks
+# use different wheel, centre of mass, roof, greenhouse and fascia sections.
+civil_lines=[
+ ('gti','gem','box',.305,.758,.951),('hex','saber','arch',.336,.803,1.009),
+ ('van','van','pillar',.369,.887,1.092),('lux','eye','lance',.327,.776,.978),
+ ('rally','hook','arch',.392,.945,1.081),('truck','truck','pickup',.406,.959,1.057),
+ ('type','crescent','hook',.315,.756,.982),('gti','gti','pillar',.355,.926,1.103),
+ ('pony','slit','bars',.33,.704,.913),('bar','eye','race',.344,.825,1.021),
+ ('shield','wedge','pixel',.352,.757,1.011),('smile','gem','circle',.316,.583,.863),
+ ('rally','hook','box',.336,.764,.989),('van','saber','pillar',.363,.824,1.017),
+ ('retro','round','circle',.343,.819,.952),('smooth','wedge','targa',.337,.716,.946),
+ ('type','van','pillar',.328,.849,.953),('truck','truck','pickup',.41,.996,1.08),
+ ('jeep','round','pickup',.404,1.034,1.113),('lux','claw','razor',.363,.851,1.046)]
+civil_paints=['8EA7A7','345A66','E4E0D3','75544C','44443E','7D3733','3F88BB','B5B3AE','8A3B56','E2BF42','345365','C74A2C','A4A589','3B4261','EEDABC','C9F1EC','E6EAEE','718383','747C57','151A27']
 
-class TrafficMesh:
-    """Batch geometry into one mesh per moving part with shared material slots."""
-    def __init__(self):
-        self.vertices=[]
-        self.faces=[]
-        self.labels=[]
-        self.rounded=[]
+palette=[
+ ('Paint','B02924'),('Aero','222936'),('Bright','CED4DA'),('Alloy','9098A4'),
+ ('Sidewall','202228'),('Glass','283440'),('Cabin','1B1D22'),('Road lamp','F5F9FF'),
+ ('Tail','FF152A'),('Lens','7E101B'),('Grille','11151B'),('Chrome','B0B8C0'),
+ ('Edge','373C42'),('Tread','191B1F'),('Carbon','232629'),('Ceramic','7C7977'),
+ ('Caliper','F13B0F'),('Hide','3A3B40'),('Seam','090C10'),('Steel','636D72'),
+ ('Satin','727886'),('Mirror','95B1CD'),('Amber','FE8C1A'),('Dial','D7FCFF'),
+ ('Linen','E1DDC7'),('Defroster','794A34'),('Signal','FCD043'),('Reverse','DEEAF0'),
+ ('Glass edge','12171F'),('Aux lamp','F7EEE7'),('Stop','FB0924'),('Coolant','2B91A0'),
+ ('Insert','873029'),('Alcantara','2C2F32'),('Ceramic vents','171A21'),('Crystal','405E77')]
+BODY,AERO,BRIGHT,RIM,TYRE,GLASS,CAB,LAMP,TAIL,LENS,GRILL,CHROME,EDGE,TREAD,CARBON,DISC,CAL,LEATHER,LINE,STEEL,SATIN,MIRROR,AMBER,DIAL,PLATE,HEAT,SIGN,WHITE,TINT,FOG,STOP,AQUA,SEAT,SUEDE,VENTS,CRYSTAL=range(len(palette))
+O,X,Y,Z=map(V,[(0,0,0),(1,0,0),(0,1,0),(0,0,1)])
+sides=(-1,1)
+def lerp(x,y,t):return x+(y-x)*t
+def lin(a,z,n):return [lerp(a,z,i/n) for i in range(n+1)]
+def unit(n):return [i/n for i in range(n+1)]
+def sat(x):return min(1,max(x,0))
+def smooth(t):
+    t=sat(t)
+    return t*t*(3-2*t)
+def srgb(s):
+    def tf(x):
+        c=int(x,16)/255
+        return c/12.92 if c<.04045 else ((c+.055)/1.055)**2.4
+    return tuple(tf(s[j:j+2]) for j in (0,2,4))+(1.,)
+def profile(t,coordinates):
+    for k in range(1,len(coordinates)):
+        x,z=coordinates[k-1]
+        a,b=coordinates[k]
+        if t<=a:return lerp(z,b,sat((t-x)/max(.00001,a-x)))
+    return coordinates[-1][1]
+def bevel(poly,amount=.17,n=3):
+    result=[]
+    for i,p in enumerate(poly):
+        c=V(p)
+        a=lerp(c,V(poly[i-1]),amount)
+        e=lerp(c,V(poly[(i+1)%len(poly)]),amount)
+        for t in unit(n):result.append(lerp(lerp(a,c,t),lerp(c,e,t),t))
+    return result
+def direction(points):
+    v=V((0,0,0))
+    for i,p in enumerate(points):v+=points[i-1].cross(p)
+    return v.normalized()
 
-    def face(self,material,points,smooth=False):
-        self.faces.append(tuple(points))
-        self.labels.append(material)
-        self.rounded.append(smooth)
-
-    def loft(self,material,sections,smooth=False):
-        n=len(sections[0])
-        base=len(self.vertices)
-        for i,row in enumerate(sections):
-            assert len(row)==n
-            self.vertices.extend(row)
-            if not i:continue
-            for j in range(n):
-                u=base+(i-1)*n+j
-                v=base+(i-1)*n+(j+1)%n
-                label=material(i,j) if callable(material) else material
-                self.face(label,(u,v,v+n,u+n),smooth and i>1 and i<len(sections)-1)
-        label=material(0,0) if callable(material) else material
-        self.face(label,range(base+n-1,base-1,-1))
-        self.face(label,range(len(self.vertices)-n,len(self.vertices)))
-
-    def block(self,material,x,y,z,dx,dy,dz):
-        self.loft(material,[[(x+i*dx*.5,y+j*dy*.5,z+k*dz*.5) for i,k in [(-1,-1),(1,-1),(1,1),(-1,1)]] for j in (-1,1)])
-
-    def rail(self,material,start,end,rad):
-        a,bv=Vector(start),Vector(end)
-        direction=(bv-a).normalized()
-        up=direction.cross(Vector((1,0,0))).normalized()*rad
-        side=direction.cross(up)
-        self.loft(material,[[tuple(p+u*up+v*side) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]] for p in (a,bv)])
-
-    def object(self,label,origin=(0,0,0)):
-        mesh=b.data.meshes.new(label)
-        mesh.from_pydata(self.vertices,[],self.faces)
-        assert not mesh.validate(verbose=True),label
-        slots=list(dict.fromkeys(self.labels))
-        for slot in slots:mesh.materials.append(mats[slot])
-        for p,key,smooth in zip(mesh.polygons,self.labels,self.rounded):
-            p.material_index=slots.index(key)
-            p.use_smooth=smooth
-        bm=bmesh.new()
-        bm.from_mesh(mesh)
-        bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
-        bmesh.ops.triangulate(bm,faces=bm.faces[:])
-        bm.to_mesh(mesh)
-        bm.free()
+class Part:
+    """Mesh builder. Each patch keeps its edge loops, creases split the normals."""
+    def __init__(self,name,origin=O):
+        self.name=name
+        self.origin=V(origin)
+        self.v=[];self.f=[];self.ids=[];self.hard=[];self.ao=[]
+        self.alias={}
+    def vertex(self,p,occlusion=1):
+        self.v.append(V(p)-self.origin);self.ao.append(occlusion)
+        return len(self.v)-1
+    def face(self,key,ix,flat=False):
+        self.f.append(ix)
+        self.ids.append(key);self.hard.append(not flat)
+    def grid(self,key,rows,normal=None,loop=False,looprows=False,flat=False,shade=None,flip=False):
+        height,width=len(rows),len(rows[0])
+        if height<2 or width<2:return
+        ids=[[self.vertex(p,shade(i,j) if shade else 1) for j,p in enumerate(row)] for i,row in enumerate(rows)]
+        if normal is not None:
+            i=(height-1)//2;j=(width-1)//2
+            d=(V(rows[i][j+1])-V(rows[i][j])).cross(V(rows[i+1][j])-V(rows[i][j]))
+            flip=d.dot(V(normal))<0
+        for i in range(height if looprows else height-1):
+            r,w=ids[i-1 if looprows else i],ids[i if looprows else i+1]
+            for j in range(width if loop else width-1):
+                a,c=(j-1,j) if loop else (j,j+1)
+                self.face(key,(r[a],w[a],w[c],r[c]) if flip else (r[a],r[c],w[c],w[a]),flat)
+    def cap(self,key,points,normal=None):
+        if normal is not None and direction(points).dot(normal)<0:points=points[::-1]
+        pos=sum(points,O.copy())/len(points)
+        mid=self.vertex(pos)
+        ids=[self.vertex(p) for p in points]
+        for i,x in enumerate(ids):self.face(key,(ids[i-1],x,mid))
+    def sweep(self,key,path,rad,slices=6,closed=False,cap=False,axis=None):
+        path=[V(p) for p in path]
+        t=(path[1]-path[0]).normalized()
+        guide=V(axis) if axis is not None else (Z if abs(t.z)<.8 else Y)
+        rings=[]
+        for i,p in enumerate(path):
+            prev=path[i-1] if i or closed else path[0]
+            nxt=path[(i+1)%len(path)] if i+1<len(path) or closed else p
+            tangent=(nxt-prev).normalized()
+            x=tangent.cross(guide)
+            if x.length_squared<1e-6:x=tangent.orthogonal()
+            x.normalize()
+            guide=x.cross(tangent).normalized()
+            w=rad[i] if isinstance(rad,list) else rad
+            r,s=w if isinstance(w,tuple) else (w,w)
+            rings.append([p+guide*(s*cos(tau*j/slices))+x*(r*sin(tau*j/slices)) for j in range(slices)])
+        self.grid(key,rings,loop=True,looprows=closed)
+        if cap and not closed:
+            self.cap(key,rings[0][::-1]);self.cap(key,rings[-1])
+    def box(self,key,c,s,rounding=0,q=None):
+        c=V(c);u,v,w=V(s)*.5
+        get=lambda x,y,z:c+(q@V((x,y,z)) if q else V((x,y,z)))
+        if not rounding:
+            rows=[[get(a*u,h*v,k*w) for a,h in ((-1,-1),(1,-1),(1,1),(-1,1))] for k in sides]
+            self.grid(key,rows,loop=True,flat=True)
+            self.cap(key,rows[0][::-1]);self.cap(key,rows[1]);return
+        r=min(rounding,u*.9,v*.9,w*.9)
+        order=[(-1,-1),(1,-1),(1,1),(-1,1)]
+        def points(x,y,z):
+            return [get(a*x,h*y,z) for a,h in order]
+        lower=points(u-r,v-r,-w);upper=points(u-r,v-r,w)
+        self.cap(key,lower[::-1]);self.cap(key,upper)
+        rings=[]
+        for ax,ay,z in [(u-r,v-r,-w),(u,v,-w+r),(u,v,w-r),(u-r,v-r,w)]:
+            ring=[]
+            for j,(a,h) in enumerate(order):
+                p=get(a*(u-r),h*ay,z);d=get(a*ax,h*(v-r),z)
+                ring.extend([d,p] if j%2==0 else [p,d])
+            rings.append(ring)
+        # Weld equal pairs on the rim caps. Four triangular bevels at each end.
+        rows=[[self.vertex(k) for k in row] for row in rings]
+        for n in (0,3):
+            for j in range(0,8,2):rows[n][j+1]=rows[n][j]
+        for row,val in zip(rows,rows[1:]):
+            for j in range(8):
+                indices=tuple(dict.fromkeys((row[j-1],row[j],val[j],val[j-1])))
+                self.face(key,indices,True)
+    def spindle(self,key,center,axis,section,n=24,start=0,end=tau,close=False,flat=False):
+        c=V(center);a=V(axis).normalized();axisx=a.orthogonal().normalized()
+        axisy=a.cross(axisx)
+        full=abs(end-start-tau)<.001
+        radials=[axisx*cos(t)+axisy*sin(t) for t in lin(start,end,n)[:n if full else None]]
+        rings=[[c+a*x+r*v for v in radials] for x,r in section]
+        self.grid(key,rings,loop=full,flat=flat)
+        if close:
+            self.cap(key,rings[0][::-1])
+            self.cap(key,rings[-1])
+    def ellipse(self,key,c,size,res=12,rows=6,q=None):
+        c=V(c);d=V(size)*.5
+        rings=[]
+        for a in lin(-1.548,1.548,rows):
+            ring=[]
+            for t in lin(0,tau,res)[:-1]:
+                p=V((d.x*cos(t)*cos(a),d.y*sin(t)*cos(a),d.z*sin(a)))
+                ring.append(c+(q@p if q else p))
+            rings.append(ring)
+        self.grid(key,rings,loop=True)
+        self.cap(key,rings[0][::-1]);self.cap(key,rings[-1])
+    def object(self,mats):
+        mesh=b.data.meshes.new(self.name)
+        mesh.from_pydata(self.v,[],self.f,shade_flat=False)
         mesh.update()
-        obj=b.data.objects.new(label,mesh)
+        if mesh.validate(verbose=True):raise ValueError('Invalid mesh '+self.name)
+        mesh.polygons.foreach_set('use_smooth',self.hard)
+        order=sorted(set(self.ids))
+        for k in order:mesh.materials.append(mats[k])
+        loc={m:i for i,m in enumerate(order)}
+        mesh.polygons.foreach_set('material_index',array.array('i',(loc[i] for i in self.ids)))
+        uv=mesh.uv_layers.new(name='Finish')
+        # Use slot centres instead of integer boundaries to survive mesh compression.
+        stream=array.array('f')
+        for ix,m in zip(self.f,self.ids):
+            for v in ix:
+                stream.append(m+.25)
+                stream.append(self.ao[v])
+        uv.data.foreach_set('uv',stream)
+        obj=b.data.objects.new(self.name,mesh)
+        obj.location=self.origin
         b.context.collection.objects.link(obj)
-        obj.location=origin
         return obj
 
-def civil_wheel(side,spokes):
-    wheel=TrafficMesh()
-    # Rounded tyre shoulder, dark recess, painted rim and individual spokes.
-    section=[(-.099,.314),(-.068,.34),(.076,.34),(.101,.298),(.099,.217),(.108,.187)]
-    wheel.loft(lambda i,j:'Rim' if i==5 else 'Rubber',
-               [[(side*x,r*cos(k*pi/8),r*sin(k*pi/8)) for k in range(16)] for x,r in section],True)
-    for j in range(spokes):
-        t=2*pi*j/spokes
-        k=len(wheel.vertices)
-        wheel.vertices.extend([(side*.111,r*cos(t)-d*sin(t),r*sin(t)+d*cos(t)) for r,d in [(0,-.027),(.193,-.018),(.193,.018),(0,.027)]])
-        wheel.face('Rim',(k,k+1,k+2,k+3) if side>0 else (k+3,k+2,k+1,k))
-    return wheel
-
-def civil_body(name,spec):
-    a,w,ax,h,roof,front,lead,rear,end=spec
-    van=name in ('Delivery','Shuttle')
-    tall=name in ('Trail','Pickup') or van
-    car=TrafficMesh()
-    # Longitudinal sections place vertices around arches and shorten the bumper returns.
-    arch=[ax+.389*cos(k*pi/8) for k in range(9)]
-    stations=[0.,(ax-.407)*.52,ax-.412,*reversed(arch),ax+.412,a-.125,a-.049,a]
-    rings=[]
-    for y in sorted(set(stations+[-y for y in stations])):
-        q=y/a
-        u=abs(q)
-        width=w*(1-(.044 if tall else .089)*u**12)
-        belt=h+.029*q-(.053 if tall else .093)*max(-q,0)**5-.04*u**10
-        gap=abs(abs(y)-ax)
-        floor=.192 if tall else .147
-        if gap<=.39:floor=.327+math.sqrt(max(0,.389**2-gap**2))
-        shoulder=max(floor+.041,belt-.135)
-        row=[(.681*w,.147),(.683*w,floor),(.963*width,floor),
-             (.984*width,floor+.029),(width,shoulder+.032),
-             (.975*width,belt-.034),(.91*width,belt),(.25*width,belt+.016)]
-        rings.append([(x,y,z) for x,z in row]+[(-x,y,z) for x,z in reversed(row)])
-    car.loft('Body',rings,True)
-    # Belt to roof profile. Dark A/B pillars separate the panes and a sloped, body
-    # coloured header closes both ends of the greenhouse.
-    cab=[]
-    narrow=.058 if van else .18 if name=='Coupe' else .134
-    glass_base=h+.041
-    def profile(t):
-        return w*(.942-narrow*t),glass_base+(roof-glass_base)*t
-    center=lead+(rear-lead)*.44
-    rows=[(front,0),(front+.055,.068),(lead-.027,.91),(lead,1)]
-    bars=[center]
-    if name in ('Estate','Trail','Shuttle','Compact'):bars+=[rear-.37]
-    if name=='Delivery':bars=[-.47]
-    if name in ('Pickup','Coupe'):bars=[]
-    for y in bars:rows.extend([(y-.047,1),(y+.047,1)])
-    rows.extend([(rear,1),(rear+.027,.91),(end-.033,.068),(end,0)])
-    for y,t in rows:
-        r,z=profile(t)
-        row=[(.923*w,h-.071),(.948*w,glass_base), (r+.008,z-.057),
-             (r-.038,z-.011),(r-.118,z+.002),(.32*w,z+.028)]
-        cab.append([(x,y,k) for x,k in row]+[(-x,y,k) for x,k in reversed(row)])
-    def glazing(i,j):
-        if i==0:return 'Body'
-        y=(rows[i][0]+rows[i-1][0])*.5
-        if name=='Delivery' and y>-.47:return 'Body'
-        if i in (2,len(rows)-2) and 3<=j<=7:return 'Glass'
-        if 2<=i<=len(rows)-2 and j in (1,9):
-            if any(abs(y-k)<.01 for k in bars):return 'Rubber'
-            return 'Glass'
-        return 'Body'
-    car.loft(glazing,cab)
-    B=car.block
-    for sign in (-1,1):
-        def point(y,t):
-            x,z=profile(t)
-            return (sign*(x+.008),y,z-.02)
-        car.rail('Body',point(front,.018),point(lead,.96),.035)
-        car.rail('Body',point(rear,.96),point(end,.018),.049)
-        car.rail('Rubber',point(front,.0),point(end,.0),.014)
-        B('Rubber',sign*w*.984,0,.198 if tall else .166,.049,ax*2-.846,.086)
-        # Mirror foot, painted cap, rear-facing mirror.
-        my=front+.287
-        B('Rubber',sign*w,my,h+.109,.155,.077,.047)
-        B('Body',sign*(w+.089),my,h+.155,.179,.134,.094)
-        B('Glass',sign*(w+.089),my+.07,h+.149,.14,.015,.058)
-        door_split=(lead+rear)*.5 if not bars else bars[0]
-        for pos in ([door_split-.153] if name in ('Pickup','Coupe','Delivery') else [door_split-.166,min(ax-.454,door_split+.673)]):
-            B('Plate',sign*w,pos,h-.118,.018,.147,.019)
-        if name in ('Estate','Trail','Shuttle'):
-            B('Rubber',sign*w*.72,(lead+rear)/2,roof+.05,.046,rear-lead,.047)
-            for y in (lead+.1,rear-.1):B('Rubber',sign*w*.72,y,roof+.016,.045,.08,.05)
-        if name=='Pickup':
-            # Open box liner, load bed and hand rails, clear of the wheel wells.
-            B('Body',sign*w*.95,(end+a)/2,h+.076,.083,a-end,.179)
-            B('Rubber',sign*w*.95,(end+a)/2,h+.179,.096,a-end,.024)
-        if name=='Trail':
-            B('Rubber',sign*w,0,.226,.098,ax*2-.858,.078)
-            for f in (-1,1):
-                path=[(sign*w,f*ax+.397*cos(k*pi/9),.327+.397*sin(k*pi/9)) for k in range(10)]
-                for v1,v2 in zip(path,path[1:]):car.rail('Rubber',v1,v2,.021)
-        if name=='Delivery':
-            B('Rubber',sign*w,1.035,.683,.022,2.608,.068)
-            B('Rubber',sign*w*.89,2.32,1.37,.045,.023,.434)
-        if name=='Taxi':
-            for i in range(12):
-                B('Rubber',sign*w, (i-5.5)*.135, h-.237+.062*(i%2),.024,.131,.059)
-        # Different lamp shapes for panel vans, crossovers, compact hatchbacks and saloons.
-        if name in ('Metro','Trail','Shuttle','Delivery'):
-            B('Tail',sign*w*.762,a+.004,h-.187,.151,.054,.268)
-            B('Plate',sign*w*.762,a+.039,h-.166,.146,.018,.045)
-        elif name=='Coupe':
-            B('Tail',sign*w*.415,a+.013,h-.12,w*.815,.064,.062)
+class Coach:
+    def __init__(self,name):
+        self.name=name
+        self.civil=name in civil_specs
+        if self.civil:
+            j=list(civil_specs).index(name)
+            self.id=12+j
+            self.a,self.w,self.ax,self.h,self.roof,self.start,self.peak,self.rear,self.end=civil_specs[name]
+            self.grille,self.light,self.tail,self.r,self.nose,self.boot=civil_lines[j]
+            self.color=civil_paints[j]
+            self.spokes=[7,5,6,8,6,5,7,9,5,9,5,6,10,6,5,6,7,5,6,11][j]
+            self.tall=name in ('Delivery','Shuttle','Courier','Ranger','Pickup','Tourer','Utility')
+            self.taper=.068 if self.tall else .085 if name in ('Limo','Retro') else .13
+            self.fc=.093 if self.tall or name=='Retro' else .195
+            self.bc=.08 if self.tall else .148
+            self.rw=.872 if self.tall else .76 if name in ('Sportback','Coupe','Roadster') else .806
+            self.tw=self.r*.672
+            self.rm=self.r*(.59 if self.tall else .682)
         else:
-            B('Tail',sign*w*.634,a+.014,h-.118,w*.427,.062,.099)
-            B('Tail',sign*w*.779,a+.014,h-.191,w*.131,.059,.085)
-        lampz=h-.246
-        B('Rubber',sign*w*.664,-a-.014,lampz,.359,.067,.162)
-        B('Lamp',sign*w*.664,-a-.055,lampz+.02,.293,.018,.083 if tall else .055)
-        B('Lamp',sign*w*.791,-a-.055,lampz-.022,.047,.018,.067)
-        B('Rubber',0,sign*(a+.007),.267 if not tall else .312,w*1.74,.088,.142)
-        B('Plate',0,sign*(a+.061),.418 if not tall else .451,.427,.016,.109)
-    B('Rubber',0,-a-.018,h-.289,w*.89,.068,.216 if tall else .164)
-    for k in range(3):B('Plate',0,-a-.055,h-.318+.04*k,w*.77,.012,.009)
-    B('Rubber',0,-a-.01,.373,w*1.31,.064,.113)
-    B('Tail',0,end-.044,h+.146,.371,.028,.022)
-    if name=='Delivery':
-        B('Rubber',0,a-.038,1.492,.021,.065,1.249)
-        B('Rubber',-.123,a-.008,1.211,.174,.032,.048)
-    if name=='Pickup':
-        B('Rubber',0,(a+end)*.5,h+.058,1.79*w,a-end-.062,.048)
-        for n in range(-5,6):B('Rubber',n*.147,(a+end)*.5,h+.097,.034,a-end-.103,.026)
-        B('Body',0,a-.034,h+.053,w*1.867,.076,.18)
-        B('Rubber',0,a+.022,h+.069,.252,.032,.045)
-    if name=='Taxi':
-        B('Rubber',0,.156,roof+.046,.661,.291,.056)
-        B('Brake',0,.156,roof+.128,.603,.245,.122)
-        for s in (-1,1):
-            for i in range(-3,4):B('Rubber',i*.078,.156+s*.126,roof+.119,.039,.016,.059)
-    if name in ('Compact','Metro'):
-        B('Body',0,rear+.08,roof+.027,w*1.57,.201,.045)
-    return car
+            i=next(i for i,s in enumerate(specs) if name==s[0]);self.id=i
+            self.color,self.a,self.ax,self.h,self.roof,self.w,self.spokes=specs[i][7:]
+            self.start,self.peak,self.rear,self.end=stations[i]
+            self.nose,self.boot,self.taper,self.fc,self.bc,self.r,self.tw,self.rm,self.rw,self.grille,self.light,self.tail=details[i]
+            self.tall=False
+        self.mid=(self.peak+self.rear)*.5
+        self.truck=self.tail=='pickup' and name!='Ranger'
+        self.van=name in ('Delivery','Shuttle','Courier','Tourer')
+        self.box=name in ('Delivery','Courier')
+        self.super=name in ('R8','Huracan')
+        self.hatch=name in ('Golf','Estate','Compact','Electric','Metro','Trail','Wagon','Ranger') or self.van
+        self.roadster=name=='Roadster'
+        self.twoDoor=self.truck and name=='Utility' or name in ('Ranger','Roadster','Retro','Coupe','Metro') or not self.civil and self.id not in (0,2,3,5)
+        self.base=.259 if self.tall and not self.van else (.182 if self.civil else .14)
+        self.R=self.r+(.058 if self.tall else .033)
+        self.track=self.w-self.tw*.5-.019
+        self.upper=self.h-self.base
+        self.xwindow=.903 if not self.tall else .943
+        self.parts=[]
+        self.plateZ=.034
+        self.plateRear=(self.boot-.338 if not self.super else .446)
+        if self.name in ('Carrera','Mustang','Charger','M4','GR86'):self.plateRear=self.boot-.365
+        self.plateFront=max(self.base+.105,min(.438,self.nose-.215))
+    def count(self,high,mid,far,town=None):
+        if self.lod==2:return far
+        if self.lod==1:return mid
+        if self.civil:return town if town else (high+mid+1)//2
+        return high
+    def part(self,name,origin=O):
+        if self.lod:return self.shell
+        m=Part(name,origin);self.parts.append(m);return m
+    def model(self,lod):
+        self.lod=lod
+        self.hi=lod==0
+        self.fine=self.hi and not self.civil
+        self.far=lod==2
+        self.shell=m=Part(('Shell','Street','Horizon')[lod]);self.parts.append(m)
+        self.shape()
+        self.topline()
+        self.sideDetails()
+        self.facework()
+        self.glasshouse()
+        self.rolling()
+        if self.hi:self.inside()
+    def bulge(self,y):
+        return exp(-((abs(y)-self.ax)/(.524 if y>0 else .486))**2)
+    def width(self,y):
+        k=smooth((abs(y)-self.a+.62)/.65)
+        tuck=.018 if self.tall else .053 if self.super or self.name=='Carrera' else .035
+        return self.w*(1-self.taper*k*(.89 if y>0 else 1)-tuck*(1-self.bulge(y))*(1-k))
+    def crest(self,y):
+        # A convex sweep over the engine with a longer swell over the rear axle.
+        if y<self.start:
+            t=sat((y+self.a)/(self.a+self.start))
+            return lerp(self.nose,self.h,t*(1.64-.64*t))+.008*sin(pi*t)
+        if y>self.end:
+            t=sat((self.a-y)/(self.a-self.end))
+            return lerp(self.boot,self.h+.022,t*(1.52-.52*t))+.02*sin(pi*t)
+        t=sat((y-self.start)/(self.end-self.start))
+        return self.h+.022*t+.025*t*t-.025*t+.016*sin(2*pi*t)*(-1)
+    def shoulder(self,y):
+        swell=self.bulge(y)
+        r=self.crest(y)+(.076 if self.super or self.name in ('Carrera','Mazda','Z370') else .036)*swell
+        minZ=self.r*2+(self.R-self.r)+.104
+        return max(r-.026,minZ-.70*(abs(y)-self.ax)**2)
+    def crown(self,y):
+        return self.shoulder(y)-(.056 if self.tall else .074)
+    def xSide(self,y,z):
+        f=sat((z-self.base)/(self.crown(y)-self.base))
+        # Rolled sill, negative lower door and a taut belt highlight.
+        relief=.009 if self.tall else .023
+        v=1-.058*(1-f)**4-relief*exp(-((f-.37)/.184)**2)-.004*exp(-((f-.866)/.068)**2)
+        return self.width(y)*(1-(1-v)*(1-.63*self.bulge(y)))
+    def inset(self,x,y,z):
+        # The ends wrap toward the wings. The warp is zero at the hubs, so the
+        # wheel wells remain concentric circles instead of squeezed ellipses.
+        f=smooth((abs(y)-self.a+.427)/.427)
+        depth=self.bc if y>0 else self.fc
+        t=abs(x/self.width(y))
+        end=depth*(.385*t*t+.615*t**5)
+        end+=.076*max(0,(z-.46))**2+.057*sat((.29-z)/.17)**2
+        return V((x,y+(-1 if y>0 else 1)*f*end,z))
+    def S(self,k,y,z,d=0):
+        return self.inset(k*(self.xSide(y,z)+d),y,z)
+    def D(self,y,u):
+        # Bonnet, glass and roof intersect along the same two continuous rails.
+        h,c=self.crest(y),self.shoulder(y)
+        w=self.width(y)*self.xwindow
+        P=abs(u)
+        base=lerp(h,c,smooth((P-.53)/.48))+.011*(1-P*P)
+        if y<self.start:
+            base+=(.018 if self.super else .012)*exp(-((P-.67)/.057)**2)*smooth((y+self.a)/.43)*smooth((self.start-y)/.23)
+        ybias,t=0,0
+        if y<self.peak:
+            f=sat((y-self.start)/(self.peak-self.start))
+            t=f*(1.295-.295*f)
+            ybias=-.116*smooth((y+self.a)/min(.55,self.start+self.a))*(1-.34*f)
+        elif y>self.rear:
+            f=sat((self.end-y)/(self.end-self.rear))
+            t=f*(1.32-.32*f)
+            ybias=min(.15,(self.a-self.end)*.35)*smooth((self.a-y)/.383)*(.54+.46*f)
+        else:
+            f=sat((y-self.peak)/(self.rear-self.peak))
+            t=1
+            ybias=lerp(-.116*.66,min(.15,(self.a-self.end)*.35)*smooth((self.a-self.rear)/.383)*1.,f)
+        # A shallow central crown and shoulder roll across each glass panel.
+        if self.truck and y>self.end:t=0
+        roof=self.roof-(.03 if self.tall else .045)*P*P-.019*P**9
+        roof-=.068*(y-self.mid)**2/(.72+(.65*(self.rear-self.peak))**2)
+        z=lerp(base,roof,t)
+        x=lerp(w,self.w*(self.rw-.017*((y-self.mid)/1.5)**2),t)
+        return self.inset(u*x,y+ybias*(1-P**2),z)
+    def pane(self,k,y,f,d=0):
+        p=self.D(y,k)
+        q=self.D(y,k) if f==1 else self.inset(k*self.width(y)*self.xwindow,y,self.shoulder(y))
+        return lerp(q,p,f)+X*k*(d+.018*f*(1-f)*4*sat((p.z-q.z)/.21))
+    def wing(self,k,y,f):
+        c=self.crown(y);x=self.width(y)*self.xwindow
+        high=self.shoulder(y)
+        angle=pi*.5*f
+        z=c+(high-c)*sin(angle)
+        side=self.xSide(y,c)
+        return self.inset(k*(x+(side-x)*cos(angle)),y,z)
+    def surf(self,k,x,f,d=0):
+        # Fascia coordinates follow the curved front/rear stampings.
+        y=k*self.a
+        z=lerp(self.base,self.crown(y),f)
+        return self.inset(x*self.xSide(y,z),y,z)+Y*(d*k)
+    def under(self,y):
+        d=abs(abs(y)-self.ax)
+        return self.r+sqrt(max(0,self.R**2-d*d)) if d<=self.R+.0001 else self.base
+    def shape(self):
+        m=self.shell;n=self.count
+        ys=[]
+        for side in sides:
+            if side<0:ys+=lin(-self.a,-self.ax-self.R-.006,n(11,4,2))
+            else:ys+=lin(-self.ax+self.R+.006,self.ax-self.R-.006,n(32,9,3))
+            ys+=[side*self.ax+self.R*sin(a) for a in lin(-pi/2,pi/2,n(34,14,7))]
+        ys+=lin(self.ax+self.R+.006,self.a,n(11,4,2))
+        ys=sorted(set(ys+[self.start,self.peak,self.rear,self.end]))
+        for k in sides:
+            fs=unit(n(15,5,2,10))
+            m.grid(BODY,[[self.S(k,y,lerp(self.under(y),self.crown(y),f)) for f in fs] for y in ys],X*k,shade=lambda i,j:.752+.248*min(fs[j]*3,1))
+            m.grid(BODY,[[self.wing(k,y,f) for f in unit(n(7,3,1))] for y in ys],k*X+Z)
+            if self.far:continue
+            for s in sides:
+                arch=[y for y in ys if abs(y-s*self.ax)<=self.R+.009]
+                path=[self.S(k,y,self.under(y)) for y in arch]
+                # Dark return on the inside of the lip and a continuous wheelhouse.
+                m.grid(GRILL,[[p,p-X*k*(self.tw+.119)] for p in path],-Z)
+                m.cap(LINE,[p-X*k*(self.tw+.119) for p in path],k*X)
+                lip=[]
+                for y,q in zip(arch,path):
+                    u=V((0,y-s*self.ax,max(0,q.z-self.r))).normalized()
+                    fac=.049 if self.name in ('WRX','Ranger','Trail','Pickup','Utility') else .019
+                    d=q+X*k*.009
+                    lip.append([q-X*k*.01,d,d+fac*u,self.S(k,y+u.y*(fac+.009),q.z+u.z*(fac+.009),.002)])
+                m.grid(BODY if fac<.023 else EDGE,lip,k*X)
+                if self.fine:m.sweep(LINE,[p-.008*k*X for p in path],.003,4)
+            start=-self.ax+self.R+.01;end=-start
+            m.grid(AERO,[[self.S(k,y,self.base+z,dx) for dx,z in ((-.069,.06),(.002,.092),(.025,.042),(.03,.016),(-.055,-.008))] for y in lin(start,end,n(23,5,2))],k*X,flat=True)
+        m.box(GRILL,(0,0,self.base+.094),(2*(self.track-self.tw*.57),2*self.a-.59,.15))
+        # Body end caps stop at the fender shoulder. The ledge above closes
+        # to the same edge loops as the swept bonnet or tailgate.
+        self.cross=lin(-1,1,n(38,14,6,24))
+        for k in sides:
+            m.grid(BODY,[[self.surf(k,u,f) for u in self.cross] for f in unit(n(13,5,2))],k*Y)
+            y=k*self.a
+            ledge=[self.wing(-1,y,f) for f in unit(n(7,3,1))[:-1]]+[self.D(y,u) for u in self.cross]+[self.wing(1,y,f) for f in unit(n(7,3,1))[::-1][1:]]
+            m.grid(BODY,[[p,self.surf(k,p.x/self.xSide(y,self.crown(y)),1)] for p in ledge],k*Y)
+    def topline(self):
+        m=self.shell;n=self.count
+        for j,(a,d) in enumerate((( -self.a,self.start),(self.start,self.peak),(self.peak,self.rear),(self.rear,self.end),(self.end,self.a))):
+            if j==4 and self.truck:continue
+            if self.roadster and j in (2,3):continue
+            front=j==1
+            glass=front or j==3 and not self.box
+            ys=lin(a,d,n(16,5,2,9) if glass else n(21,6,3,12))
+            if not glass:
+                material=CARBON if j==2 and self.name in ('M4','Mazda','R8') else BODY
+                m.grid(material,[[self.D(y,x) for x in self.cross] for y in ys],Z)
+                continue
+            if self.far:
+                m.grid(TINT,[[self.D(y,x) for x in self.cross] for y in ys],Z)
+                continue
+            # Body-coloured pillars around a rounded windscreen with a ceramic frit.
+            tail=.817 if not front and self.name in ('Mazda','R8','Huracan','Z370') else .911
+            a2=.063 if front else .088
+            d2=.921 if front else .893
+            for k in sides:
+                cols=lin(tail,1,n(5,2,1))
+                m.grid(BODY,[[self.D(y,u*k) for u in cols] for y in ys],Z)
+            for l,h in ((0,a2),(d2,1)):
+                m.grid(BODY,[[self.D(lerp(a,d,t),u*tail) for u in self.cross] for t in lin(l,h,n(3,1,1))],Z)
+            def corner(x,f,w=1):
+                return self.D(lerp(a,d,f),x*tail*w)
+            u2=tail-(.042 if self.van else .038)
+            for k in sides:
+                m.grid(TINT,[[self.D(lerp(a,d,t),u*k) for u in (u2,tail)] for t in lin(a2,d2,n(12,4,2))],Z)
+            for l,h in ((a2,a2+.038),(d2-.031,d2)):
+                m.grid(TINT,[[self.D(lerp(a,d,t),x*u2) for x in self.cross] for t in [l,h]],Z)
+            m.grid(GLASS if self.hi else CRYSTAL,[[self.D(lerp(a,d,t),x*u2) for x in self.cross] for t in lin(a2+.038,d2-.031,n(13,4,2))],Z)
+            if self.fine and j==3:
+                for tt in lin(.21,.795,13):
+                    m.sweep(HEAT,[corner(x,tt)+Z*.0014 for x in lin(-.93,.93,17)],.00082,3)
+                p=corner(0,.123)+Z*.006
+                m.sweep(STOP,[p-X*.179,p+X*.179],.012)
+            if front and self.hi:self.washers()
+        if self.truck:self.bed()
+    def bed(self):
+        m=self.shell
+        c=(self.end+self.a)*.5
+        span=self.a-self.end
+        m.box(EDGE,(0,c,self.base+.299),(1.702,span,.139))
+        for k in sides:
+            m.box(CAB,(.839*k,c,.709),(.062,span,.64))
+            m.box(EDGE,(.904*k,c,self.h+.009),(.165,span,.038),.011)
+            if self.hi:m.sweep(STEEL,[V((.795*k,self.end+.021,.94)),V((.77*k,self.end+.017,1.484)),V((0,self.end+.017,1.484))],.032)
+        m.box(EDGE,(0,self.a-.136,.75),(1.686,.084,.566))
+        m.box(BODY,(0,self.end+.035,.705),(1.69,.082,.64))
+        if self.hi:
+            for x in lin(-.758,.758,15):m.box(CAB,(x,c,.512),(.045,span-.141,.032))
 
-def verify_civil(name,spec):
-    a,w,ax,*_=spec
-    parts={o.name:o for o in b.context.scene.objects if o.type=='MESH'}
-    assert set(parts)=={'WheelFL','WheelFR','WheelRL','WheelRR','Shell'},(name,set(parts))
-    shell=parts['Shell']
-    # FBX bakes Y-up into vertices. Report extents in the Blender world frame.
-    corners=[shell.matrix_world@Vector(corner) for corner in shell.bound_box]
-    size=[max(p[i] for p in corners)-min(p[i] for p in corners) for i in range(3)]
-    assert abs(size[1]-2*a)<.17 and abs(size[0]-2*w)<.37
-    assert shell.location.length<.002
-    assert {'Body','Glass','Lamp','Tail','Rubber','Plate'}.issubset({m.name for m in shell.data.materials})
-    for k,o in parts.items():
-        if k=='Shell':continue
-        pivot=Vector(((w-.115)*(-1 if k[-1]=='L' else 1),ax*(-1 if k[5]=='F' else 1),.34))
-        assert (o.location-pivot).length<.002,(name,k,tuple(o.location),pivot)
-        assert abs(o.dimensions.z-.68)<.002 and abs(o.location.z-o.dimensions.z*.5)<.001
-    tris=sum(len(o.data.polygons) for o in parts.values())
-    assert tris<3200,(name,tris)
-    return tris
+    def glasshouse(self):
+        m=self.shell;n=self.count
+        front,back=self.start,self.end
+        split=front+min(1.56,(back-front)*(.732 if self.twoDoor else .475))
+        if self.van:split=front+1.34
+        if self.truck and not self.twoDoor:split=front+1.028
+        self.B=split
+        for k in sides:
+            def at(y,f,d=0):return self.pane(k,y,f,d)
+            if self.roadster:
+                m.sweep(BODY,[at(y,1) for y in lin(front,self.peak,18)],.026)
+                m.sweep(CAB,[at(y,0) for y in lin(front,back,24)],.026)
+                continue
+            if self.far:
+                f2=back-.14
+                for a,z in ((front,self.peak),(self.peak,self.rear),(self.rear,back)):
+                    m.grid(TINT if not self.box or a<self.rear else BODY,[[at(y,f) for y in lin(a,z,3)] for f in (0,1)],k*X)
+                continue
+            # Pillars taper into the quarter panel. The arc of the trailing
+            # edge varies independently from the length of the C pillar.
+            cut=back-.105 if self.truck else back-(.256 if self.hatch else .351)
+            if self.name in ('R8','Mazda','Huracan','Z370','Roadster','Carrera'):
+                cut=back-(.541 if self.name!='Mazda' else .339)
+            f0=front+.121
+            mid=min(split,cut-.17)
+            spans=[(front,f0,BODY)]
+            if self.twoDoor:
+                split=min(cut-.19,max(mid,self.peak+.453))
+                if self.truck or cut-f0<1.388:spans.append((f0,cut,GLASS))
+                elif self.super:spans.extend([(f0,split-.04,GLASS),(split-.04,split+.045,TINT),(split+.045,cut,GLASS)])
+                else:spans.extend([(f0,split-.036,GLASS),(split-.036,split+.042,TINT),(split+.042,cut,GLASS)])
+            else:
+                spans.extend([(f0,mid-.044,GLASS),(mid-.044,mid+.061,TINT)])
+                if self.box:spans.append((mid+.061,cut,BODY))
+                elif self.hatch and cut-mid>1.26:
+                    third=mid+.984
+                    spans.extend([(mid+.061,third-.051,GLASS),(third-.051,third+.047,BODY if self.van else TINT),(third+.047,cut,GLASS)])
+                else:spans.append((mid+.061,cut,GLASS))
+            spans.append((cut,back,BODY))
+            def lean(y,f):
+                hinge=sat((y-front)/.54)*sat((back-y)/.55)
+                return y-((.091 if self.name!='Ranger' else .029)*f*f+.033*(1-f)**3)*hinge
+            for a,z,key in spans:
+                if z<=a:raise ValueError('window order '+self.name+' '+str((a,z)))
+                xs=lin(a,z,max(1,round((z-a)*n(12,4,3,8))))
+                def band(material,start,stop,segments,columns):
+                    m.grid(material,[[at(lean(y,f),f) for y in columns] for f in lin(start,stop,segments)],k*X)
+                if key==GLASS:
+                    shade=GLASS if self.hi else CRYSTAL
+                    band(TINT,0,.088,1,xs)
+                    band(BODY if self.name not in ('R8','Huracan') else AERO,.899,1,2,xs)
+                    band(TINT,.837,.899,1,xs)
+                    cols=[a+.022]+[x for x in xs if a+.027<x<z-.027]+[z-.022]
+                    band(shade,.088,.837,n(6,2,1),cols)
+                    for side in ([a,a+.022],[z-.022,z]):
+                        band(TINT,.088,.837,n(6,2,1),side)
+                    if self.hi:
+                        for f in (.051,.869):
+                            m.sweep(TINT,[at(lean(x,f),f,.0026) for x in xs],.0075,5)
+                else:band(key,0,1,n(7,3,1),xs)
+            trim=CHROME if self.name in ('Limo','Retro','Saloon','Taxi','Sportback','Ranger','M4','Mustang','Estate','Wagon') else CAB
+            m.sweep(trim,[at(lean(y,.012),.012,.006) for y in lin(f0-.063,cut+.038,n(32,11,2))],.008,n(7,4,3))
+            if self.hi and trim==CHROME:
+                m.sweep(trim,[at(lean(y,.89),.89,.006) for y in lin(f0-.009,cut+.033,32)],.008,6)
+        if self.hi and self.name not in ('Roadster','Ranger','Delivery','Retro'):
+            y=self.rear-.083
+            pos=self.D(y,0)
+            if self.hatch and not self.van:
+                m.sweep(LINE,[pos,pos+V((0,.128,.224))],[.009,.003],6,cap=True)
+            elif not self.super:m.ellipse(BODY,pos+Z*.022,(.064,.165,.069),12,5,Q(X,.15))
+        for k in sides:
+            if not self.far and self.name in ('Tourer','Estate','Wagon','Trail','Ranger','Shuttle','Utility'):
+                ys=lin(self.peak+.044,self.rear-.045,16)
+                m.sweep(STEEL,[self.D(y,k*.842)+Z*(.08*sin(pi*i/15)+.01) for i,y in enumerate(ys)],.02,6)
+        if self.name=='Taxi':
+            center=self.D(self.mid,0)
+            m.box(SIGN,center+Z*.089,(.54,.199,.157),.023)
+            if self.far:return
+            for k in sides:
+                for j in range(7):
+                    m.box(LINE,center+Z*.087+X*((j-3)*.061)+Y*(k*.1),(.036,.004,.056))
+                for i,y in enumerate(lin(-.861,.861,20)):
+                    for j in range(2):
+                        pt=self.S(k,y,.589+j*.047,.012)
+                        m.box(LINE if (i+j)%2 else SIGN,pt,(.007,.087,.047))
+    def washers(self):
+        y=lerp(self.start,self.peak,.085)
+        for k in sides:
+            start=-.824 if k<0 else -.025
+            base=self.D(y,start)+Z*.014
+            arm=self.part('WiperL' if k<0 else 'WiperR',base)
+            # The pivot and the blade both sit on the glass, not the cowl.
+            def top(t,h):return self.D(y+.016+h*t,start+.698*t)+Z*(.012+.004*(1-t))
+            arm.spindle(STEEL,base,Z,[(-.017,.016),(.013,.016)],10,close=True)
+            arm.sweep(CAB,[base,top(.06,.077),top(.41,.098),top(.677,.099)],[.008,.009,.007,.005],6)
+            arm.sweep(LINE,[top(t,.099) for t in lin(.269,1.03,14)],(.009,.006),6,cap=True)
+            if self.fine:arm.sweep(EDGE,[top(t,.099)+Z*.005 for t in lin(.334,1,11)],.003,5)
+    def sideDetails(self):
+        m=self.shell;n=self.count
+        for k in sides:
+            # The primary door joint clears the swept front tyre. Rear doors
+            # follow the wheel opening rather than crossing the wheel well.
+            foot=max(self.start+.03,-self.ax+self.R+.062)
+            end=min(self.ax-.17,self.start+(1.56 if self.twoDoor else 1.19))
+            if self.truck:end=min(self.end-.109,foot+1.047)
+            if self.hi:
+                for j,y in enumerate([foot,end]+([] if self.twoDoor else [min(self.end-.179,self.ax-.06)])):
+                    bottom=self.base+.093
+                    y0=min(self.ax-self.R-.047,y+(.11 if j==0 else -.042))
+                    if j==2 and y0<end+.22:y0=end+.22
+                    path=[self.S(k,y0, bottom,.002)]
+                    for t in lin(0,1,17):
+                        hinge=smooth((t-.53)/.47) if j==2 else smooth(t)
+                        yp=lerp(y0,y,hinge)
+                        z=lerp(bottom+.028,self.crown(yp),t)
+                        path.append(self.S(k,yp,z,.003))
+                    path.extend([self.wing(k,y,t)+X*k*.0026 for t in lin(0,1,5)])
+                    m.sweep(LINE,path,.0032,4)
+                    if not j:continue
+                    pos=y-.138
+                    z=self.crown(pos)-.041
+                    x=self.xSide(pos,z)
+                    if self.name not in ('Huracan','R8','Electric','Z370'):
+                        m.ellipse(LINE,(k*(x+.003),pos,z),(.017,.188,.051),12,5)
+                        m.sweep(CHROME if self.civil and self.name!='Coupe' else BODY,[V((k*(x+d),pos+t,z)) for t,d in [(-.091,.001),(-.062,.027),(.055,.028),(.083,.024),(.096,.004)]],(.011,.014),8,cap=True,axis=Z)
+                        m.box(STEEL,(k*(x+.039),pos+.064,z),(.003,.009,.013))
+                    else:m.sweep(TINT,[self.S(k,pos+t,z+.16*t,.006) for t in [-.078,.076]],.009,5,cap=True)
+                y2=end-.037 if self.twoDoor else self.ax-self.R-.093
+                m.sweep(LINE,[self.S(k,y,self.base+.095,.003) for y in lin(foot+.132,y2,23)],.0031,4)
+                for sy in sides:
+                    y=(self.ax+.11)*sy
+                    m.sweep(LINE,[self.wing(k,y,t)+Z*.0027 for t in unit(7)]+[self.D(y+t*sy*.08,k*(1-.12*t))+Z*.0027 for t in unit(4)[1:]],.0027,4)
+                if k==1:
+                    pos=self.ax+.18 if not self.tall else self.ax-.538
+                    z=self.crown(pos)-.077
+                    if z>self.under(pos)+.098:
+                        m.sweep(LINE,[self.S(k,pos+.084*cos(t),z+.08*sin(t),.005) for t in lin(0,tau,26)[:-1]],.0028,4,True)
+                if self.civil and self.tall:
+                    m.sweep(CAB,[self.S(k,y,self.base+.116,.006) for y in lin(foot,self.ax-self.R,23)],.025,6)
+                if self.van:
+                    m.sweep(EDGE,[self.S(k,y,.805,.006) for y in lin(.312,self.a-.34,16)],.018,5)
+                # Joint line along the rolled edge of the bonnet.
+                if self.start>-.16-self.a+.18:
+                    pts=[self.D(y,k*(.806+.032*t))+.003*Z for t,y in zip(unit(18),lin(-self.a+.039,self.start,18))]
+                    m.sweep(LINE,pts,.003,4)
+                if self.name in ('GR86','M4','Mustang','Charger','WRX','Civic','Z370','Mazda'):
+                    y=-self.ax+self.R+.094;z=self.crown(y)-.087
+                    m.sweep(VENTS,[self.S(k,y+t,z+.217*t,.007) for t in (-.085,0,.104)],[(.012,.013),(.013,.023),(.004,.004)],6,axis=Z,cap=True)
+                    m.sweep(CHROME,[self.S(k,y+t,z+.217*t+.013,.021) for t in [-.09,.067]],.003,5)
+            if not self.far:
+                anchor=self.pane(k,self.start+.293,.159)
+                pos=anchor+V((.198*k,.045,.042 if self.tall else .056))
+                mirror=self.part('MirrorL' if k<0 else 'MirrorR',anchor)
+                size=V((.238,.155,.128)) if not self.tall else V((.253,.163,.218))
+                tilt=Q(Z,-.219*k)
+                mirror.sweep(CAB,[anchor-X*k*.048,anchor+X*k*.065,pos-X*k*.079],[.026,.02,.026],n(10,5,4),cap=True)
+                mirror.ellipse(CAB,pos,size,n(18,7,4),n(8,4,3),tilt)
+                mirror.ellipse(BODY if self.name not in ('R8','M4','Ranger','Delivery') else AERO,pos+V((0,-.013,.012)),(size.x*1.024,size.y*.891,size.z*.902),n(16,8,4),n(8,4,3),tilt)
+                if self.hi:
+                    mirror.ellipse(MIRROR,pos+tilt@(Y*.062),(size.x*.837,.044,size.z*.816),20,6,tilt)
+                    mirror.sweep(WHITE,[pos+tilt@V((k*cos(a)*size.x*.511,sin(a)*size.y*.538,.004)) for a in lin(-1.46,-.18,11)],.0048,5)
+            if self.super:
+                y0=.32 if self.name=='R8' else .094
+                pts=[(y0,.236),(.94,.224),(.976,.65),(.528,.783),(.278,.473)] if self.name=='R8' else [(-.574,.193),(.833,.209),(.921,.568),(.748,.539),(.512,.335)]
+                path=[self.S(k,y,z,.018) for y,z in pts]
+                m.cap(VENTS,path,X*k)
+                m.sweep(CARBON,path,.018,5,True)
+                if self.name=='R8':
+                    p=[self.pane(k,y,f,.014) for y,f in [(.372,.95),(.917,.089),(1.19,.013),(.681,.821)]]
+                    m.cap(CARBON,p,X*k)
+                if self.hi:
+                    for j in range(7):
+                        t=j/7
+                        m.sweep(EDGE,[self.S(k,y,.253+t*.202,.036) for y in [.555+.182*t,.894]],.007,4)
+        if self.name in ('Civic','WRX','Z370','GR86','Charger','Huracan','Mazda','Mustang','M4') or self.hatch and not self.van:
+            wing=self.name in ('Civic','WRX')
+            sy=self.rear-.007 if self.hatch else self.a-.119
+            center=self.D(sy,0)
+            high=.218 if wing else .044
+            if self.hatch:high=.01
+            y=center.y+(.117 if self.hatch else 0)
+            z=center.z+high
+            p=self.part('Airfoil',(0,y,z))
+            for k in sides:
+                if wing:
+                    p.box(CARBON,(k*.596,y-.024,z-.114),(.026,.105,.253),.007,Q(X,-.29))
+                    p.box(AERO,(k*.77,y,z),(.023,.285,.115),.01)
+            span=self.w*(.766 if self.hatch else .824)
+            p.grid(CARBON if self.name in ('M4','Civic','Huracan') else BODY,[[V((x*span,y+t+.042*(1-x*x),z-abs(x)**2*.043+h)) for t,h in [(-.116,-.031),(-.109,-.012),(.043,.006),(.104,.023),(.109,.003),(-.041,-.018)]] for x in lin(-1,1,n(22,9,4))],loop=True,flip=True)
+        if self.name in ('WRX','Charger','Mustang','Civic','Huracan') and not self.far:
+            for k in (sides if self.name in ('Mustang','Huracan') else [0]):
+                sy=lerp(-self.a,self.start,.463)
+                w=.112 if k else .352
+                size=.055 if not k else .023
+                x=k*.435
+                m.grid(BODY if self.name!='Huracan' else AERO,[[self.D(sy+dy,x+u*w)+Z*(.004+size*(1-max(0,(dy-.036)/.31))*(1-u**4)) for u in lin(-1,1,12)] for dy in lin(0,.343,8)],Z)
+                m.grid(VENTS,[[self.D(sy,x+u*w)+Z*(.005+size*f*(1-u**4)) for u in lin(-1,1,12)] for f in (0,1)],-Y)
+        if self.super:
+            for y in lin(self.rear+.164,self.end-.12,8):
+                m.grid(CARBON,[[self.D(y+t,u)+Z*(.009+.36*t) for u in lin(-.714,.714,n(13,6,3))] for t in [0,.072]],Z)
 
-for idx,(name,spec) in enumerate(civil_specs.items()):
-    if '--race-only' in sys.argv:break
+    def facework(self):
+        m=self.shell;n=self.count
+        for k in sides:
+            def F(x,h,d=.011):
+                return self.surf(k,x,h,d)
+            def line(mat,pts,r=.008,d=.021,rounds=5):
+                m.sweep(mat,[F(x,h,d) for x,h in pts],r,n(rounds,4,3),cap=False)
+            def panel(mat,data,d=.011,roundness=.16,edge=None,rad=.008):
+                corners=bevel(data,roundness,n(4,2,1)) if roundness else [V(pt) for pt in data]
+                boundary=[F(x,h,d) for x,h in corners]
+                centre=sum(corners,V((0,0)))/len(corners)
+                # Keep large openings flush against a continuously curving bumper.
+                subdiv=max(2,round((max(t.x for t in corners)-min(t.x for t in corners))*n(16,7,3,10)))
+                pts=[]
+                for a,p in zip(corners[-1:]+corners[:-1],corners):
+                    steps=max(1,int((p-a).length*n(11,5,1)))
+                    pts.extend([lerp(a,p,t) for t in unit(steps)[:-1]])
+                rings=[[F(*lerp(centre,p,t),d) for p in pts] for t in lin(1.0/subdiv,1,subdiv)]
+                m.cap(mat,rings[0],Y*k)
+                if subdiv>1:
+                    m.grid(mat,rings,loop=True,flip=direction([V((p.x,0,p.y)) for p in pts]).y*k>0)
+                if edge is not None and not self.far:
+                    m.sweep(edge,[F(x,h,d+.002) for x,h in pts],rad,n(6,4,3),True)
+            def mirrored(coords,s):return [(x*s,z) for x,z in coords]
+            def opening(corners,edge=EDGE,d=.012,bars=6,bright=False,rounded=.164,vertical=False,thick=.008):
+                panel(GRILL,corners,d,rounded,edge,thick)
+                if not self.hi:return
+                inside=bevel(corners,rounded,3) if rounded else corners
+                def xy(t):return V((t[1],t[0])) if vertical else V(t)
+                ps=list(map(xy,inside))
+                lo=min(p.y for p in ps);hi=max(p.y for p in ps)
+                for h in lin(lo,hi,bars+1)[1:-1]:
+                    hits=[]
+                    for i,p in enumerate(ps):
+                        a=ps[i-1]
+                        if max(a.y,p.y)<=h or min(a.y,p.y)>h:continue
+                        hits.append(lerp(a.x,p.x,(h-a.y)/(p.y-a.y)))
+                    if len(hits)>1:
+                        hits.sort()
+                        for j in range(0,len(hits)-1,2):
+                            left,right=hits[j:j+2]
+                            line(SATIN if bright else EDGE,[xy((x,h)) for x in lin(left,right,int((right-left)*18)+2)],.0054 if bright else .0044,d+.005,4)
+            if k<0:
+                # Upper radiator surround and lower air dam. Ratios are measured
+                # between the return lip and the shoulder of this particular body.
+                g=self.grille
+                if g in ('bar','gti','type','retro','truck','van','lux','jeep'):
+                    if g=='jeep':
+                        for j in range(-3,4):
+                            x=j*.128
+                            opening([(x-.042,.395),(x+.042,.395),(x+.042,.94),(x-.042,.94)],SATIN,bars=3,rounded=.388)
+                    elif g=='truck':
+                        opening([(-.57,.436),(.57,.436),(.527,.952),(-.527,.952)],CHROME,bars=5,bright=True,thick=.019)
+                    elif g=='retro':
+                        opening([(-.908,.517),(.908,.517),(.94,.93),(-.94,.93)],CHROME,bars=7,bright=True)
+                    elif g=='lux':
+                        opening([(-.414,.476),(.414,.476),(.556,.953),(-.556,.953)],CHROME,bars=6,bright=True)
+                    elif g=='van':
+                        opening([(-.47,.445),(.47,.445),(.585,.933),(-.585,.933)],STEEL,bars=5,bright=True)
+                    else:
+                        opening([(-.55,.598),(.55,.598),(.72,.975),(-.72,.975)],TINT if g!='gti' else LENS,bars=5)
+                        if g=='type':
+                            panel(CARBON,[(-.891,1),(.891,1),(.71,.869),(.27,.846),(0,.712),(-.27,.846),(-.71,.869)],.024)
+                    if g=='retro':
+                        line(CHROME,[(x,.386) for x in self.cross],.031,.031)
+                    opening([(-.582,.086),(.582,.086),(.454,.431),(-.454,.431)],AERO,bars=7,rounded=.09)
+                elif g=='kidney':
+                    for s in sides:
+                        opening(mirrored([(.044,.062),(.314,.106),(.406,.568),(.362,1.033),(.039,1.052)],s),TINT,bars=9,bright=True,rounded=.19,thick=.017)
+                elif g=='shield':
+                    opening([(-.576,.214),(-.553,.691),(-.423,.943),(.423,.943),(.553,.691),(.576,.214),(.41,.083),(-.41,.083)],STEEL,bars=11,thick=.016,rounded=.062)
+                elif g=='rally':
+                    opening([(-.488,.814),(-.383,.949),(.383,.949),(.488,.814),(.369,.526),(-.369,.526)],TINT,bars=6,thick=.011)
+                    opening([(-.57,.079),(.57,.079),(.462,.374),(-.462,.374)],CARBON,bars=6)
+                elif g=='pony':
+                    opening([(-.582,.865),(-.466,.998),(.466,.998),(.582,.865),(.362,.464),(-.362,.464)],TINT,bars=8,thick=.014)
+                    opening([(-.487,.047),(.487,.047),(.358,.344),(-.358,.344)],AERO,bars=4)
+                elif g=='smile':
+                    opening([(-.642,.469),(-.404,.696),(.404,.696),(.642,.469),(.511,.067),(-.511,.067)],AERO,bars=7,rounded=.257)
+                elif g=='blade':
+                    opening([(-.566,.08),(.566,.08),(.242,.499),(-.242,.499)],CARBON,bars=6,rounded=.028)
+                elif g in ('smooth','twin'):
+                    opening([(-.628,.107),(.628,.107),(.413,.396),(-.413,.396)],CARBON,bars=5)
+                    if g=='smooth':panel(TINT,[(-.851,.794),(.851,.794),(.788,.885),(-.788,.885)],.012)
+                else:
+                    opening([(-.607,.148),(-.407,.719),(.407,.719),(.607,.148),(.542,.067),(-.542,.067)],AERO,bars=9,rounded=.122)
+                for s in sides:
+                    if g=='blade':
+                        coords=[(.333,.632),(.931,.605),(.988,.092),(.713,.069)]
+                    elif g=='kidney':
+                        coords=[(.395,.116),(.595,.439),(.942,.531),(.904,.084)]
+                    elif g=='retro':coords=[(.672,.133),(.923,.133),(.904,.266),(.632,.266)]
+                    elif g in ('shield','twin','type','shark'):
+                        coords=[(.603,.108),(.642,.576),(.962,.62),(.899,.053)]
+                    else:coords=[(.611,.098),(.692,.456),(.942,.497),(.931,.105)]
+                    opening(mirrored(coords,s),AERO,d=.014,rounded=.063 if self.super else .209,bars=4,thick=.012)
+                    if g in ('rally','jeep','truck','bar','smile','van','lux') and not self.far:
+                        p=F(.812*s,.283,.026)
+                        m.spindle(TINT,p,-Y,[(-.012,.047),(.009,.047)],n(18,8,4),close=True)
+                        m.spindle(FOG,p,-Y,[(.006,.031),(.011,.031)],n(18,8,4),close=True)
+                    if self.name in ('WRX','Civic','Huracan','M4','R8'):
+                        line(AERO,mirrored([(.584,.091),(.807,.079),(.952,.048),(.969,.221)],s),.016,.036)
+                if self.hi and g not in ('kidney','shield','blade','smooth'):
+                    p=F(0,.832,.024)
+                    # Enamel shield, inset bars, no baked plate or brand texture.
+                    m.spindle(SATIN,p,-Y,[(-.006,.041),(.006,.043)],24,close=True)
+                    m.spindle(TINT,p,-Y,[(.006,.035),(.008,.035)],20,close=True)
+                    line(CHROME,[(-.023,.845),(0,.809),(.023,.858)],.0046,.035)
+                self.headlights(F,line,panel,mirrored)
+            else:
+                if self.tail in ('race','bars','targa','chevron','pixel','razor','lance','z'):
+                    panel(TINT,[(-.979,.944),(.979,.944),(.925,.679),(.776,.634),(-.776,.634),(-.925,.679)],.009,.158)
+                if self.name in ('R8','Huracan','Carrera'):
+                    opening([(-.949,.572),(.949,.572),(.878,.187),(-.878,.187)],CARBON,d=.011,bars=8,rounded=.097,vertical=self.name=='Carrera')
+                panel(CARBON if self.super else AERO,[(-.881,.291),(-.492,.322),(0,.289),(.492,.322),(.881,.291),(.902,.073),(.419,-.016),(-.419,-.016),(-.892,.073)],.016,.153)
+                for s in sides:
+                    if not self.far:
+                        line(LENS,mirrored([(.661,.359),(.883,.385)],s),.012,.022)
+                        if self.fine:
+                            for x in [.18,.323,.461]:
+                                m.box(AERO,F(s*x,.066,.019),(.019,.221,.118),.004,Q(X,.132))
+                            for x in [.541,.802]:
+                                m.spindle(EDGE,F(s*x,.434,.005),Y,[(0,.012),(.004,.012)],12,close=True)
+                    if self.name!='Electric' and (s<0 or not self.civil):
+                        self.exhaust(s)
+                self.taillamps(F,line,panel,mirrored)
+                if self.hi:
+                    p=F(0,.884,.026)
+                    m.spindle(SATIN,p,Y,[(-.007,.033),(.001,.038)],16,close=True)
+                    m.spindle(LINE,p,Y,[(.001,.029),(.003,.031)],16,close=True)
+                    line(CHROME,[(-.019,.895),(0,.869),(.018,.897)],.004,.034)
+                    if self.truck:
+                        m.box(GRILL,(0,self.a+.001,self.boot-.135),(.273,.032,.075),.015)
+                    else:
+                        line(LINE,[(x,.329+.266*abs(x)**7) for x in lin(-.69,.69,29)],.003,.008)
+            # Rolled undertray. The front splitters use a separate finish option.
+            m.grid(AERO,[[F(x,sy,d)+Z*z for sy,d,z in [(.146,.002,0),(.059,.043,0),(.026,.054,0),(.009,.052,-.011),(.006,-.074,-.018)]] for x in self.cross],Z,flat=True)
+            if self.far:continue
+            if self.civil:
+                h=.417 if k>0 else .363
+                m.box(TINT,(0,k*(self.a+.021),h),(.462,.028,.128))
+                m.box(PLATE,(0,k*(self.a+.038),h),(.431,.009,.099))
+                if self.hi:
+                    for x in lin(-.147,.163,7):m.box(EDGE,(x,k*(self.a+.044),h),(.027,.003,.051))
+            elif self.hi:
+                h=self.plateRear if k>0 else self.plateFront
+                # Flat 484 by 139 mm rubber mounting patch. Four inset points are
+                # looked up by PlateSeat in Unity when the bumper is deformed.
+                p=V((0,k*(self.a+self.plateZ-.006),h))
+                m.box(TINT,p-Y*k*.036,(.484,.072,.139),.008)
+                for s in sides:
+                    m.box(STEEL,p+X*.236*s-Y*k*.003,(.011,.009,.037))
+
+    def headlights(self,F,line,panel,mirrored):
+        m=self.shell;n=self.count;kind=self.light
+        # Projector barrels, smoked backing, lit conductors and separate indicators.
+        for s in sides:
+            def led(points,r=.008,key=LAMP,d=.038):
+                line(key,mirrored(points,s),r,d)
+            swept=kind in ('y','oval','gem','crescent','boomerang')
+            if swept:
+                if kind=='oval':
+                    path=[(.815+.137*cos(t),.39+.279*sin(t)) for t in lin(0,tau,n(36,14,7))[:-1]]
+                elif kind=='y':
+                    path=[(.372,.055),(.721,.362),(.963,.661),(.961,.243),(.822,.059)]
+                elif kind=='boomerang':
+                    path=[(.438,.031),(.538,.177),(.824,.276),(.912,.779),(.976,.578),(.931,.063)]
+                elif kind=='gem':
+                    path=[(.378,.012),(.448,.132),(.637,.274),(.967,.459),(.878,.092),(.676,-.011)]
+                else:
+                    path=[(.461,.041),(.596,.282),(.841,.446),(.954,.442),(.908,.079),(.739,-.018)]
+                def cap(x,t,z=.016):
+                    y=-self.a+t
+                    p=self.D(y,min(1,x)*s)
+                    return p+Z*z
+                edges=path if kind=='oval' else bevel(path,.123,n(4,2,1))
+                centre=sum(map(V,edges),V((0,0)))/len(edges)
+                points=[cap(x,t) for x,t in edges]
+                # Integrate the reflector surfaces into the fender curvature.
+                bands=[[cap(*lerp(centre,V(pt),u)) for pt in edges] for u in lin(.075,1,n(7,3,1))]
+                m.grid(CRYSTAL if kind=='oval' else TINT,bands,loop=True,flip=direction(points).z>0)
+                m.cap(GRILL,bands[0],Z)
+                if not self.far:m.sweep(CHROME if kind=='oval' else EDGE,points,.008,5,True)
+                if kind=='oval':
+                    m.sweep(LAMP,[cap(*lerp(centre,V(pt),.854),.034) for pt in path],.009,6,True)
+                    for u in sides:
+                        for k in sides:
+                            m.ellipse(LAMP,cap(.814+u*.049,.39+k*.119,.025),(.038,.053,.023),8,4)
+                    if self.hi:
+                        m.ellipse(TINT,cap(.815,.39,.029),(.118,.163,.038),20)
+                        m.ellipse(FOG,cap(.815,.39,.043),(.08,.134,.022),15)
+                    continue
+                if kind=='y':
+                    for path in [[(.524,.101),(.73,.152),(.909,.502)],[(.73,.152),(.91,.157)],[(.68,.276),(.764,.272),(.922,.568)]]:
+                        m.sweep(LAMP,[cap(x,t,.034) for x,t in path],.009,n(6,4,3))
+                else:
+                    sidepath=[(.513,.064),(.739,.033),(.871,.122),(.937,.38)] if kind!='boomerang' else [(.557,.074),(.879,.104),(.912,.535)]
+                    m.sweep(LAMP,[cap(x,t,.031) for x,t in sidepath],.009,n(6,4,3))
+                    if self.hi:
+                        axis=V((s*.132,-.709,.69))
+                        p=cap(.701,.164,.023)
+                        m.spindle(GRILL,p,axis,[(-.045,.056),(.015,.06)],22,close=True)
+                        m.spindle(CHROME,p,axis,[(.013,.051),(.022,.054),(.024,.045)],22)
+                        m.ellipse(LAMP,p+axis*.019,(.076,.077,.064),15,6)
+                if self.hi:m.sweep(AMBER,[cap(.945,t,.008) for t in [.217,.301]],.0046,4)
+                continue
+            paths={
+                'eye':[(.461,.953),(.963,1.031),(.93,.654),(.803,.603),(.512,.596)],
+                'gti':[(.422,.946),(.961,1.055),(.911,.674),(.586,.584),(.452,.652)],
+                'saber':[(.369,.787),(.959,1.081),(.924,.721),(.579,.633)],
+                'hook':[(.396,.904),(.953,1.024),(.911,.673),(.552,.559),(.618,.716)],
+                'slit':[(.52,.957),(.969,.984),(.911,.668),(.634,.61)],
+                'claw':[(.363,.934),(.69,1.009),(.958,1.029),(.901,.745),(.512,.647),(.413,.681)],
+                'wedge':[(.53,.971),(.921,1.082),(.944,.707),(.665,.632)],
+                'van':[(.472,.927),(.92,1.044),(.921,.613),(.561,.574)],
+                'truck':[(.572,.961),(.938,.958),(.941,.444),(.597,.471)],
+                'round':[(.524,.962),(.912,.963),(.929,.481),(.543,.482)]
+            }
+            mask=paths[kind]
+            panel(TINT,mirrored(mask,s),.025,.182 if kind in ('eye','gti','truck') else .076,STEEL,.0065)
+            sizes=[(.788,.78,.047)]
+            if kind in ('eye','gti'):sizes=[(.642,.773,.05),(.817,.795,.053)]
+            if kind=='round':sizes=[(.72,.728,.124)]
+            if kind=='truck':sizes=[(.699,.805,.066),(.817,.571,.049)]
+            if kind=='slit':sizes=[(.817,.811,.057)]
+            if kind=='saber':sizes=[(.714,.797,.029)]
+            if kind=='hook':sizes=[(.812,.822,.051)]
+            if kind=='claw':sizes=[(.538,.815,.044),(.763,.86,.047)]
+            if kind=='wedge':sizes=[(.794,.891,.038)]
+            for x,t,rad in sizes:
+                # Wrap the outer lens around the shoulder. The optical axis
+                # points forward, the metal mounting ring follows the panel.
+                axis=V((s*(.26+(x-.63)*1.92),-1,.046)).normalized()
+                p=F(x*s,t,.039)
+                if not self.far:
+                    m.spindle(CHROME,p,axis,[(-.021,rad),(.001,rad),(.009,rad*.896),(.005,rad*.786)],n(26,10,6))
+                    m.spindle(GRILL,p,axis,[(-.014,rad*.854),(.003,rad*.854)],n(23,9,6),close=True)
+                    if self.fine:m.spindle(CRYSTAL,p,axis,[(.004,rad*.67),(.009,rad*.62)],20,close=True)
+                m.ellipse(LAMP,p+axis*.008,(rad*.991,rad*.557,rad*1.045),n(15,8,5),n(6,4,3))
+                if self.hi and (kind in ('round','eye','claw') or x>.72):
+                    m.spindle(FOG,p,axis,[(.008,rad*.83),(.013,rad*.808),(.013,rad*.756),(.008,rad*.738)],n(28,9,6))
+            if kind=='eye':led([(.852,.671),(.565,.654),(.511,.711),(.507,.862),(.554,.906),(.929,.964)],.009)
+            elif kind=='gti':
+                led([(.569,.689),(.633,.642),(.72,.679),(.73,.775),(.776,.693),(.886,.73),(.914,.901)])
+                led([(.015,.915),(.563,.927),(.911,.989)],.007,LENS)
+            elif kind=='saber':
+                led([(.472,.796),(.723,.937),(.935,1.041)],.009)
+                if not self.far:
+                    for j in range(5):led([(.577+.061*j,.712+j*.011),(.627+.061*j,.823+j*.028)],.005)
+            elif kind=='hook':led([(.58,.876),(.921,.957),(.887,.704),(.631,.653)],.01)
+            elif kind=='slit':
+                for x in [.577,.643,.707]:led([(x,.918),(x+.057,.698)],.011)
+            elif kind=='claw':
+                for x in [.449,.671]:led([(x,.807),(x+.043,.693),(x+.149,.73),(x+.186,.858)],.008)
+            elif kind=='wedge':led([(.591,.897),(.662,.714),(.805,.769),(.914,.981)],.011)
+            elif kind in ('van','truck'):led([(.597,.889),(.895,.912),(.893,.585),(.648,.584)],.011)
+            if self.hi:led([(.92,.767),(.933,.905)],.006,AMBER)
+    def taillamps(self,F,line,panel,mirrored):
+        m=self.shell;n=self.count;t=self.tail
+        if t=='race':
+            pts=bevel([(-.932,.934),(.932,.934),(.876,.681),(.404,.688),(.271,.753),(-.271,.753),(-.404,.688),(-.876,.681)],.197,3)
+            m.sweep(TAIL,[F(x,z,.026) for x,z in pts],.013,6,True)
+        if t in ('targa','lance','pixel'):
+            line(TAIL,[(u,.824+.032*u*u) for u in self.cross],.01,.026)
+        for s in sides:
+            def strip(pts,d=.029,r=.012,key=TAIL):
+                line(key,mirrored(pts,s),r,d)
+            if t in ('box','hook','arch','pickup','pillar','circle'):
+                mask=[(.364,.964),(.945,1.033),(.933,.631),(.472,.696)] if t!='circle' else [(.453,.811),(.638,.974),(.958,.932),(.758,.673),(.603,.649)]
+                if t in ('pickup','pillar'):mask=[(.747,.981),(.962,.961),(.942,.45),(.742,.412)]
+                panel(LENS,mirrored(mask,s),.016,.184,EDGE,.006)
+            if t=='bars':
+                for j in range(3):
+                    x=.451+j*.164
+                    strip([(x+.056,.929),(x,.801),(x+.019,.665)],.024,.052,LENS)
+                    strip([(x+.058,.925),(x,.801),(x+.019,.678)],.069,.028)
+            elif t=='chevron':
+                for j in range(3):
+                    x=.517+j*.148
+                    strip([(x,.905),(x+.104,.786),(x,.708)],.026,.017)
+                    strip([(x-.06,.781),(x+.104,.786)],.025,.009,STOP)
+            elif t=='pixel':
+                strip([(.431,.892),(.875,.951),(.919,.932),(.791,.742),(.552,.735)],r=.014)
+                for x in lin(.552,.829,n(9,4,2)):strip([(x,.877),(x-.057,.788)],r=.008,key=STOP)
+            elif t=='circle':
+                p=F(s*.678,.815,.012)
+                axis=V((s*.334,1,.02)).normalized()
+                m.spindle(GRILL,p,axis,[(0,.111),(.024,.106)],n(28,12,6),close=True)
+                m.spindle(TAIL,p,axis,[(.019,.099),(.033,.089),(.034,.075),(.024,.069)],n(33,12,7))
+                if not self.far:m.spindle(STOP,p,axis,[(.026,.047),(.034,.047)],n(22,9,5),close=True)
+                strip([(.799,.831),(.913,.888)],.036,.009)
+            elif t in ('razor','targa','lance','z'):
+                strip([(.327,.84),(.528,.897),(.906,.939),(.857,.802),(.628,.733),(.512,.728)],r=.014)
+                if t=='z':strip([(.616,.754),(.808,.653),(.93,.701)],r=.018)
+                if t=='lance':strip([(.416,.806),(.597,.771),(.811,.83)],r=.009,key=STOP)
+                if t=='targa':
+                    for x in lin(.52,.866,7):strip([(x,.768),(x+.016,.836)],r=.007,key=STOP)
+            elif t=='race':
+                if not self.far:
+                    for x in lin(.529,.822,n(9,5,2)):strip([(x,.728),(x+.008,.876)],r=.006,key=STOP)
+            elif t=='hook':
+                strip([(.438,.906),(.881,.955),(.924,.787),(.678,.652),(.623,.715)],r=.019)
+            elif t in ('pickup','pillar'):
+                strip([(.781,.465),(.786,.911),(.913,.915),(.918,.508)],r=.021)
+                strip([(.82,.606),(.882,.606)],r=.017,key=WHITE)
+                if t=='pillar' and not self.far:
+                    top=self.D(self.end-.098,.981*s)
+                    path=[top,self.D(self.rear+.042,.978*s)]
+                    m.sweep(LENS,path,.037,6)
+                    m.sweep(TAIL,[p+.033*Y for p in path],.014,6)
+            else:
+                strip([(.419,.891),(.865,.947),(.929,.794),(.792,.706),(.528,.727)],r=.016)
+                if t=='box':strip([(.622,.853),(.717,.776),(.747,.865),(.868,.812)],r=.013,key=STOP)
+            if self.hi and t not in ('pickup','pillar'):
+                strip([(.472,.689),(.563,.689)],.024,.006,WHITE)
+                strip([(.837,.934),(.917,.949)],.036,.007,AMBER)
+    def pipes(self):
+        # x,z positions shared with Unity's moving outlets.
+        if self.name=='Civic':return [(.104,.232,.045),(.034,.237,.032)]
+        if self.name in ('Huracan','Charger','M4','Mustang','WRX','R8'):
+            return [(.609,.239,.059),(.742,.24,.061)]
+        if self.name=='Carrera':return [(.479,.231,.057),(.608,.231,.057)]
+        a=.278 if self.tall else .238
+        return [(.627,a,.051 if self.civil else .069)]
+    def exhaust(self,s):
+        m=self.shell;n=self.count
+        for x,h,rad in self.pipes():
+            k=.053 if self.civil else .067
+            p=V((s*x,self.a+.018,max(h,self.base+.043)))
+            m.spindle(TREAD,p,Y,[(-.176,rad),(-.007,rad*1.04),(.009,rad*.938)],n(21,10,6),close=True)
+            if self.far:continue
+            m.spindle(CHROME,p,Y,[(-.081,rad*1.092),(.014,rad*1.06),(.022,rad),(.019,rad*.873),(.005,rad*.859)],n(29,12,6))
+            if self.hi:m.spindle(LINE,p,Y,[(.01,rad*.86),(.016,rad*.86)],24,close=True)
+
+    def rolling(self):
+        n=self.count
+        for k in sides:
+            for s in sides:
+                front=s<0
+                hub=V((self.track*k,s*self.ax,self.r))
+                key=('F' if front else 'R')+('L' if k<0 else 'R')
+                w=self.part('Wheel'+key,hub)
+                axis=X*k
+                h=self.tw*.5;rm=self.rm
+                res=n(64,19,10,32)
+                def lathe(col,section,steps=res,cap=False,flat=False):
+                    w.spindle(col,hub,axis,section,steps,close=cap,flat=flat)
+                def R(t):return V((0,sin(t),cos(t)))
+                def pt(t,r,x):return hub+R(t)*r+axis*x
+                if self.far:
+                    lathe(TREAD,[(-h,self.r),(h,self.r)],res,True)
+                    lathe(STEEL,[(h,rm),(h+.002,rm)],res,True)
+                    continue
+                # Crown, circumferential drainage channels, shoulder grooves and
+                # a rolled sidewall with a separate rim protector.
+                r=self.r
+                steps=[(-h,rm-.011),(-h*1.031,rm+.026),(-h*.96,r-.022),(-h*.862,r-.009),(-h*.72,r-.002)]
+                if self.fine:
+                    for j in (-.56,-.19,.19,.56):
+                        steps.extend([((j-.061)*h,r),((j-.046)*h,r-.007),((j+.046)*h,r-.007),((j+.061)*h,r)])
+                lathe(TREAD,steps+[(h*.72,r-.002),(h*.852,r-.008),(h*.923,r-.018)])
+                lathe(TYRE,[(h*.923,r-.018),(h*.986,r-.033),(h*1.042,(r+rm)*.5),(h*1.024,rm+.013),(h*1.04,rm+.007),(h,rm-.004)])
+                lathe(GRILL,[(-h*.71,rm-.008),(-h*.7,rm)],res,True)
+                lathe(RIM,[(-h*.62,rm),(h*.98,rm),(h*1.024,rm-.004),(h*1.036,rm-.012),(h*.956,rm-.018),(h*.792,rm-.019),(-h*.565,rm-.018)])
+                lathe(STEEL,[(h*.512,.044),(h*.612,.046)],n(24,8,5),True)
+                lathe(EDGE,[(h*.614,.035),(h*.651,.034)],n(28,10,6),True)
+                if self.fine:
+                    for dr in [rm+.018,r-.037,r-.032]:
+                        x=h*(1.04 if dr<(rm+r)*.5 else 1.005)
+                        lathe(TREAD,[(x,dr-.0018),(x+.0017,dr),(x,dr+.002)])
+                    for j in range(54):
+                        a=tau*j/54
+                        for direction in sides:
+                            t=a*direction
+                            path=[pt(a+x,r+z,h*dirx*direction) for x,dirx,z in [(-.017,.45,-.001),(.004,.653,-.001),(.031,.814,-.004),(.043,.922,-.017),(.041,.969,-.027)]]
+                            w.sweep(LINE,path,.0022,4)
+                    # Raised rubber size lettering and tyre balancing dots.
+                    for j in range(14):
+                        a=tau*j/14
+                        path=[pt(a+x,(r+rm)*.5+z,h*1.042) for x,z in [(-.041,-.01),(-.015,.01),(.01,-.01),(.038,.01)]]
+                        w.sweep(EDGE,path,.0015,4)
+                    lathe(BRIGHT,[(h*1.038,rm-.008),(h*1.036,rm-.006)])
+                    w.sweep(TREAD,[pt(.602,rm-.018,h*.907),pt(.602,rm-.034,h*1.02)],.0049,8,cap=True)
+                # Rotor rotates with the hub. Only the caliper follows the steering.
+                if self.hi:
+                    radius=rm*(.799 if front else .714)
+                    dx=h*(.448 if self.civil else .382)
+                    lathe(DISC,[(dx-.024,radius),(dx-.005,radius),(dx,radius-.003)],res,True)
+                    lathe(STEEL,[(dx,.077),(dx+.003,.08)],n(28,12,6),True)
+                    if self.fine:
+                        for j in range(22):
+                            for u in range(3):
+                                t=(j+u*.147)*tau/22
+                                w.spindle(GRILL,pt(t,radius*(.645+u*.116),dx+.0006),axis,[(0,.0041),(.001,.0045)],6,close=True)
+                        for q in (.553,.936):lathe(SATIN,[(dx+.0003,radius*q),(dx+.0003,radius*q+.0017)])
+                    caliper=self.part('Brake'+key,hub)
+                    t0=1.29 if front else -1.81
+                    def pad(j,x,t):return pt(t,radius*j,dx+x)
+                    for c,x0,x1,v0,v1,left,right in [(CAL,-.044,.025,.717,1.044,-.427,.427),(EDGE,.0251,.0262,.805,.969,-.293,.293),(CAL,.0263,.028,.811,.947,-.25,.25)]:
+                        shape=[[pad(r,x,t) for r,x in ((v0,x0),(v1,x0),(v1,x1),(v0,x1))] for t in lin(t0+left,t0+right,n(9,4,2))]
+                        caliper.grid(c,shape,loop=True,flat=True,flip=k<0)
+                        caliper.cap(c,shape[0]);caliper.cap(c,shape[-1][::-1])
+                    if self.fine:
+                        for j in (-1,0,1):caliper.sweep(WHITE,[pad(u,.029,t0+j*.068+.126*(u-.839)) for u in [.846,.915]],.0023,4)
+                # Hollow radial spokes. Face follows the dished centre and remains
+                # inside the tyre shoulder even with the wheels at full lock.
+                bifurcate=(self.name in ('M4','Huracan','Charger','R8','WRX','GR86','Mustang','Z370','Golf','Tourer','Limo','Wagon','Sportback'))
+                twist=(0,.104,.196,-.063,-.091,.075,0,-.155,.11,.226,.074,.135)[self.id%12]
+                for j in range(self.spokes):
+                    a=tau*j/self.spokes
+                    for branch in (sides if bifurcate and self.hi else [0]):
+                        angle=branch*.812*pi/self.spokes
+                        rings=[]
+                        for u in ([.16,.29,.445,.736,.904,.956] if self.hi else [.146,.945]):
+                            t=a+twist*(u-.157)*k+angle*smooth((u-.25)/.85)
+                            span=(.386 if self.name in ('R8','Golf','Retro','Charger','Huracan','Trail') else .319)
+                            span*=pi/self.spokes*(1.41-.61*u)
+                            if branch:span*=.677-.181*smooth((u-.182)/.313)
+                            d=(.596+.416*smooth((u-.122)/.84))*h
+                            if self.name in ('Huracan','M4','GR86'):d+=.009*sin(pi*u)
+                            ring=[pt(t+p*span,u*rm,d-z) for p,z in [(-1,.024),(-1,.004),(-.804,0),(.804,0),(1,.005),(1,.024)]]
+                            rings.append(ring)
+                        w.grid(RIM,rings,loop=True,flat=True,flip=k>0)
+                        if self.fine:
+                            w.sweep(BRIGHT,[r[2]+axis*.001 for r in rings[1:]],.0011,3)
+                            if self.name in ('Golf','M4','R8'):w.sweep(EDGE,[lerp(r[2],r[3],.5)+axis*.001 for r in rings[1:]],.0031,4)
+                lathe(RIM,[(h*.54,.061),(h*.646,.055),(h*.676,.051)],n(28,8,6),True)
+                lathe(TINT,[(h*.676,.031),(h*.693,.031)],n(25,8,5),True)
+                if self.hi:
+                    for j in range(5):
+                        p=pt(j*tau/5,.043,h*.68)
+                        w.spindle(GRILL,p,axis,[(-.008,.009),(.001,.009)],8,close=True)
+                        w.spindle(CHROME,p,axis,[(.001,.006),(.005,.006)],6,close=True,flat=True)
+                    w.sweep(BRIGHT,[pt(2*tau/3,.018,h*.702),pt(pi,.015,h*.702),pt(-2*tau/3,.018,h*.702)],.0024,4)
+    def inside(self):
+        m=self.shell;cw=self.w
+        high=self.roof;h=self.h;y0=self.start
+        def p(x,f,d):return V((x,y0+f,d))
+        # Dash, stitched coaming and a double shelf above the foot wells.
+        dash=h-.048
+        wy=min(self.peak+.029,y0+.614)
+        seat=wy+.584
+        sx=cw*.386
+        m.box(CAB,p(0,.316,dash-.227),(1.68*cw,.531,.392),.074)
+        for k in sides:
+            m.sweep(SATIN,[p(k*u,.601,dash-.165+.014*cos(7*u)) for u in lin(.043,cw*.804,17)],.0075,6)
+            m.box(VENTS,p(k*cw*.675,.601,dash-.122),(.178,.039,.074),.015)
+            for i in range(3):m.box(EDGE,p(k*cw*.675,.625,dash-.142+i*.019),(.152,.021,.006))
+            m.ellipse(SUEDE,p(k*cw*.742,.18,dash-.036),(.113,.189,.034),14,5)
+        m.grid(SUEDE,[[p(x,t,dash+.027*cos(x*4)-v) for x in lin(-cw*.832,cw*.832,36)] for t,v in [(0,.086),(.152,.021),(.416,.012),(.553,.025),(.596,.044),(.611,.082)]],Z)
+        m.ellipse(CAB,p(-sx,.479,dash-.012),(.487,.291,.163),18,7)
+        m.box(TINT,p(-sx,.61,dash-.043),(.38,.034,.155),.012,Q(X,-.126))
+        for j in sides:
+            c=p(-sx+j*.079,.631,dash-.039)
+            m.spindle(EDGE,c,Y,[(-.011,.068),(.012,.065)],30,close=True)
+            m.spindle(TINT,c,Y,[(.012,.061),(.014,.061)],30,close=True)
+            for a in lin(-2.24,2.24,19):
+                radial=V((sin(a),0,cos(a)))
+                m.sweep(DIAL if a<1.5 else CAL,[c+radial*.049+Y*.017,c+radial*.057+Y*.017],.0014,4)
+            m.sweep(TAIL,[c+Y*.02,c+V((-.043,.02,-.006))],.0021,5)
+        if self.name not in ('Retro','Ranger'):
+            q=Q(X,.103)
+            m.box(TINT,p(0,.621,dash-.039),(.297,.035,.163),.014,q)
+            m.box(CRYSTAL,p(0,.647,dash-.04),(.258,.006,.138),0,q)
+            for i in range(3):
+                m.box(AQUA,p(-.073,.655,dash-.016-i*.023),(.068+i*.024,.004,.006))
+                for j in range(3):m.box(DIAL if i==j else SATIN,p(.016+j*.033,.657,dash-.025-i*.033),(.022,.002,.016))
+            for k in sides:m.spindle(STEEL,p(.116*k,.634,dash-.189),Y,[(0,.024),(.031,.026)],16,close=True)
+        # Wheel pivot uses the same local frame on both sides of FBX import.
+        sw=p(-sx,wy-y0+.114,dash-.122)
+        steering=self.part('Handwheel',sw)
+        tilt=Q(X,-.305)
+        def circle(t,r):return sw+tilt@V((r*sin(t),0,r*max(-.903,cos(t))))
+        steering.sweep(LEATHER,[circle(a,.171) for a in lin(0,tau,53)[:-1]],(.019,.017),9,True,axis=Y)
+        for t in [1.55,pi,-1.55]:
+            steering.sweep(SATIN,[circle(t,.042),circle(t,.149)],[.029,.016],7)
+            steering.sweep(EDGE,[circle(t,.042)+Y*.007,circle(t,.149)+Y*.007],[.028,.014],6)
+        steering.ellipse(CAB,sw,(.143,.089,.133),16,6,tilt)
+        steering.spindle(CHROME,sw,tilt@Y,[(.042,.022),(.045,.023)],16,close=True)
+        if self.fine:
+            steering.sweep(BODY,[circle(a,.172) for a in lin(-.059,.059,4)],.0195,8)
+            for s in sides:
+                steering.box(STEEL,sw+V((s*.129,-.062,.021)),(.032,.011,.125),.004,Q(Y,.18*s))
+                for j in range(3):
+                    steering.box(DIAL,sw+V((s*(.079+j*.019),.028,.001)),(.007,.004,.006))
+        m.sweep(CAB,[p(-sx,.412,dash-.198),sw-Y*.028],.042,11)
+        # Seats, head restraints, door inserts and window switches.
+        cushion=min(high-.755,h*.606)
+        cushion=max(.318,cushion)
+        m.box(CAB,(0,(self.start+self.end)*.5,self.base+.15),(1.68*cw,self.end-self.start,.146))
+        m.box(CAB,(0,seat-.144,cushion-.047),(.222,1.09,.255),.022)
+        for k in sides:
+            x=k*sx
+            c=V((x,seat,cushion))
+            back=c+V((0,.21,.234))
+            lean=Q(X,-.224)
+            m.box(LEATHER,c,(.567,.531,.138),.056)
+            m.box(LEATHER,back,(.525,.159,.521),.068,lean)
+            m.box(SUEDE,back-Y*.077,(.366,.043,.368),.018,lean)
+            neck=min(high-.164,cushion+.603)
+            for j in sides:
+                m.ellipse(LEATHER,back+V((j*.214,-.094,-.035)),(.113,.202,.401),10,6,lean)
+                m.ellipse(LEATHER,c+V((j*.222,0,.057)),(.105,.473,.098),12,6)
+                m.sweep(STEEL,[back+X*(j*.068),V((x+j*.068,seat+.273,neck))],.0087,6)
+                if self.fine:
+                    m.sweep(SEAT,[back+lean@V((j*.149,-.099,z)) for z in lin(-.177,.168,8)],.003,5)
+            m.box(LEATHER,(x,seat+.283,neck),(.27,.158,.194),.041,lean)
+            m.sweep(CAB,[V((k*cw*.81,seat+.251,h)),back+V((k*.165,-.123,.137)),back+V((k*.189,-.141,-.211))],.021,4)
+            m.box(CAB,(k*cw*.841,seat-.094,h-.276),(.088,1.183,.456),.028)
+            m.box(SUEDE,(k*cw*.789,seat-.094,h-.235),(.052,.78,.186),.024)
+            m.box(SATIN,(k*cw*.754,seat-.281,h-.211),(.021,.149,.025),.009)
+            if self.fine:
+                m.ellipse(TINT,(k*cw*.754,seat-.436,h-.405),(.046,.185,.185),13,5)
+                m.box(EDGE,(k*cw*.737,seat-.077,h-.333),(.083,.573,.077),.022)
+            if self.end-seat>.945:
+                m.box(LEATHER,(x,seat+.837,cushion),(.664,.413,.18),.06)
+                m.box(LEATHER,(x,seat+.992,cushion+.256),(.613,.139,.494),.038,lean)
+                m.box(LEATHER,(x,seat+1.049,min(h,cushion+.546)),(.227,.122,.136),.031,lean)
+        m.spindle(CHROME,V((0,seat-.414,cushion)),Z,[(0,.023),(.173,.018)],12,close=True)
+        m.ellipse(CAB,(0,seat-.414,cushion+.155),(.063,.066,.082),12,5)
+        if not self.super:
+            p=self.D(lerp(self.start,self.peak,.843),0)
+            m.sweep(CAB,[p,p+V((0,.064,-.069))],.009,6)
+            m.box(CAB,p+V((0,.088,-.077)),(.237,.041,.069),.009)
+            m.box(MIRROR,p+V((0,.109,-.077)),(.213,.006,.053))
+        if not self.roadster:
+            m.grid(SUEDE,[[self.D(y,u)-Z*.024 for u in lin(-.982,.982,19)] for y in lin(self.peak,self.rear,11)],-Z)
+        if self.end<self.a-.13:
+            m.box(CAB,(0,self.end-.153,self.h-.071),(1.529,.366,.08),.017)
+
+def assemble(name):
+    car=Coach(name)
     b.ops.wm.read_factory_settings(use_empty=True)
-    mats={}
-    for key,color in civil_colors.items():
-        m=b.data.materials.new(key)
-        m.diffuse_color=(*color,1)
-        mats[key]=m
-    a,w,ax,*_=spec
-    civil_body(name,spec).object('Shell')
-    for sign in (-1,1):
-        for f in (-1,1):
-            wheel=civil_wheel(sign,5+idx%3)
-            wheel.object('Wheel'+('F' if f<0 else 'R')+('L' if sign<0 else 'R'),(sign*(w-.115),f*ax,.34))
-    b.context.view_layer.update()
-    triangles=verify_civil(name,spec)
     b.context.preferences.filepaths.save_version=0
-    b.ops.wm.save_as_mainfile(filepath=str(root/'Tools'/(name+'.blend')))
-    b.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),axis_forward='-Z',axis_up='Y',bake_space_transform=True,bake_anim=False,object_types={'MESH'})
-    print('CIVIL',name,triangles,'triangles')
-if '--verify-traffic' in sys.argv:
-    for name,spec in civil_specs.items():
-        b.ops.wm.read_factory_settings(use_empty=True)
-        b.ops.wm.fbx_import(filepath=str(out/(name+'.fbx')))
-        b.context.view_layer.update()
-        print('CHECK_CIVIL_FBX',name,verify_civil(name,spec))
+    mats=[]
+    for j,(key,swatch) in enumerate(palette):
+        m=b.data.materials.new(key)
+        m.diffuse_color=srgb(car.color if j==BODY else swatch)
+        m.roughness=.183 if j in (BODY,GLASS,MIRROR,TINT,CHROME,RIM,BRIGHT) else .52
+        m.metallic=.892 if j in (MIRROR,CHROME,RIM,STEEL,SATIN,BRIGHT,DISC) else (.34 if j==BODY else 0.)
+        m.use_nodes=True
+        bs=m.node_tree.nodes.get('Principled BSDF')
+        if j==BODY:bs.inputs['Coat Weight'].default_value=.458
+        if j==GLASS:
+            bs.inputs['Transmission Weight'].default_value=.79
+            bs.inputs['IOR'].default_value=1.49
+        if j in (LAMP,TAIL,FOG,STOP,DIAL):
+            bs.inputs['Emission Color'].default_value=m.diffuse_color
+            bs.inputs['Emission Strength'].default_value=1.25
+        mats.append(m)
+    for lod in range(3):car.model(lod)
+    counts=[]
+    for m in car.parts:
+        counts.append(sum(len(ix)-2 for ix in m.f))
+        if not all(all(math.isfinite(c) for c in x) for x in m.v):raise ValueError('Non-finite '+m.name)
+    print('COACH',name,'near',sum(counts[:-2]),'street',counts[-2],'horizon',counts[-1],'panels',len(counts),flush=True)
+    if '--audit' in args:return
+    group=[m.object(mats) for m in car.parts]
+    shell,street,far=group[0],group[-2],group[-1]
+    for obj in group:
+        if obj in (street,far):
+            obj.hide_set(True)
+            obj.hide_render=True
+    b.context.view_layer.objects.active=shell
+    b.context.view_layer.update()
+    if not '--lod-check' in args:
+        b.ops.wm.save_as_mainfile(filepath=str(root/'Tools'/(name+'.blend')),compress=True)
+    opaque=b.data.materials.new('Coachwork')
+    transparent=b.data.materials.new('Glazing')
+    for obj,part in zip(group,car.parts):
+        obj.hide_set(False);obj.hide_render=False
+        mesh=obj.data
+        mesh.materials.clear()
+        mesh.materials.append(opaque)
+        if GLASS in part.ids:
+            mesh.materials.append(transparent)
+            mesh.polygons.foreach_set('material_index',array.array('i',(int(i==GLASS) for i in part.ids)))
+        mesh.update()
+    dest=root.parent/'Visual010' if '--lod-check' in args else out
+    b.ops.export_scene.fbx(filepath=str(dest/(name+'.fbx')),axis_forward='-Z',axis_up='Y',bake_space_transform=True,bake_anim=False,object_types={'MESH'},use_mesh_modifiers=True,add_leaf_bones=False,use_custom_props=False)
+    print('WROTE',name,(dest/(name+'.fbx')).stat().st_size,flush=True)
 
+def export_fit(names):
+    def F(x):return ('%.5f'%x).rstrip('0').rstrip('.')+'f'
+    rows=[]
+    for name in names:
+        c=Coach(name)
+        seat=min(c.peak+.029,c.start+.614)+.52
+        eye=(c.w*.386,c.roof-.205,-seat)
+        ports=c.pipes()
+        # The FBX importer flips X. The runtime puts the eye in the LH seat.
+        wiper=-math.degrees(atan2(c.roof-c.h-.019,c.peak-c.start))
+        record=[c.r,c.plateRear,c.plateFront,c.plateZ,*eye,ports[0][0],ports[1][0] if len(ports)>1 else 0,ports[0][1],wiper]
+        rows.append('  new Fit('+','.join(map(F,record))+'), // '+name)
+    (root/'Assets'/'CoachDimensions.cs').write_text("""// Generated by Tools/cars.py from the same stations used for the FBX surfaces.
+using V=UnityEngine.Vector3;
+public partial class Rivals {
+ readonly struct Fit {
+  public readonly float radius,tail,chin,seatDepth,exhaust,dual,height,windshield;
+  public readonly V eye;
+  public Fit(float r,float t,float c,float d,float x,float y,float z,float e,float extra,float h,float a){
+   radius=r;tail=t;chin=c;seatDepth=d;eye=new V(-x,y,z);
+   exhaust=e;dual=extra;height=h;windshield=a;
+  }
+ }
+ static readonly Fit[] coachFit={
+"""+'\n'.join(rows)+"""
+ };
+}
+""",encoding='utf-8',newline='\n')
+
+if __name__=='__main__':
+    cars=[s[0] for s in specs]+list(civil_specs)
+    if not ('--audit' in args or '--lod-check' in args):export_fit(cars)
+    requested=[a for a in args if not a.startswith('--')]
+    if requested:cars=requested
+    for name in cars:
+        if '--traffic-only' in args and name not in civil_specs:continue
+        if '--sports-only' in args and name in civil_specs:continue
+        assemble(name)
