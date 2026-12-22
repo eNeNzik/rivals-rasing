@@ -20,7 +20,21 @@ public partial class Rivals {
    float d=V.Dot(delta,dir);
    if(d<1||d>16||d>=distance)continue;
    if(Abs(V.Dot(delta,side))>mine.width+o.width+.29f+Abs(V.Dot(side,o.heading))*o.half)continue;
-   if(o.who.hp>0&&(o.who!=car||o.v.sqrMagnitude>.08f))return false;
+   if(o.who.hp>0){
+    // A live driver may move again. Leave a safe merge gap, and never
+    // use the wreck detour to squeeze between two occupied lanes.
+    // Upstream of the stop area the regular pass planner already
+    // evaluates oncoming traffic around the bend and through the return.
+    if(o.who!=car||o.v.sqrMagnitude>.08f||b.toGate-d>b.stopLine+5)return false;
+    for(int j=1;j<seenCount;j++){
+     ref Seen other=ref seen[j];
+     if(other.who==b||other.who.hp<=0||V.Dot(other.heading,dir)>-.73f)continue;
+     V gap=other.p-o.p;
+     float lateral=V.Dot(gap,side),ahead=V.Dot(gap,dir);
+     if(lateral< -1&&lateral> -2*routes[b.roam].width&&ahead> -7&&
+        ahead<8+Max(0,-V.Dot(other.v,dir))*2.7f)return false;
+    }
+   }
    distance=d;
   }
   return distance<(rolling?12.75f:18);
