@@ -314,8 +314,50 @@ sealed partial class Host {
   ai.Clear();impacts.Clear();
   RequireDrive(errors==0,"clear both crowded exits after a cancellation");
  }
+ // The outer car was looking at a car which had already left. Its
+ // stationary follower occupied the rear of the intended merge lane.
+ void TestStalledShoulder(){
+  (int id,int kind,int model,int index,float x,float z,float yaw,float hp)[] captured=[
+   (32,1,1,11,-801.09f,523.70f,-393.8f,.510f),
+   (290,2,0,9,-796.65f,517.01f,-32.3f,.781f),
+   (294,2,0,15,-811.23f,529.30f,-24.5f,.639f),
+   (295,2,1,12,-808.61f,520.66f,-17.7f,.540f),
+   (296,2,2,14,-805.84f,530.45f,-29.0f,1),
+   (297,2,3,16,-805.95f,536.99f,-88.7f,1),
+   (298,2,0,6,-793.62f,510.82f,-31.3f,1),
+   (299,2,1,8,-800.50f,513.21f,-32.6f,.628f),
+   (300,2,2,3,-790.55f,505.58f,-28.4f,1),
+   (301,2,3,4,-795.02f,504.68f,-31.9f,1)];
+  int errors=0;
+  foreach(int hz in new[]{10,30,90}){
+   ai.Clear();impacts.Clear();
+   var road=world.roads[7];
+   foreach(var x in captured){
+    var bot=new Bot{index=x.index,road=road,lane=road.width*.49f,speed=x.kind==1?16:22,
+     car=new(){id=-x.id,kind=x.kind,model=x.model,x=x.x,z=x.z,yaw=x.yaw,hp=x.hp}};
+    ai.Add(bot);
+    Navigate(bot,Pos(bot.car));
+   }
+   var members=ai.ToArray();
+   int freed=0,step=0;
+   float health=members.Sum(b=>b.car.hp);
+   for(step=1;step<=hz*60;step++){
+    Tick(1f/hz,step/(double)hz);
+    freed=members.Count(b=>b.car.hp>0&&b.car.z>570);
+    if(freed==members.Length)break;
+   }
+   float loss=health-members.Sum(b=>b.car.hp);
+   Console.WriteLine(FormattableString.Invariant($"SHOULDER_EXIT hz={hz} freed={freed}/{members.Length} damage={loss:F3} time={step/(double)hz:F2}"));
+   if(freed!=members.Length||loss>.001f){
+    foreach(var b in members)DescribeApproach(b,hz,step/(double)hz);
+    errors++;
+   }
+  }
+  ai.Clear();impacts.Clear();
+  RequireDrive(errors==0,"clear the shoulder in front of a waiting follower");
+ }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();TestStalledShoulder();
  }
 }
 static partial class NetChecks {
