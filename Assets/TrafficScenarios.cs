@@ -31,6 +31,14 @@ public partial class Rivals {
    Ensure(test.position.x>503.7f&&test.roadSpeed<.22f,"red hold "+hz+" "+test.position+" "+test.roadSpeed);
    for(int j=0;j<6*hz;j++)TrafficFixtureStep(1f/hz);
    Ensure(test.position.x>531&&test.hp==1,"start on green "+hz+" "+test.position);
+   EmptyStreet();cityClock=24.15-(gate.phase-1);
+   var queued=TestDriver(462,true,14);
+   for(int j=0;j<7*hz;j++){
+    TrafficFixtureStep(1f/hz);
+    Ensure(!queued.passing&&queued.offset>2.52f,"overtake into red "+queued.position);
+   }
+   for(int j=0;j<8*hz;j++)TrafficFixtureStep(1f/hz);
+   Ensure(queued.offset>2&&queued.position.x>518&&queued.hp==1,"overtake after green "+queued.position);
    held++;
   }
   EmptyStreet();

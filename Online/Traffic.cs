@@ -318,6 +318,8 @@ sealed partial class Host {
    }
   }
   if(last>=100)return;
+  if(civil&&!racing&&!b.passing&&!b.approach.inside&&
+     !RRCrossing.PassWindow(b.approach.signal,r.now,b.approach.toGate-b.approach.line,last,c.speed))return;
   if(!racing&&!blockedFace&&b.approach.node>=0&&b.approach.toGate<last+12&&r.frustration<4.5f)return;
   if(!racing&&!blockedFace&&last>gap+6&&leader!=null&&leader.hp>0&&botsById.ContainsKey(leader.id)&&
     r.stopped<(r.fromMiddle?1.2f:4.6f+r.cautious))return;

@@ -25,6 +25,8 @@ public partial class Rivals {
   int runs=0;
   foreach(int hz in new[]{30,60,120})foreach(bool civil in new[]{true,false})foreach(bool queue in new[]{true,false}){
    EmptyStreet();
+   // Release the opposing queue at the beginning of the green phase.
+   if(queue)cityClock=10;
    Vehicle block=queue?TestDriver(494,true,0,-1):null;
    var b=TestDriver(462,civil,civil?14:18);
    float health=b.hp;

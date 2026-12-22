@@ -33,6 +33,7 @@ public partial class Rivals {
   foreach(bool civil in new[]{true,false}){
    EmptyStreet();
    var b=TestDriver(462,civil,civil?14:18);
+   cityClock=9.5; // 6.5 seconds of queue, then a full green phase
    var oncoming=TestDriver(494,true,0,-1);
    float minGap=99;
    for(int i=0;i<325;i++){

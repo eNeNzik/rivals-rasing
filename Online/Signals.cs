@@ -3,7 +3,7 @@ using V=System.Numerics.Vector2;
 
 sealed partial class Host {
  sealed class Approach {
-  public int node=-1,blockId,partner;
+  public int node=-1,blockId,partner,signal;
   public float toGate,line,wait,scan,held,retry,nextStop,reroute;
   public bool turning,open,admitted,inside,linked,red;
   public float sharedLength;
@@ -266,7 +266,7 @@ sealed partial class Host {
  void SignalPass(RRCar[] cars,float dt,double time){
   foreach(var gate in junctions)gate.Clear(botsById);
   foreach(var b in ai){
-   var a=b.approach;a.speedLimit=float.MaxValue;a.red=false;
+   var a=b.approach;a.speedLimit=float.MaxValue;a.red=false;a.signal=0;
    if(b.car.hp<=0||b.car.race!=0||b.road==null){a.Reset(-1);continue;}
    Navigate(b,Pos(b.car));var j=b.trip;
    if(!j.bending){
@@ -285,6 +285,7 @@ sealed partial class Host {
     // The decision is made before the turn-in point, including the
     // extra approach length of an acute turn.
     if(a.turning)a.line=Max(a.line,a.toGate-j.remaining+1.45f);
+    a.signal=t.signal;
     if(b.car.kind==1&&t.signal!=0)
      a.red=RRCrossing.Wait(t.signal,time,a.toGate-a.line,b.car.speed,a.admitted);
     if(!a.turning&&a.nextStop<65&&a.sharedLength==0){

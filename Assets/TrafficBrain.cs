@@ -297,6 +297,7 @@ public partial class Rivals {
   // Stay in the queue at a controlled crossing. A blocked exit is
   // handled by selecting an open street, never by cutting the line.
   if(b.gate!=null&&b.toGate>0&&b.toGate<23&&aheadId>0&&aheadId!=car.driverId)wantPass=false;
+  if(wantPass&&b.civil&&b.gate!=null&&!RRCrossing.PassWindow(SignalCode(b.gate,b.roam),TrafficTime,b.toGate-b.stopLine,lead,b.roadSpeed))wantPass=false;
   if(!b.passing&&b.mergeTime<=0&&wantPass&&passClear&&(b.roam<0||b.turnDistance>17)
      &&MergeSpace(b,aheadId,lead,leaderSpeed,cruise)&&ClearShoulder(at,f,r,alternate-b.offset,true)
      &&OppositeOpen(b,aheadId,home,alternate,lead,cruise,leaderSpeed)){

@@ -9,6 +9,13 @@ public static class RRCrossing {
   if(s<0)s+=16;
   return s<6?0:s<7.25?1:2;
  }
+ public static bool PassWindow(int code,double now,float toLine,float obstacle,float speed){
+  if(code==0||toLine< -1||toLine>obstacle+27)return true;
+  // If the nearest open gap would be beyond the stop line, do not
+  // commit a civilian to waiting there in the opposing lane.
+  float clear=Math.Max(2.15f,Math.Min(5.08f,(toLine+3)/Math.Max(8,speed*.78f)+(speed<3?1.64f:.72f)));
+  return Phase(code,now)==0&&Phase(code,now+clear)==0;
+ }
  public static bool Wait(int code,double time,float distance,float speed,bool committed){
   if(code==0||distance< -1.99f)return false;
   int phase=Phase(code,time);
