@@ -129,6 +129,7 @@ public partial class Rivals {
   else if(ReviewOption("-rrmotion"))yield return ReviewMotion();
   else if(ReviewOption("-rrfilm"))yield return RoadFilm();
   else if(ReviewOption("-rrturn"))yield return Turntable();
+  else if(ReviewOption("-rrsolids"))yield return ReviewContacts();
   else if(ReviewOption("-rrevo"))yield return ReviewEvo();
   else if(ReviewOption("-rrcars"))yield return ReviewCars();
   else yield return ReviewLandscape();
