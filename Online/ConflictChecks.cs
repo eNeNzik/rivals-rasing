@@ -349,7 +349,7 @@ sealed partial class Host {
    for(step=1;step<=hz*60;step++){
     float before=members.Sum(b=>b.car.hp);
     Tick(1f/hz,step/(double)hz);
-    if(before-members.Sum(b=>b.car.hp)>.001f||hz==30&&step%6==0&&step<=400){
+    if(before-members.Sum(b=>b.car.hp)>.001f||hz==90&&step%18==0&&step<=1200){
      Console.WriteLine(FormattableString.Invariant($"VERGE_TRACE wreck={opposite} hz={hz} creep={creep:F2} t={step/(double)hz:F2} damage={before-members.Sum(b=>b.car.hp):F3}"));
      foreach(var b in members)DescribeApproach(b,step,step/(double)hz);
     }
