@@ -102,7 +102,19 @@ public partial class Rivals {
     path.Add(Ground(.5f*(2*b+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u)));
    }
   }
-  path.Add(Ground(controls[controls.Length-1]));AddWay(w,path);
+  path.Add(Ground(controls[controls.Length-1]));
+  if(routes.Count==47){
+   // Enter Ferrovia at the first intersection. The previous diagonal
+   // continued along the first two blocks, placing its inbound vehicles
+   // in the outbound lane of the city street.
+   path.RemoveAll(v=>v.x>=8920);
+   for(int k=path.Count-1;k>0&&path[k].x>8450;k--){
+    V v=path[k];v.z=SmoothStep(v.z,-5760,InverseLerp(8450,8910,v.x));
+    path[k]=Ground(v);
+   }
+   path.Add(Ground(XZ(8922,-5760)));
+  }
+  AddWay(w,path);
  }
  static V XZ(float x,float z)=>new V(x,0,z);
  // A grid street must meet the actual curved cross street, not its

@@ -23,9 +23,9 @@ sealed partial class Host {
    }
    float obstacle=new[]{14.5f,17,12,25,21.5f,10}[trial];
    File(97,-1,obstacle,1,true);File(97,-1,obstacle+7.68f,10);
-   File(trial%2==0?98:41,trial%2==0?-1:1,15,6);
+   File(41,1,15,6);
    if(trial>0)File(97,1,15.7f,4);
-   if(trial>1)File(98,1,15.3f,4);
+   if(trial>1)File(41,-1,15.3f,4);
    var passed=new HashSet<int>();
    int steps=0;
    for(int k=0;k<30*80;k++){

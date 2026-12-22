@@ -34,7 +34,12 @@ public partial class Rivals{
    float d=id%2==0?114:137;
    for(int j=-2;j<=2;j++){
     Street(j==0?7:5.2f,p+XZ(-2*d,j*d),p+XZ(2*d,j*d));
-    Street(j==0?6.6f:5.2f,p+XZ(j*d,-2*d),p+XZ(j*d,2*d));
+    // Ferrovia already has the regional road through its centre.
+    // Connect the two southern stubs through the freight district.
+    if(id==4&&j==0)
+     Street(5.8f,p+XZ(-d,-2*d),p+XZ(-d,-2.65f*d),p+XZ(-.76f*d,-2.9f*d),
+      p+XZ(.76f*d,-2.9f*d),p+XZ(d,-2.65f*d),p+XZ(d,-2*d));
+    else Street(j==0?6.6f:5.2f,p+XZ(j*d,-2*d),p+XZ(j*d,2*d));
    }
    Street(6,p+XZ(-2*d,d),p+XZ(-2.5f*d,2.2f*d),p+XZ(-d,2.5f*d),p+XZ(0,2*d));
   }
