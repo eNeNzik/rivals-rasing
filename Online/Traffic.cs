@@ -131,7 +131,7 @@ sealed partial class Host {
    float stagger=outside>adjacent+.45f?3.7f:adjacent>outside+.45f?-3.7f:0;
    float delta=o.ahead+stagger;
    if(delta<0){
-    if(adjacent>2.15f||c.speed>2.1f||o.speed<.55f||o.ahead+o.speed*1.42f< -o.reach-2)continue;
+    if(adjacent>2.15f||o.speed<.55f||o.ahead+o.speed*1.4f< -o.reach-1)continue;
     b.limit=0;return;
    }
    float required=Max(6.5f,o.reach+1.65f);
