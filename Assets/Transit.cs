@@ -40,6 +40,7 @@ public partial class Rivals{
    V q=at+side*i;
    if(!Vacant(q,1.33f,.741f)||Abs(SurfaceHeight(q)-SurfaceHeight(at))>.38f)return false;
   }
+  if(OccupiedPlot(at-front*1.231f,1.471f))return false;
   V p=AtPaving(at,.089f);
   Q q0=Q.LookRotation(front);
   RegisterSolid(p,"shelter",3.02f,.858f,q0.eulerAngles.y,0);
@@ -72,8 +73,8 @@ public partial class Rivals{
   }
   Bay(alloy,metal,-2.192f,1.441f,-.703f,1.278f,1.929f,.161f);
   Placard(4+line,Pt(-2.192f,1.441f,-.617f),front,1.178f,1.836f);
-  Bay(alloy,metal,2.51f,2.381f,1.08f,.781f,1.067f,.119f);
-  Placard(8+line,Pt(2.51f,2.381f,1.147f),front,.704f,.967f);
+  Bay(alloy,metal,2.51f,2.223f,1.352f,.763f,.797f,.119f);
+  Placard(8+line,Pt(2.51f,2.223f,1.423f),front,.707f,.734f);
   for(int i=0;i<5;i++){
    Bay(0,0x946343,.647f,.498f,-.52f+.137f*i,3.67f,.071f,.115f);
    if(i<3)Bay(0,0x976141,.647f,.752f+.143f*i,-.509f,3.67f,.101f,.091f);

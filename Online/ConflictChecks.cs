@@ -397,7 +397,27 @@ sealed partial class Host {
   }
   RequireDrive(count==272,"separate flyovers and lower roads through "+count+" simultaneous passes");
  }
+ void TestSignalCycle(){
+  var main=world.roads[1];var street=streets[main];
+  var gate=main.options.First(t=>t.signal!=0&&Abs(street.At(t.enter,1,out _,out _).X-520)<1);
+  foreach(int hz in new[]{10,30,90}){
+   ai.Clear();float s=gate.enter-51;
+   var p=street.At(s,1,out var f,out _)+Right(f)*main.width*.49f;
+   var b=new Bot{road=main,index=street.Segment(s,1),sign=1,speed=14,lane=main.width*.49f,offset=main.width*.49f,
+    car=new(){x=p.X,z=p.Y,yaw=Yaw(f),hp=.51f,speed=14,kind=1,id=--serial}};
+   ai.Add(b);
+   float max=0;double start=24.15-(gate.signal-1);
+   for(int i=0;i<7*hz;i++){
+    Tick(1f/hz,start+(i+1d)/hz);max=Max(max,b.car.x);
+   }
+   RequireDrive(max<508.18f&&max>501.2f&&b.car.speed<.25f,$"red light hz={hz} x={max} speed={b.car.speed}");
+   for(int i=0;i<7*hz;i++)Tick(1f/hz,start+7+(i+1d)/hz);
+   RequireDrive(V.Distance(p,Pos(b.car))>62&&b.car.hp==.51f,$"green departure hz={hz} p={Pos(b.car)}");
+  }
+  ai.Clear();
+ }
  internal void RunDriving(){
+  TestSignalCycle();
   TwoLevels();
   TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();TestStalledShoulder();
  }

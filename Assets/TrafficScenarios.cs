@@ -16,7 +16,28 @@ public partial class Rivals {
   if(civil)commuters.Add(b);else rivals.Add(b);
   return b;
  }
+ void CheckLightCycle(){
+  int held=0;
+  foreach(int hz in new[]{20,50,90}){
+   EmptyStreet();PutCar(Ground(XZ(393,38)),V.left);
+   var test=TestDriver(470,true,14);
+   var gate=junctions.Find(a=>Flat(a.center-XZ(520,0)).sqrMagnitude<1);
+   Ensure(gate!=null&&gate.phase>0,"central light");
+   cityClock=24.15-(gate.phase-1);
+   for(int j=0;j<7*hz;j++){
+    TrafficFixtureStep(1f/hz);
+    Ensure(test.position.x<508.18f,"light incursion "+hz+" "+test.position);
+   }
+   Ensure(test.position.x>503.7f&&test.roadSpeed<.22f,"red hold "+hz+" "+test.position+" "+test.roadSpeed);
+   for(int j=0;j<6*hz;j++)TrafficFixtureStep(1f/hz);
+   Ensure(test.position.x>531&&test.hp==1,"start on green "+hz+" "+test.position);
+   held++;
+  }
+  EmptyStreet();
+  Debug.Log("TRAFFIC_LIGHT_PASS "+held+" red hold and green departures");
+ }
  void TrafficFixtureStep(float dt=.02f){
+  cityClock+=dt;
   V f=Q.Euler(0,angle,0)*V.forward,r=V.Cross(V.up,f);
   SnapshotTraffic(f);
   foreach(var b in rivals)Opponent(b,dt,f,r,0);
@@ -24,6 +45,7 @@ public partial class Rivals {
   SeparateTraffic(dt);
  }
  void EmptyStreet(){
+  cityClock=0;
   ClearRivals();ClearTraffic();RestoreProps();vel=V.zero;
   while(salvage.Count>0)RemoveAt(salvage,salvage.Count-1);
   PutCar(Ground(XZ(496,-testLane),.04f),V.right);
@@ -142,7 +164,7 @@ public partial class Rivals {
   EmptyStreet();ResetAt(80);
   Debug.Log($"TURN_PASS intermediate={choices} left={left} right={right} maxStep={worst:F3} maxYaw={heading:F2}");
   Record("turn_pass","independent street itineraries, both directions, bounded pose change");
-  CheckMotion();CheckTrafficJunctions();CheckPassing();CheckStandstill();CheckQueueLaunch();CheckStations();
+  CheckLightCycle();CheckMotion();CheckTrafficJunctions();CheckPassing();CheckStandstill();CheckQueueLaunch();CheckStations();
  }
 #if RR_VERIFY
  void SceneTraffic(int mode){
