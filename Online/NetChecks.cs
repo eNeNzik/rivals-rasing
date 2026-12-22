@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Numerics;
 sealed partial class Host {
- internal void ContactDuringInvite(int id){
+ internal void ContactDuringRequest(int id){
   lock(gate){
    var a=peers[id];a.softDue=0;
    ResolveDriver(a,Vector2.UnitX,.15f,.21f,Now);
@@ -337,9 +337,17 @@ static partial class NetChecks {
    await a.Write(new(){op="abort",seq=1,epoch=at.epoch});
    await a.Write(new(){op="end",seq=1,epoch=at.epoch});
    Check((await Until(a,"reset")).cool==0,"release has no cooldown");
-   await a.Write(new(){op="begin",seq=2,epoch=at.epoch});await Task.Delay(3170);
+   // Emulate a downstream stall. Movement acknowledgements arrive late,
+   // so the correct hold ID can refer to the car before a soft touch.
+   host.ContactDuringRequest(first);await Until(a,"hit");
+   await a.Write(new(){op="begin",seq=2,epoch=at.epoch});
+   await a.Write(new(){op="end",seq=2,epoch=at.epoch});
+   Check((await Until(a,"reset")).sec>1,"hold starts at server time after in-flight touch");
+   await Task.Delay(3170);
+   host.ContactDuringRequest(first);await Until(a,"hit");
    await a.Write(new(){op="end",seq=2,epoch=at.epoch,x=999,z=999});
    var reset=await Until(a,"jump");
+   Check(reset.text=="reset","late contact does not swallow the matching held reset");
    Check(reset.cool>4&&reset.epoch>at.epoch&&Math.Abs(reset.x-at.x)<10,"server selects road and cooldown");
    await a.Write(new(){op="begin",seq=3,epoch=reset.epoch});
    Check((await Until(a,"reset")).cool>3,"cooldown enforced");
@@ -349,15 +357,15 @@ static partial class NetChecks {
    await a.Write(new(){op="create",n=1,epoch=at.epoch});
    await a.Write(new(){op="ping"});await Until(a,"pong");
    Check(!host.Running(1),"creation before reset cannot start a new race");
-   host.ContactDuringInvite(first);
+   host.ContactDuringRequest(first);
    var touched=await Until(a,"hit");
    Check(touched.flag&&touched.epoch>correction.epoch,"pose changed while race request in flight");
    await a.Write(new(){op="create",n=1,epoch=correction.epoch});
    var grid=await Until(a,"jump");await Until(a,"grid");await Until(b,"invite");
    Check(grid.k>0&&grid.k<2000,"grid stripe sent with race placement");
-   host.ContactDuringInvite(second.id);var acceptedAt=await Until(b,"hit");
+   host.ContactDuringRequest(second.id);var acceptedAt=await Until(b,"hit");
    await b.Write(new(){op="inviteStart",n=1,epoch=bt.epoch});await Task.Delay(3170);
-   host.ContactDuringInvite(second.id);await Until(b,"hit");
+   host.ContactDuringRequest(second.id);await Until(b,"hit");
    await b.Write(new(){op="join",n=1,epoch=acceptedAt.epoch});await Until(b,"grid");
    Check(host.Running(1),"creation, invitation hold and entry survive a soft contact");
    await a.Write(new(){op="cancel",epoch=grid.epoch});await Until(a,"cancel");
