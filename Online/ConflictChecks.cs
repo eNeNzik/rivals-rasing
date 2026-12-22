@@ -209,6 +209,9 @@ sealed partial class Host {
      car=new(){id=-row.id,x=row.x,z=row.z,yaw=row.yaw,hp=row.life,kind=row.life>0?2:3,burnUntil=row.life==0?20:0}});
    }
    var group=ai.ToArray();
+   // Lungomare turns south beyond the wreck. Record each distinct
+   // crossing once, even after a released driver takes the next exit.
+   HashSet<int> released=new();
    int passed=0;bool backed=false;int ticks=0,traceTick=0;
    for(int i=1;i<=60*hz;i++){
     Tick(1f/hz,i/(double)hz);
@@ -218,13 +221,14 @@ sealed partial class Host {
      foreach(var vehicle in group.Where(b=>V.Distance(Pos(b.car),Pos(group[1].car))<9))
       Console.WriteLine($"QUEUE_CONTACT tick={i} hz={hz} car={vehicle.car.id} pos={Pos(vehicle.car)} speed={vehicle.car.speed:F2} yaw={vehicle.car.yaw:F1} side={vehicle.offset:F2} aim={vehicle.avoid:F1} leader={vehicle.response.leader} limit={vehicle.limit:F2} phase={vehicle.passing}");
     }
-    passed=group.Count(b=>b.car.z>560&&b.car.hp>0);
+    foreach(var b in group)if(b.car.z>560&&b.car.hp>0&&V.Distance(Pos(b.car),Pos(group[0].car))>23)released.Add(b.car.id);
+    passed=released.Count;
     if(passed==count-1)break;
    }
    float losses=group.Select((b,i)=>Max(0,spots[i].life-b.car.hp)).Sum();
    Console.WriteLine(FormattableString.Invariant($"RETURN_QUEUE hz={hz} released={passed}/{count-1} seconds={ticks/(double)hz:F2} reversed={backed} leadHp={group[1].car.hp:F3} damaged={losses:F3}"));
    if(passed!=count-1||!backed||losses>0){
-    foreach(var b in group.Skip(1).Where(x=>x.car.z<=560))DescribeApproach(b,hz,ticks/(double)hz);
+    foreach(var b in group.Skip(1).Where(x=>!released.Contains(x.car.id)))DescribeApproach(b,hz,ticks/(double)hz);
     failures++;
    }
   }
