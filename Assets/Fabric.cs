@@ -176,9 +176,9 @@ public partial class Rivals {
   group.list.Add(new Parcel{transform=Matrix4x4.TRS(at,rotation,new V(width/design.W,1,depth/design.D)),
    position=at+V.up*(design.Height*.5f),size=1+Max(Max(width,depth),design.Height)*.81f});
  }
- void DrawBuildings(Camera camera){
+ void DrawBuildings(Camera camera,bool panoramic){
   V p=camera.transform.position;
-  float edge=sight[range],trim=quality==0?132:quality==1?263:427;
+  float edge=Min(sight[range],camera.farClipPlane+37),trim=quality==0?132:quality==1?263:427;
   float bits=quality==0?41:quality==1?108:187;
   Shader.SetGlobalVector("_RRTownRange",new W(edge,trim,bits,0));
   foreach(var a in catalogue.Values){
@@ -187,7 +187,7 @@ public partial class Rivals {
     var r=row[j];
     float sq=(r.position-p).sqrMagnitude;
     if(sq>(edge+r.size)*(edge+r.size))continue;
-    if(sq>213*213&&!GeometryUtility.TestPlanesAABB(clipping,new Bounds(r.position,V.one*(r.size*2))))continue;
+    if(!panoramic&&sq>213*213&&!GeometryUtility.TestPlanesAABB(clipping,new Bounds(r.position,V.one*(r.size*2))))continue;
     a.shell.Add(camera,r.transform);
     if(sq<(trim+r.size)*(trim+r.size))a.trim?.Add(camera,r.transform);
     if(sq<(bits+r.size)*(bits+r.size))a.hardware?.Add(camera,r.transform);

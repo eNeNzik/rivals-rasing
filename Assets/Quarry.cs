@@ -41,13 +41,22 @@ public partial class Rivals {
    int count=RoundToInt(2*PI*radius/6.24f);
    for(int j=0;j<count;j++){
     float angle=2*PI*(j+R.value*.27f)/count;
-    float r=radius+R.Range(-2.2f,2.1f);
+    float slab=Sin(angle*13+i*.75f)+Sin(angle*19.18f-i*.931f)+Cos(angle*6.242f+i*4.59f);
+    if(slab<-.67f||R.value<.17f)continue;
+    float r=radius+R.Range(-8.74f,7.275f)+slab*3.729f;
     V at=center+XZ(Cos(angle)*r/.92f,Sin(angle)*r);
-    float width=R.Range(3.71f,7.32f),thick=R.Range(.45f,.86f);
+    float width=R.Range(2.947f,12.186f),thick=R.Range(.347f,.846f);
     if(HaulGap(at)<width+15||Clearance(at)<width+5||OccupiedPlot(at,2.2f))continue;
-    V foot=AtPaving(at,-.91f);
+    V foot=AtPaving(at,-.381f);
     float align=-angle*Rad2Deg+90;
-    RockShelf(foot,width,thick,R.Range(5.875f,11.462f),align+R.Range(-10,10),i*167+j);
+    RockShelf(foot,width,thick,R.Range(2.357f,10.348f),align+R.Range(-25,25),i*167+j);
+    int group=StableLot(at,153)%4;
+    for(int k=0;k<group;k++){
+     V satellite=at+Q.Euler(0,align+R.Range(-28,28),0)*V.right*width*(k%2==0?.827f:-.931f);
+     float span=R.Range(.623f,3.684f);
+     if(HaulGap(satellite)<span+10.35f||Clearance(satellite)<span+2||MineRadius(satellite)<78)continue;
+     RockShelf(AtPaving(satellite,-.173f),span,.82f,span*.93f,align+R.Range(-41,41),37*i+j+k);
+    }
     clinker++;
    }
   }
@@ -57,7 +66,10 @@ public partial class Rivals {
    for(int side=-1;side<=1;side+=2){
     var pos=haul[i]+r*(7.44f*side);
     if(Clearance(pos)<4||OccupiedPlot(pos,.48f))continue;
-    if((i/6)%4==1&&side>0)Roadside("sign",pos,-d,.157f);
+    if((i/6)%4==1&&side>0){
+     V direction=Flat(haul[i+7]-haul[i]);
+     Roadside("sign",pos,V.Dot(r,direction)>0?d:-d,.157f);
+    }
     else Roadside("marker",pos,-d,.116f);
     haulMarkers++;
    }

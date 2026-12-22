@@ -317,11 +317,15 @@ public partial class Rivals : MonoBehaviour {
   ShowOnWheels(longitudinal+(dirt&&gas>0?Max(0,12-speed*.49f)+slip*7:0),steer*24,dt);
  }
  void LateUpdate(){
-  AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();Reflections();
+  AtmosphereTick();RigTick();MarkerMotion();Effects();WorldMotion();
+  PositionLens();
+  Reflections();
 #if !RR_BOT
   FlameLights();DrawGrounding();TagDepth();
   if(cam.enabled)DrawWildland(cam);
 #endif
+ }
+ void PositionLens(){
   var t=cam.transform;
   if(!driving){
 

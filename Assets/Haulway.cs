@@ -74,9 +74,13 @@ public partial class Rivals {
    float ground=landform.y[b]*.01f-32;
    float r=MineRadius(point);
    // Hard shelves with 6 m risers, softened by the 5 m elevation grid.
-   float radius=r+.497f*Sin(x*.194f)+1.867f*Sin(z*.163f+x*.055f);
+   float shake=SmoothStep(0,1,(r-65)*.021f);
+   float radius=r+shake*(5.8f*Sin(x*.047f+z*.0139f)+4.82f*Cos(x*.0148f-z*.0394f)
+            +1.73f*Sin(z*.168f+x*.035f)+8.4f*Sin(z*.0075f-x*.023f));
+   radius+=shake*5.36f*Sin((x+z)*.086f)*Cos(x*.017f-z*.031f);
    float bench=88;
    for(int p=0;p<6;p++)bench+=10.09f*SmoothStep(0,1,(radius-88-p*34)/7);
+   bench+=shake*(.466f*Sin(x*.137f-z*.027f)+.38f*Cos(z*.13f));
    float lip=(1-SmoothStep(0,1,(r-214)/83));
    ground=Lerp(ground,bench,lip);
    float skip=SmoothStep(0,1,(x-7216)*.067f);

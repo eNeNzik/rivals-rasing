@@ -100,6 +100,7 @@ public partial class Rivals {
   rearCamera.transform.SetPositionAndRotation(car.rig.frame.position+q*new V(0,eye.y+.107f,-CarSpec.half*.7f),q*Q.Euler(2,180,0));
   rearCamera.farClipPlane=quality==2?396:quality==1?213:136;
   Shader.SetGlobalFloat("_RRInside",0);Shader.SetGlobalTexture("_RRRear",null);
+  DrawWildland(rearCamera);
   rearCamera.Render();
   Shader.SetGlobalTexture("_RRRear",rearImage);Shader.SetGlobalFloat("_RRInside",1);
  }

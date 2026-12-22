@@ -238,18 +238,18 @@ public partial class Rivals {
   }
  }
  int treesInView;
- void DrawWildland(Camera lens){
-  if(!driving||!world.gameObject.activeSelf||lens!=cam||greenery==null)return;
+ void DrawWildland(Camera lens,bool panoramic=false){
+  if(!driving||!world.gameObject.activeSelf||!lens||greenery==null)return;
   Shader.SetGlobalFloat("_RRCyclePhase",(float)(TrafficTime%16));
   var t=lens.transform;
   V eye=t.position;
-  float far=sight[range];
+  float far=Min(sight[range],lens.farClipPlane+37);
   float near=quality==0?26:quality==1?52:85;
   float middle=quality==0?106:quality==1?196:288;
   float reach=quality==0?62:quality==1?108:162;
   Shader.SetGlobalVector("_RRTreeRange",new Vector4(near,middle,far,reach));
   GeometryUtility.CalculateFrustumPlanes(lens,clipping);
-  DrawBuildings(lens);DrawTurbines(lens);DrawAirTraffic(lens);
+  DrawBuildings(lens,panoramic);DrawTurbines(lens);DrawAirTraffic(lens);
   for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
    greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
   V look=t.forward;
@@ -258,7 +258,7 @@ public partial class Rivals {
   float r2=far*far*1.07f;
   float c2=(far+168)*(far+168);
   int x=FloorToInt(eye.x/CopseSize),z=FloorToInt(eye.z/CopseSize),r=CeilToInt(far/CopseSize)+1;
-  treesInView=0;
+  if(lens==cam)treesInView=0;
   for(int j=z-r;j<=z+r;j++)for(int i=x-r;i<=x+r;i++){
    float cx=(i+.5f)*CopseSize,cz=(j+.5f)*CopseSize;
    float d=(cx-eye.x)*(cx-eye.x)+(cz-eye.z)*(cz-eye.z);
@@ -266,15 +266,15 @@ public partial class Rivals {
    float h=(g.high+g.low)*.5f;
    var box=new Bounds(new V(cx,h,cz),new V(CopseSize+46,g.high-g.low+12,CopseSize+46));
    // Keep an offscreen belt for long shadows before frustum culling.
-   if(d>275*275&&!GeometryUtility.TestPlanesAABB(clipping,box))continue;
+   if(!panoramic&&d>275*275&&!GeometryUtility.TestPlanesAABB(clipping,box))continue;
    var plants=g.trees;
    for(int k=0;k<plants.Count;k++)Submit(plants[k]);
   }
-  foreach(var kv in floorCover){
+  if(lens==cam)foreach(var kv in floorCover){
    var plants=kv.Value;
    for(int k=0;k<plants.Count;k++)Submit(plants[k]);
   }
-  for(int i=0;i<greenery.Length;i++)greenery[i]?.Render(cam);
+  for(int i=0;i<greenery.Length;i++)greenery[i]?.Render(lens);
 
   void Submit(in Plant p){
    V gap=p.p-eye;float s=gap.sqrMagnitude;
@@ -283,7 +283,7 @@ public partial class Rivals {
    float m=small?reach*.31f:kind>=12?near*.58f:near;
    float end=kind>=12?Min(middle,reach):middle;
    int lod=s<m*m?0:small||s<end*end?1:2;
-   if(small||s>245*245){
+   if(!panoramic&&(small||s>245*245)){
     float front=V.Dot(look,gap)+p.height*1.31f+1.17f;
     if(front<0||front*front<angleGuard*angleGuard*s)return;
    }
@@ -291,13 +291,13 @@ public partial class Rivals {
    matrix.m00=p.cos;matrix.m02=p.sin;matrix.m20=-p.sin;matrix.m22=p.cos;
    matrix.m11=p.height;matrix.m10=p.dy;matrix.m12=p.dz;
    matrix.m03=p.p.x;matrix.m13=p.p.y;matrix.m23=p.p.z;matrix.m33=1;
-   if(!small)treesInView++;
+   if(!small&&lens==cam)treesInView++;
    float jitter=Max(1,m*.158f),edge=end*.125f;
    if(s<(m+jitter)*(m+jitter)&&s>(m-jitter)*(m-jitter)){
-    greenery[kind*3].Add(cam,matrix);greenery[kind*3+1].Add(cam,matrix);
+    greenery[kind*3].Add(lens,matrix);greenery[kind*3+1].Add(lens,matrix);
    }else if(!small&&s<(end+edge)*(end+edge)&&s>(end-edge)*(end-edge)){
-    greenery[kind*3+1].Add(cam,matrix);greenery[kind*3+2].Add(cam,matrix);
-   }else greenery[kind*3+lod].Add(cam,matrix);
+    greenery[kind*3+1].Add(lens,matrix);greenery[kind*3+2].Add(lens,matrix);
+   }else greenery[kind*3+lod].Add(lens,matrix);
   }
  }
 #endif

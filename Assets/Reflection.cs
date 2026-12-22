@@ -6,7 +6,7 @@ public partial class Rivals {
 #if !RR_BOT
   if(!lens){
    lens=new GameObject("Paint reflections").AddComponent<Camera>();lens.enabled=false;
-   lens.cullingMask=(1<<8)|1;lens.farClipPlane=235;lens.nearClipPlane=.18f;lens.allowMSAA=false;lens.allowHDR=false;
+   lens.cullingMask=1|(1<<8)|(1<<9)|(1<<10)|(1<<12);lens.farClipPlane=235;lens.nearClipPlane=.18f;lens.allowMSAA=false;lens.allowHDR=false;
    lens.clearFlags=CameraClearFlags.Skybox;
   }
   int size=quality==2?512:quality==1?256:128;
@@ -19,6 +19,7 @@ public partial class Rivals {
   outside=driving;skyId=weather;
   lens.transform.position=(driving?loc:V.zero)+V.up*1.36f;
   Shader.SetGlobalTexture("_EnvRoad",null);Shader.SetGlobalFloat("_PaintProbe",0);
+  if(quality>0)DrawWildland(lens,true);
   lens.RenderToCubemap(reflected,refresh?63:1<<(faceNo++%6));
   Shader.SetGlobalTexture("_EnvRoad",reflected);Shader.SetGlobalFloat("_PaintProbe",1);
 #endif
