@@ -80,7 +80,7 @@ public partial class Rivals {
     V p=road.path[j],forward=V.Cross(road.Side(j),V.up)*s;
     yield return SetScene(road.path[j-s*6],forward,s==1?0:1);
     ReviewCapture("entry"+n+"-"+s);
-    FrameAt(p-forward*102+road.Side(j)*39+V.up*37,g.Middle+V.up*4,47);
+    FrameAt(p-forward*73+road.Side(j)*23+V.up*30,g.Middle+V.up*4,47);
     ReviewCapture("cover"+n+"-"+s);
    }
    V middle=V.Cross(road.Side((g.from+g.to)/2),V.up);

@@ -16,7 +16,7 @@ public partial class Rivals {
   }
   public float Wall(int j){
    float u=(j-from)/(float)(to-from);
-   return width+2.45f+SmoothStep(0,1,Min(u,1-u)*5.2f)*(21+5.4f*Sin(j*.363f)+1.83f*Sin(j*2.04f));
+   return width+2.45f+Pow(SmoothStep(0,1,Min(u,1-u)*4.73f),.45f)*(46+9.4f*Sin(j*.216f)+4.73f*Sin(j*.563f));
   }
  }
  readonly List<Gallery> bores=new List<Gallery>();
@@ -36,7 +36,7 @@ public partial class Rivals {
  bool InBore(V p,float margin=0){
   foreach(var g in bores){
    V d=p-g.Middle;
-   float reach=g.Length*.62f+margin+42;
+   float reach=g.Length*.62f+margin+84;
    if(Abs(d.x)>reach||Abs(d.z)>reach)continue;
    for(int i=g.from;i<=g.to;i+=2){
     V delta=Flat(p-g.route.path[i]);
@@ -129,7 +129,7 @@ public partial class Rivals {
   }
   for(int i=g.from;i<=g.to;i++){
    float u=(i-g.from)/(float)(g.to-g.from);
-   float crown=SmoothStep(0,1,Min(u,1-u)*5.26f);
+   float crown=Pow(SmoothStep(0,1,Min(u,1-u)*4.75f),.433f);
    int idx=pv.Count;
    pv.Add(g.Point(i,w,-2.21f));
    for(int k=0;k<=bands;k++)pv.Add(A(i,k));
@@ -142,15 +142,24 @@ public partial class Rivals {
    for(int k=0;k<vert;k++){
     int j=k-1;
     var q=TunnelArc(PI*Clamp(j,0,bands)/bands,w,1.32f);
-    float shake=PerlinNoise(.15f*i,.34f*k);
-    float uplift=(16+21*shake+7*Sin(i*.123f))*crown;
-    float x=q.x*g.Wall(i)/(w+1.32f);
+    float wide=g.Wall(i),m=q.x/(w+1.32f);
+    // Jagged outcrops lead into gentler talus slopes. Offset ridgelines
+    // from the lane rather than revolving the same arch around the road.
+    float x=wide*Lerp(m,1-2*Clamp01((float)j/bands),.78f*crown);
     var v=g.Point(i,x,0);
     float ground=Height(v.x,v.z);
-    float t=Abs(q.x)/(w+1.32f);
-    float strength=Pow(Max(0,1-t*t),.63f);
-    float y=q.y+uplift*strength+1.16f*crown;
-    v.y=(k==0||k==vert-1)?Min(v.y,ground)-3.8f:Max(v.y+y,ground-1.6f);
+    float shake=PerlinNoise(.154f*i,.236f*k),stone=PerlinNoise(v.x*.096f,v.z*.103f);
+    float summit=Sin(i*.13f)*.22f+.11f*Cos(i*.28f);
+    float d=x/wide;
+    float t=Clamp01(Abs(d-summit)/(1-Sign(d-summit)*summit));
+    float rise=(34+15*Sin(i*.123f)+32*(shake-.25f)+8*(stone-.5f))*crown;
+    float slope=Pow(1-t,.963f);
+    float edge=Abs(x)-w;
+    float minimal=q.y+1.49f*crown;
+    float level=v.y+minimal;
+    float target=Lerp(v.y,ground,1-slope)-3.2f+rise*slope;
+    float cutoff=SmoothStep(0,1,Max(0,edge-1.67f)/9);
+    v.y=(k==0||k==vert-1)?Min(v.y,ground)-3.8f:Max(Lerp(level,ground-2.49f,cutoff),target);
     outer.Add(v);
     if(i>g.from&&k>0){
      int a=row+k-1;
@@ -194,6 +203,21 @@ public partial class Rivals {
     V a=g.Point(i,w*s,0),b=g.Point(i+1,w*s,0);
     V right=g.route.Side(i)*s;
     float reach=Max(1.57f,(g.Wall(i)+g.Wall(i+1))*.5f-w);
+    float talus=reach;
+    // Last few metres overlap the natural ground.
+    reach=Max(1.57f,reach-4.3f*crown);
+    if(j0%2==0||crown<.33f){
+     int k=i*791+s*23;
+     float r=5+11*crown+Sin(k)*1.71f;
+     float ratio=.64f+.25f*Sin(k*.06f);
+     V c=Ground(a+right*(Max(r+2.92f,talus*.57f)+2*Cos(k*.18f)));
+     if(Clearance(c)>r+1.86f)
+      RockShelf(c-V.up*.67f,r,ratio,r*(1.42f+.61f*Sin(k*.82f)),yaw+38*Cos(k*.41f),k);
+     if(talus>23){
+      r=4.75f+2.34f*Sin(k*.51f);c=Ground(a+right*(talus-3.02f));
+      if(Clearance(c)>r+1.77f)RockShelf(c-V.up*.42f,r,.81f,r*1.54f,yaw+31,k+1);
+     }
+    }
     RegisterSolid((a+b)*.5f+right*(reach*.5f-.29f),"rail",reach*.5f,axis.magnitude*.5f+.27f,yaw,0);
 #if !RR_BOT
     void EdgeTrim(string material,float x,float y,float width,float height){

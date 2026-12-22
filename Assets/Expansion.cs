@@ -41,6 +41,7 @@ public partial class Rivals{
   }
  }
  void Mill(V p){
+  if(InBore(p,26))return;
   if(Clearance(p)<8)return;
   p=Ground(p,-1);Block(p,"mill",1.16f);
   V top=p+V.up*35;Rod("DDE5E4",p,top,2.31f);
