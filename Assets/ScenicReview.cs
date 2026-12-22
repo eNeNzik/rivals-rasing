@@ -20,6 +20,7 @@ public partial class Rivals{
    }
   }
   Debug.Log($"RAIL_PASS samples={railCheck} bends={guardedBends.Count}");
+  Ensure(guardedMetres>4350&&guideBoards.Count>70,"protection and direction coverage");
   int taken=0;
   for(int i=0;i<guideBoards.Count;i++){
    var g=guideBoards[i];

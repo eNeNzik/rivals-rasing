@@ -204,21 +204,22 @@ public partial class Rivals {
   V f=new V(.6f,0,.8f),r=V.Cross(V.up,f);
   RestoreProps();
   try{
-   foreach(var kind in new[]{"sign","marker","lamp","citylamp","loungers"}){
+   foreach(var kind in new[]{"sign","marker","lamp","citylamp","loungers","bend","speed","trafficlamp","bench","bin"}){
     int id=-1;
     foreach(var kv in loose)if(barriers[kv.Key].kind==kind){id=kv.Key;break;}
     Ensure(id>=0,"missing breakable "+kind);
     var prop=loose[id];
     impactDelay=1;vel=f*23;
     Ensure(Topple(id,-f),"topple "+kind);
-    V sample=V.up*(kind=="sign"?2.31f:kind=="marker"?.81f:kind=="loungers"?1:4);
+    V sample=V.up*(kind switch{"sign"=>2.31f,"marker"=>.81f,"loungers"=>1,"bend"=>1.87f,
+     "speed"=>2.421f,"trafficlamp"=>3.45f,"bench"=>.49f,"bin"=>.61f,_=>4});
     for(int i=0;i<=10;i++){
      if(i>0)Fall(prop.fall*.102f);
      Ensure(FallenAt(prop.t.TransformPoint(sample),r,.035f,.035f),"moving footprint "+kind+" "+i);
     }
     V rest=prop.t.TransformPoint(sample);
     Ensure(falling.Count==0&&FallenAt(rest,r,.035f,.035f),"resting footprint "+kind);
-    if(kind!="loungers")Ensure(!FallenAt(prop.basePos,f,.03f,.03f),"stale pivot "+kind);
+    if(kind!="loungers"&&kind!="bench"&&kind!="bin")Ensure(!FallenAt(prop.basePos,f,.03f,.03f),"stale pivot "+kind);
     RestoreProps();
     Ensure(!FallenAt(rest,r,2,1)&&!broken.Contains(id)&&prop.t.position==prop.basePos,"restored "+kind);
    }
@@ -232,7 +233,7 @@ public partial class Rivals {
    RestoreProps();vel=savedVelocity;shake=savedShake;impactDelay=savedDelay;
   }
   Ensure(!FallenAt(XZ(32,32),f,3,1),"fixture cleanup");
-  Debug.Log("FALLEN_PASS sign marker lamp citylamp loungers moving resting restore");
+  Debug.Log("FALLEN_PASS sign marker lamp citylamp loungers bend speed trafficlamp bench bin moving resting restore");
   Record("fallen_pass","topple, bounce, settle, oriented footprint and cleanup");
  }
 #endif

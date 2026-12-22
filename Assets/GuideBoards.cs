@@ -31,7 +31,7 @@ public partial class Rivals{
      StreetAt(link,t.exit,turning,out V aim,out _);
      float side=V.Dot(aim,V.Cross(V.up,tangent));
      if(Abs(side)<.568f)continue;
-     float back=Min(198,travel-29);
+     float back=Min(200,travel-29);
      V center=StreetAt(road,t.enter-back*step,step,out var f,out _);
      if(ServiceEdge(center)||Clearance(center,id)<17||WaterMargin(center,6))continue;
      V across=V.Cross(V.up,f);

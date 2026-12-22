@@ -33,15 +33,17 @@ public partial class Rivals{
      V outer=V.Cross(V.up,dir)*side;
      V at=middle+outer*margin;
      float y=Height(at.x,at.z);
-     V foot=at+outer*18.7f;
+     V foot=at+outer*27.82f;
      float drop=y-Height(foot.x,foot.z);
+     var cliff=at+outer*49;
+     float distant=y-Height(cliff.x,cliff.z);
      StreetAt(road,station+11,1,out V f1,out _);
      StreetAt(road,station-11,1,out V f0,out _);
      float curve=V.Dot(f0-f1,outer);
      // Protect the outside of mountain bends and true drops. A street
      // arm, emergency exit, tunnel portal, bridge or driveway takes priority.
-     bool risk=drop>4.61f||drop>2.585f&&curve>.046f||curve>.297f&&drop>.7f||
-      road.width>=7.4f&&(drop>2.1f||curve>.117f);
+     bool risk=drop>2.97f||distant>8.14f||drop>1.986f&&curve>.021f||
+      curve>.169f&&drop>-.25f||curve>.253f||road.width>=7.34f&&(drop>1.38f||curve>.069f);
      GuardNode node=new GuardNode{p=at,outside=outer,curve=curve,needs=risk};
      if(!ServiceEdge(at)&&!Decked(at,3.4f)&&Clearance(at,road.id)>8.18f&&
        Clearance(at)>1.343f&&!OccupiedPlot(at,1.051f)&&!WaterMargin(at,2.34f)){
