@@ -1,0 +1,255 @@
+Shader "Valdoria/Townscape"{
+ Properties{
+  _Shopfront("Signboard",2D)="white"{}
+  _ClayBrick("Brick",2D)="white"{}
+  _Rooftile("Pan tiles",2D)="white"{}
+  _Limewall("Plaster",2D)="white"{}
+  _QuayStone("Stone",2D)="white"{}
+  _DeckConcrete("Aggregate",2D)="white"{}
+  _PineBark("Wood grain",2D)="white"{}
+  _CrackedYard("Service yard",2D)="white"{}
+  _Cut("Detail tier",Float)=0
+ }
+ SubShader{
+  Tags{"RenderType"="Opaque" "Queue"="Geometry+1"}
+  Cull Back
+  CGINCLUDE
+  #include "UnityCG.cginc"
+  #include "../ValdoriaLight.cginc"
+  sampler2D _Shopfront,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
+  float4 _RRTownRange;
+  float _Cut;
+  struct corner{
+   float4 vertex:POSITION;
+   float3 normal:NORMAL;
+   float4 tex:TEXCOORD0;
+   float4 color:COLOR;
+   UNITY_VERTEX_INPUT_INSTANCE_ID
+  };
+  float townFade(float d){
+   float end=_Cut>1.5?_RRTownRange.z:_Cut>.5?_RRTownRange.y:_RRTownRange.x;
+   return 1-smoothstep(.867,1,d/max(end,1));
+  }
+  void fadeTrim(float2 p,float fade){
+   clip(fade-frac(52.982*frac(dot(floor(p),float2(.06711056,.00583715))))-.00001);
+  }
+  ENDCG
+  Pass{
+   Name "Plaster and glass"
+   Tags{"LightMode"="ForwardBase"}
+   CGPROGRAM
+   #pragma vertex vs
+   #pragma fragment ps
+   #pragma target 3.5
+   #pragma multi_compile_instancing
+   #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
+   #include "Lighting.cginc"
+   #include "AutoLight.cginc"
+   struct townPixel {
+    float4 pos:SV_POSITION;
+    float4 pt:TEXCOORD0;
+    float4 normal:TEXCOORD1;
+    float4 uv:TEXCOORD2;
+    float4 rgb:TEXCOORD3;
+    SHADOW_COORDS(4)
+   };
+   townPixel vs(corner v){
+    UNITY_SETUP_INSTANCE_ID(v);
+    townPixel o;
+    float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+    float3 origin=unity_ObjectToWorld._m03_m13_m23;
+    o.pos=UnityObjectToClipPos(v.vertex);
+    o.pt=float4(p,townFade(distance(p,_WorldSpaceCameraPos)));
+    o.normal=float4(UnityObjectToWorldNormal(v.normal.xyz),v.vertex.y);
+    o.rgb=float4(v.color.rgb,rrHash(floor(origin.xz*1.65)));
+    o.uv=v.tex;
+    TRANSFER_SHADOW(o);
+    return o;
+   }
+   float border(float2 v,float2 radius,float2 aa){
+    float2 edge=1-smoothstep(radius-aa,radius+aa,abs(v));
+    return edge.x*edge.y;
+   }
+   float3 mullion(float3 c,float3 n,float3 v,float2 pane,float kind,float2 span,float shade,
+     float tint,float3 world,float2 aa,inout float spec,inout float3 emission,inout float indent){
+    // A recessed loggia with a projected second frame, two sliding panes,
+    // half-drawn fabric, recessed lighting and irregular room occupancy.
+    float2 bay=floor(pane);
+    float2 at=frac(pane)-float2(.5,.522);
+    float2 id=bay+float2(tint*381,shade*13.3);
+    float room=rrHash(id);
+    float room2=rrHash(id+79.58);
+    bool office=kind==12;
+    bool works=kind==16;
+    float2 size=office?float2(.477,.396):works?float2(.39,.184):
+      kind==11?float2(.229,.326):kind==13?float2(.313,.352):float2(.27,.285);
+    if(kind==15)size=float2(.328,.36);
+    if(works)at.y-=.213;
+    float2 pt=at/size;
+    float2 blur=aa/size;
+    if(kind==11){
+     float arch=length(float2(at.x,max(at.y-.168,0)*1.481));
+     pt.y=max(pt.y,arch/.23);
+    }
+    float front=border(pt,1.088,blur);
+    float p=border(pt,.993,blur);
+    float paneMask=border(pt,.911,blur);
+    float glint=border(pt+float2(.071,-.039),1.142,blur);
+    float sill=border(pt+float2(0,1.11),float2(1.16,.056),blur);
+    float sillShadow=border(pt+float2(0,1.22),float2(1.03,.102),blur);
+    float3 stone=lerp(float3(.872,.822,.701),float3(.96,.952,.889),tint);
+    float3 metal=lerp(float3(.135,.164,.193),float3(.395,.425,.427),step(.47,tint));
+    float3 frame=office||works?metal:stone;
+    c*=1-.257*sillShadow-.20*(glint-front);
+    c=lerp(c,frame,front);
+    c=lerp(c,metal*(.64+.35*room),p);
+    c=lerp(c,stone,sill*(office?0:1));
+    float2 angle=float2(dot(v,cross(n,float3(0,1,0))),v.y)/max(.23,dot(v,n));
+    float2 inside=pt-angle*.25;
+    float reveal=border(inside,float2(.876,.87),blur);
+    float mid=1-smoothstep(.014,.055+blur.x,abs(pt.x));
+    float crossBar=1-smoothstep(.011,.043+blur.y,abs(pt.y-.363));
+    float bars=max(crossBar*(office?.49:.95),mid);
+    if(works)bars=max(bars,1-smoothstep(.014,.048+blur.x,abs(abs(pt.x)-.458)));
+    float3 roomColor=lerp(float3(.119,.161,.178),float3(.363,.428,.49),room2);
+    float curtains=smoothstep(room*.82+.066,room*.82+.122,abs(inside.x))*step(.518,room2);
+    curtains*=.81+.173*sin(inside.x*48);
+    float blinds=smoothstep(.447,.515,room)*smoothstep(.211+room2*.48,.245+room2*.48,inside.y);
+    float slat=.69+.213*smoothstep(.22,.74,frac(inside.y*11));
+    float cloth=max(curtains,blinds*slat);
+    float3 glass=lerp(roomColor*.71,float3(.65,.59,.491),cloth);
+    if(office)glass=glass*.366+float3(.12,.253,.347);
+    float lamp=smoothstep(.445,.673,room)*(.61+.39*room2);
+    float3 bulb=lerp(float3(1,.592,.241),float3(.738,.827,1),smoothstep(.52,.963,room2));
+    float stripLux=border(inside-float2(.04,.53),float2(.46,.089),blur);
+    float glow=lamp*max(_RRClimate.x,.69*_RRClimate.y);
+    float visible=paneMask*(1-bars*.82);
+    emission+=visible*glow*bulb*(.51+stripLux*.93+cloth*.16)*(reveal*.76+.24);
+    spec=visible*(.59+.36*room2)*(1-glow*.57);
+    indent=lerp(indent,.62+.379*reveal,paneMask);
+    return lerp(c,glass,visible);
+   }
+   float4 ps(townPixel i):SV_Target{
+    fadeTrim(i.pos.xy,i.pt.w);
+    float3 p=i.pt.xyz,n=normalize(i.normal.xyz),v=_WorldSpaceCameraPos.xyz-p;
+    float dist=max(.001,length(v));v/=dist;
+    float3 l=_SunDir.xyz;
+    float shadow=SHADOW_ATTENUATION(i);
+    float2 uv=i.uv.xy;
+    float2 aa=clamp(fwidth(uv)*.486,.00029,.164);
+    float k=floor(i.uv.z+.5);
+    float3 color=i.rgb.xyz;
+    float id=i.rgb.a;
+    float3 glow=0;
+    float gloss=0,shaded=1;
+    float3 hot=float3(.93,.787,.545);
+    float dusk=saturate(.058+_RRClimate.x*.862+_RRClimate.y*.589);
+    float2 g=abs(n.y)>.74?p.xz:float2(dot(p.xz,float2(-n.z,n.x)),p.y);
+    float sun=dot(n,l);
+    float4 variation=rrNoise(g*.183);
+    float3 parget=tex2D(_Limewall,g*.304).rgb;
+    float3 detail=tex2D(_DeckConcrete,g*.313).rgb;
+    float tint=variation.r*.17+.847+id*.14;
+    if(k>=64){
+     float code=k-64;
+     float2 key=float2(fmod(code,4),15-floor(code*.25));
+     float2 xy=(key+(.016+.968*uv))*float2(.25,.0625);
+     color*=tex2D(_Shopfront,xy).rgb;
+     glow+=rrSquare(color)*(dusk*.73+.123)*i.uv.w;
+     gloss=.048+.15*_Rain;
+    }else if(k>=10&&k<20){
+     float3 brick=tex2D(_ClayBrick,g*float2(.295,.34)).rgb;
+     color*=lerp(float3(.94,.96,1),float3(1.173,1.062,.94),id)*(.7+parget*.38)*tint;
+     if(k==17)color=brick*(1.316+.512*id);
+     if(k==16)color*=.916+.072*sin(g.x*34)+variation.g*.094;
+     if(k==12)color=float3(.21,.33,.405)*(.87+.18*id);
+     color=mullion(color,n,v,uv,k,1,i.uv.w,id,p,aa,gloss,glow,shaded);
+     shaded*=.763+.237*smoothstep(.09,2.12,abs(i.normal.w));
+    }else if(k==1||k==2||k==3){
+     if(k==1)color*=.68+parget*.5;
+     if(k==2)color*=tex2D(_ClayBrick,g*.29).rgb*1.67;
+     if(k==3)color*=tex2D(_QuayStone,g*.285).rgb*1.475;
+     color*=tint;
+    }else if(k==4){
+     float3 tile=tex2D(_Rooftile,uv*float2(.254,.317)).rgb;
+     color*=.42+tile*float3(.994,1.327,1.78);
+     color*=.935+.171*variation.r;
+     if(p.y>289)color=lerp(color,float3(.801,.872,.973),saturate((p.y-287)*.024+variation.y-.323));
+     gloss=.081+.14*_Rain;
+    }else if(k==5||k==21){
+     gloss=.87;
+     float2 pane=g*float2(.918,1);
+     float shade=.32+.494*rrHash(floor(pane));
+     if(k==21){
+      float shade2=rrHash(floor(pane*float2(3,2)));
+      float band=smoothstep(.82,.94,frac(pane.y*1.68));
+      glow+=shade*dusk*hot*(.276+.37*shade2+.08*band);
+     }
+    }else if(k==6){
+     gloss=.32; color*=.84+.21*variation.z;
+    }else if(k==7){
+     glow+=rrSquare(color)*(.3+dusk*1.44);
+    }else if(k==8){
+     float stripe=step(.5,frac(uv.x*2.2));
+     float lines=smoothstep(.05,.12,frac(g.y*9.87));
+     color*=lerp(.68,1,lines);
+     if(color.r>.51||color.b>.44)color=lerp(color,float3(.93,.889,.777),stripe*.824);
+    }else if(k==9||k==22||k==23){
+     if(k==23){
+      float3 yard=tex2D(_CrackedYard,g*.128).rgb;
+      color*=.45+yard*1.21;
+     }else{
+      color*=detail*1.519;
+      if(k==22){
+       float2 seam=abs(frac(g*.92)-.5);
+       color*=1-.29*smoothstep(.478,.50,max(seam.x,seam.y));
+      }
+     }
+     color*=1-_Rain*.183;
+     gloss=.059+_Rain*(.22+.36*smoothstep(.32,.674,variation.b));
+    }else if(k==20){
+     float rib=sin(g.y*39.06);
+     color*=.881+.082*rib+.096*tint;
+     gloss=.14;
+    }
+    float3 light=rrIrradiance(n,l,shadow);
+    if(dist<365){
+     light+=rrPavementLight(p,n)+rrNearLight(p,n);
+     light+=rrSquare(rrHeadlights(p,n));
+    }
+    float3 result=rrSquare(color)*light*shaded+glow;
+    if(gloss>.004){
+     float3 ray=reflect(-v,n);
+     float3 horizon=rrSky(ray.y);
+     float3 r=lerp(_RRSkyLight.rgb*float3(.226,.257,.229),horizon,smoothstep(-.062,.33,ray.y));
+     if(dist<124&&_PaintProbe>.5)r=lerp(r,rrReflection(ray,.19),.58);
+     float fresnel=rr5(1-saturate(dot(n,v)));
+     float strength=gloss*(.302+.499*fresnel);
+     result+=rrSquare(r)*strength;
+     result+=rrSpec(n,v,l,.216,.045)*rrSquare(_RRSolar.rgb)*shadow*gloss;
+    }
+    return float4(rrFog(rrTone(rrGamma(result)),v,dist),1);
+   }
+   ENDCG
+  }
+  Pass{
+   Name "ShadowCaster"
+   Tags{"LightMode"="ShadowCaster"}
+   ZWrite On Cull Back ZTest LEqual
+   CGPROGRAM
+   #pragma target 3.5
+   #pragma multi_compile_instancing
+   #pragma multi_compile_shadowcaster
+   #pragma vertex vs
+   #pragma fragment ps
+   struct stage{V2F_SHADOW_CASTER;};
+   stage vs(corner v){
+    UNITY_SETUP_INSTANCE_ID(v);stage o;
+    TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+    return o;
+   }
+   float4 ps(stage i):SV_Target{SHADOW_CASTER_FRAGMENT(i)}
+   ENDCG
+  }
+ }
+}

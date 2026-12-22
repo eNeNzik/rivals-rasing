@@ -52,19 +52,6 @@ public partial class Rivals{
    Rod("E96D55",top-V.right*2+blade*16,top-V.right*2+blade*17,.83f,cube);
   }
  }
- void Warehouse(V p,float yaw){
-  if(Clearance(p)<19)return;p=Ground(p);
-  Block(p,"warehouse",14,10,yaw);var q=Q.Euler(0,yaw,0);
-  void B(string c,float x,float y,float z,float a,float b,float d){Part(c,p+q*new V(x,y,z),new V(a,b,d),yaw);}
-  B("788691/Concrete",0,2,0,28,13,20);
-  B("1A3847",0,8.6f,0,29,.72f,21);B("EF8C39",0,7.7f,-10,28,.44f,.31f);
-  for(int j=-1;j<=1;j++){
-   B("354659",8*j,2,-10,5.56f,7,.26f);
-   for(int k=0;k<7;k++)B("8C959C",8*j,k*.71f,-10.18f,5.65f,.081f,.13f);
-   B("FFF2B7/light",8*j,6.28f,-10.25f,3.41f,.17f,.32f);
-   B("97A3AE",8*j,9.5f,0,4.4f,1.36f,3.84f);
-  }
- }
  void Districts(){
   var state=R.state;R.InitState(7694);
   for(int id=0;id<suburbs.Length;id++){

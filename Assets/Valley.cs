@@ -71,7 +71,7 @@ public partial class Rivals {
   return 2;
  }
  void Trees(V at,float h,bool oak){
-  if(WaterMargin(at,2.34f)||Flat(at-XZ(3076,1113)).sqrMagnitude<10000||Reserved(at)||at.x< -1157||Clearance(at)<Max(2,h*.235f))return;
+  if(OccupiedPlot(at,1.481f)||WaterMargin(at,2.34f)||Flat(at-XZ(3076,1113)).sqrMagnitude<10000||Reserved(at)||at.x< -1157||Clearance(at)<Max(2,h*.235f))return;
   int zone=oak&&InTown(at)?(at.z>7000?1:2):Biome(at);
   if(zone==3)return;
   if(zone==2&&!oak&&R.value<.24f)zone=0;
