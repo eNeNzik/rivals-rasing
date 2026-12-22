@@ -51,7 +51,7 @@ Shader "Valdoria/Regional terrain" {
     return (1-smoothstep(width-pixel,width+pixel,abs(x)))*saturate(1.91*width/pixel);
    }
    float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist,float bank){
-    float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ay-.5)*5.79;
+    float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ag-.5)*5.79;
     // Drift the material domain on two distant scales. Detail at the tyre
     // stays sharp and the long alpine exposures lose their repetition.
     float speck=rrNoise(uv*.187).a;
