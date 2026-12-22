@@ -7,6 +7,7 @@ sealed partial class Host {
  sealed class Witness {
   public V origin,prior;
   public float yaw,sum,metres,idle,peak,unexplained;
+  public bool dead,reported;
   public bool jam,passing;
   public RRPath road;
   public float[] angles;
@@ -26,7 +27,7 @@ sealed partial class Host {
  void DescribeApproach(Bot b,int tick,double now){
   var a=b.approach;var j=b.trip;var r=b.response;var c=b.car;
   var winner=a.node<0?null:junctions[a.node].first;
-  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1}"));
+  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts}"));
  }
  internal void StreetTest(int seed,int seconds,int trace,int junction){
   SeedTraffic(seed);
@@ -45,6 +46,11 @@ sealed partial class Host {
      if(++teleports<=8)Console.WriteLine($"STEP #{car.id} t={i*dt:F1} distance={travel:F3} speed={car.speed:F2} hp={car.hp:F2}");
     }
     if(junction>=0&&b.approach.node==junction&&i%Math.Max(1,hz/5)==0)DescribeApproach(b,i,i*dt);
+    if(!m.dead&&car.hp<=0){
+     m.dead=true;
+     Console.WriteLine(FormattableString.Invariant($"CRASH id={-car.id} t={i*dt:F3} pos={car.x:F2},{car.z:F2} road={b.trip.road?.id} heading={car.yaw:F1}"));
+     foreach(var x in ai)if(x!=b&&V.DistanceSquared(Pos(x.car),p)<18*18)DescribeApproach(x,i,i*dt);
+    }
     if(car.hp>0){
      if(Abs(delta)>90*dt+.01||travel<.0001f&&Abs(delta)>.1f){
       if(++swings<=8)Console.WriteLine($"SWING #{car.id} at={i*dt:F2} pos={p} v={car.speed:F2} angle={delta:F3} move={travel:F5}");
@@ -66,6 +72,14 @@ sealed partial class Host {
       bool blocked=FallenAt(p,Dir(car.yaw),3.5f,1.2f)||SolidCar(p,Dir(car.yaw),Specs(car))||
        broken.Values.Any(o=>V.DistanceSquared(Pos(o.state),p)<40*40)||
        ai.Any(o=>o!=b&&o.car.hp<=0&&V.DistanceSquared(Pos(o.car),p)<40*40);
+      if(!m.reported){
+       m.reported=true;
+       Console.WriteLine(FormattableString.Invariant($"TAIL #{-car.id} at {i*dt:F1} hard blocker={blocked}"));
+       foreach(var x in ai)if(V.DistanceSquared(Pos(x.car),p)<50*50){
+        if(x.car.hp>0)DescribeApproach(x,i,i*dt);
+        else Console.WriteLine(FormattableString.Invariant($"WRECK id={-x.car.id} pos={x.car.x:F2},{x.car.z:F2} heading={x.car.yaw:F1}"));
+       }
+      }
       if(!blocked&&(m.idle>=60||!ai.Any(o=>o!=b&&V.DistanceSquared(Pos(o.car),p)<15*15))){
        DescribeApproach(b,i,i*dt);
        throw new Exception(FormattableString.Invariant($"Unexplained stop seed={seed} tick={hz} id={car.id} t={i*dt:F2} idle={m.idle:F3} clear={m.unexplained:F2}"));
