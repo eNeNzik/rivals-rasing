@@ -146,13 +146,13 @@ sealed partial class Host {
      float rear=Extent(Dir(c.yaw),spec.half,spec.width,along);
      float nose=Extent(o.front,o.size.half,o.size.width,along);
      if(V.Dot(p-o.pos,along)>rear+nose+.14f)continue;
-     bool room=true;
+     bool mergeRoom=true;
      for(float distance=0;distance<6;distance+=.45f){
       float arc=Math.Clamp(Turn(Yaw(along),c.yaw),-distance*14,distance*14);
       var projected=p+Dir(c.yaw+arc*.5f)*distance;
-      if(BoxesMeet(projected-o.pos,Dir(c.yaw+arc),spec.half+.15f,spec.width+.12f,o.front,o.size.half,o.size.width)){room=false;break;}
+      if(BoxesMeet(projected-o.pos,Dir(c.yaw+arc),spec.half+.15f,spec.width+.12f,o.front,o.size.half,o.size.width)){mergeRoom=false;break;}
      }
-     if(room)continue;
+     if(mergeRoom)continue;
     }
     if(o.speed<.1f&&o.ahead>o.reach+.4f)continue;
     b.limit=0;return;
