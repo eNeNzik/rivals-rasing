@@ -102,7 +102,11 @@ sealed partial class Host {
    // Never count on the oncoming vehicle stopping for us.
    if(approaching&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
    if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+ClearanceMargin(b.car)+.1f)return false;
-   if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6)return false;
+   // A stationary follower wholly behind the rear bumper is not
+   // crossing our pull-out. The swept footprint below still checks
+   // its actual corners, any predicted motion and every other car.
+   if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6&&
+      (b.response.stopped<1.75f||Abs(o.speed)>.15f||o.ahead> -o.reach))return false;
    if((lane-o.side)*(b.lane-o.side)<0&&Abs(o.ahead-length)<6)return false;
   }
   return Corridor(b,lane,length,seconds,gap,false);
@@ -208,6 +212,16 @@ sealed partial class Host {
    if(!b.passing&&(cross.passing&&!theyWait||r.offeredTo==leader.id&&r.offeredUntil>r.now&&!theyWait||
       yield&&(!invited||wait))){b.limit=0;return;}
    if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
+  }
+  // A pass starting bumper-to-bumper can never clear its first
+  // footprint. Make room for the steering arc first, then plan again
+  // with current sightlines. Only back up once, with rear clearance.
+  if(leader?.hp<=0&&gap<reach+1.4f&&r.stopped>1.9f+r.cautious&&r.attempts==0&&
+     !b.trip.bending&&Abs(b.offset)<b.road.width+.3f&&c.speed<.25f){
+   float projection=V.Dot(along,Dir(c.yaw));
+   if(projection>.54f&&OrderReverse(b,cars,Math.Clamp((reach+3.3f-gap)/projection,1.3f,5.2f))){
+    b.passing=false;b.clear=0;r.reservation.Release();b.planIn=0;return;
+   }
   }
   if(b.trip.bending&&r.frustration<3&&!blockedFace)return;
   if(!racing&&!blockedFace&&b.approach.node>=0&&!b.approach.inside&&
