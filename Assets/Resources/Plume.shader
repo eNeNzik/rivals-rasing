@@ -54,6 +54,13 @@ Shader "Valdoria/Plume" {
    if(_Kind==2)c*=lerp(.832,1.677,n)*skylight;
    else c*=lerp(.648,1.19,n)*skylight;
    if(_Kind==4)alpha*=.467+.653*wisp.r;
+  }else if(_Kind==7){
+   float2 flow=float2(i.world.x*.812+i.world.z*.637,i.world.y+i.world.z*.152);
+   float breaks=rrNoise(flow*12-_Time.y*float2(.23,3.44)).r;
+   float mist=rrNoise(flow*3.6-_Time.y*float2(.27,1.58)).a;
+   float core=saturate(1-dot(p,p));
+   alpha=core*core*(.256+.447*breaks+.653*mist);
+   c*=.354+.728*_RRSkyLight.rgb;
   }else if(_Kind==6){
    alpha=1;c*=.461+.643*_RRSkyLight.rgb;
   }else if(_Kind==5){

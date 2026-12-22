@@ -16,7 +16,7 @@ public partial class Rivals {
    if(driving)ToGarage();
    SelectCar(new[]{0,8,11,3}[j]);Drive();EmptyStreet();
    int sky=new[]{4,3,1,0}[j];
-   V origin=new[]{XZ(335,-3),XZ(523,-2),XZ(-172,-2.94f),XZ(620,-2.91f)}[j];
+   V origin=new[]{XZ(335,-3),XZ(523,-2),XZ(-172,-2.94f),XZ(677,-2.91f)}[j];
    V dir=V.right;
    yield return SetScene(origin,dir,sky,7);
    float speed=j==0?12:j==1?29:j==2?27:23;
@@ -32,7 +32,6 @@ public partial class Rivals {
    const float dt=1/30f;
    for(int i=0;i<105;i++){
     float t=i/104f;
-    if(j==3&&i==0)opponent.drift=V.zero;
     DriveFrame(dt,j==3&&i>21?0:j==2&&i>62?-1:j==1?.5f:1,j==2&&i>62&&i<81?-.24f:0,j==2&&i>=65&&i<=78,j==0&&i>=9&&i<89);
     AdvanceLoose(dt);
     yield return null;
@@ -49,7 +48,7 @@ public partial class Rivals {
      FrameAt(center+q*new V(4.16f-7.641f*t,1.26f+1.02f*t,-6.78f),center+V.up*.746f,32.9f);
     }else{
      V between=V.Lerp(center,opponent.body.position,.58f);
-     V pos=between+V.forward*(-9+.98f*t)+V.up*(1.83f+1.72f*t)+V.right*4.17f*t;
+     V pos=between+V.forward*(8.8f-.53f*t)+V.up*(1.813f+1.72f*t)+V.right*(4.667f*t-2.693f);
      FrameAt(pos,between+V.up*.757f,Lerp(46,35,t));
     }
     ReviewCapture((counter++).ToString("D4"),true);

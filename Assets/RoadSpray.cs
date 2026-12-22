@@ -24,7 +24,12 @@ public partial class Rivals {
   vapour=Emitter("Tyre dust",Color.white,1.31f,.812f,-.043f,375);
   var size=vapour.sizeOverLifetime;size.enabled=true;
   size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.EaseInOut(0,.357f,1,2.17f));
-  wash=Emitter("Water spray",Color.white,.82f,.55f,.11f,495);
+  wash=Emitter("Water spray",Color.white,.65f,.55f,.15f,860);
+  var trail=wash.GetComponent<ParticleSystemRenderer>();
+  trail.renderMode=ParticleSystemRenderMode.Stretch;
+  trail.velocityScale=.139f;trail.lengthScale=1.28f;
+  trail.freeformStretching=true;
+  trail.rotateWithStretchDirection=true;
   var bloom=wash.sizeOverLifetime;bloom.enabled=true;
   bloom.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.246f,1,1.81f));
   splash=Emitter("Droplets",Color.white,.384f,.024f,.965f,788);
@@ -60,7 +65,7 @@ public partial class Rivals {
   float haze=Clamp01(power*.88f+landing);
   float slip=road&&!water?haze:Max(haze,rolling);
   float tier=quality==0?.358f:quality==1?.664f:1;
-  g.spray+=dt*distanceScale*tier*slip*(water?208:road?95:147);
+  g.spray+=dt*distanceScale*tier*slip*(water?320:road?123:193);
   int count=Min(24,FloorToInt(g.spray));g.spray-=count;
   float width=Abs(g.rest[0].x),ax=Abs(g.rest[0].z);
   for(int j=0;j<count;j++){
@@ -76,7 +81,8 @@ public partial class Rivals {
    V sweep=-f*(1+rolling*4)+r*sign*Fx(.672f,2.254f);
    float lift=Fx(.579f,1.386f)+slip*.667f;
    if(water){
-    if(turn<4)Dust(wash,p,sweep*.407f+V.up*lift*.791f,Fx(.884f,1.47f),C(0xD3E3F0,(.218f+.164f*slip)));
+    V wake=-f*Fx(4.915f,7.17f)+r*sign*Fx(.53f,1.62f)+V.up*lift*.863f;
+    Dust(wash,p+f*.056f,wake,Fx(.661f,1.374f),C(0xC1CED3,.094f+.073f*slip));
     V burst=sweep*Fx(.66f,1.535f)+V.up*Fx(.59f,3.21f)+r*Fx(-.718f,.771f);
     Dust(splash,p,burst,Fx(.014f,.037f),C(0xDBE4ED,.547f*slip));
    }else if(road){

@@ -25,7 +25,7 @@ public partial class Rivals {
   ramp.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});
   fade.color=ramp;
   var render=sys.GetComponent<ParticleSystemRenderer>();render.sharedMaterial=plume;
-  int kind=name switch{"Flame"=>1,"Soot"=>2,"Steam"=>3,"Road spray"=>4,"Rain"=>5,"Glass powder"=>4,"Water spray"=>4,"Tyre dust"=>3,"Road grit"=>6,"Droplets"=>5,_=>0};
+  int kind=name switch{"Flame"=>1,"Soot"=>2,"Steam"=>3,"Road spray"=>4,"Rain"=>5,"Glass powder"=>4,"Water spray"=>7,"Tyre dust"=>3,"Road grit"=>6,"Droplets"=>5,_=>0};
   if(kind>0){var mat=new Material(plume);mat.SetFloat("_Kind",kind);render.sharedMaterial=mat;}
   render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;render.receiveShadows=false;
   sys.Play();return sys;
