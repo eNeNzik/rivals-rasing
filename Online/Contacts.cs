@@ -120,11 +120,11 @@ sealed partial class Host {
    // The last separating plane crossed in this substep determines
    // the impact face. A fast head-on hit can already overlap farther
    // lengthwise than across the car by the end of the substep.
-   float start=V.Dot(previous,axis);
-   if(Abs(start)>=reach){
-    float side=start<0?-1:1;
-    float travel=Abs(start)-side*gap;
-    float entry=(Abs(start)-reach)/travel;
+   float startGap=V.Dot(previous,axis);
+   if(Abs(startGap)>=reach){
+    float side=startGap<0?-1:1;
+    float travel=Abs(startGap)-side*gap;
+    float entry=(Abs(startGap)-reach)/travel;
     if(entry>entered){
      entered=entry;normal=side*axis;depth=reach-side*gap;
     }
