@@ -336,6 +336,8 @@ sealed partial class Host {
     var bot=new Bot{index=x.index,road=road,lane=road.width*.49f,speed=x.kind==1?16:22,
      car=new(){id=-x.id,kind=x.kind,model=x.model,x=x.x,z=x.z,yaw=x.yaw,hp=x.hp}};
     if(x.id==296)Place(bot.car,Pos(bot.car)+Dir(x.yaw)*creep);
+    bot.response.stopped=6;
+    bot.response.frustration=6;
     ai.Add(bot);
     Navigate(bot,Pos(bot.car));
    }
@@ -344,6 +346,9 @@ sealed partial class Host {
    float health=members.Sum(b=>b.car.hp);
    for(step=1;step<=hz*60;step++){
     Tick(1f/hz,step/(double)hz);
+    if(hz==30&&(step<6||step%9==0||health>members.Sum(b=>b.car.hp)+.001f)&&step<=195){
+     foreach(var car in members)DescribeApproach(car,(int)(creep*1000+step),step/(double)hz);
+    }
     freed=members.Count(b=>b.car.hp>0&&b.car.z>570);
     if(freed==members.Length)break;
    }
