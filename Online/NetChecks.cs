@@ -2,6 +2,12 @@ using System.Net;
 using System.Text.Json;
 using System.Numerics;
 sealed partial class Host {
+ internal void ContactDuringInvite(int id){
+  lock(gate){
+   var a=peers[id];a.softDue=0;
+   ResolveDriver(a,Vector2.UnitX,.15f,.21f,Now);
+  }
+ }
  internal void ContactWhileCancelling(int id){
   lock(gate){
    var a=peers[id];
@@ -340,11 +346,20 @@ static partial class NetChecks {
    await a.Write(new(){op="move",seq=5,epoch=reset.epoch,x=5000,z=0,speed=1000,hp=1});
    var correction=await Until(a,"jump");
    Check(correction.x==reset.x&&correction.text=="correction","movement rollback");
+   await a.Write(new(){op="create",n=1,epoch=at.epoch});
+   await a.Write(new(){op="ping"});await Until(a,"pong");
+   Check(!host.Running(1),"creation before reset cannot start a new race");
+   host.ContactDuringInvite(first);
+   var touched=await Until(a,"hit");
+   Check(touched.flag&&touched.epoch>correction.epoch,"pose changed while race request in flight");
    await a.Write(new(){op="create",n=1,epoch=correction.epoch});
    var grid=await Until(a,"jump");await Until(a,"grid");await Until(b,"invite");
    Check(grid.k>0&&grid.k<2000,"grid stripe sent with race placement");
+   host.ContactDuringInvite(second.id);var acceptedAt=await Until(b,"hit");
    await b.Write(new(){op="inviteStart",n=1,epoch=bt.epoch});await Task.Delay(3170);
-   await b.Write(new(){op="join",n=1,epoch=bt.epoch});await Until(b,"grid");
+   host.ContactDuringInvite(second.id);await Until(b,"hit");
+   await b.Write(new(){op="join",n=1,epoch=acceptedAt.epoch});await Until(b,"grid");
+   Check(host.Running(1),"creation, invitation hold and entry survive a soft contact");
    await a.Write(new(){op="cancel",epoch=grid.epoch});await Until(a,"cancel");
    Check(host.Running(1),"rival remains after host cancellation");
    host.FinishFixture(second.id);
