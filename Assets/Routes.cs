@@ -114,6 +114,7 @@ public partial class Rivals {
    }
    path.Add(Ground(XZ(8922,-5760)));
   }
+  CityApproach(routes.Count,path);
   AddWay(w,path);
  }
  static V XZ(float x,float z)=>new V(x,0,z);

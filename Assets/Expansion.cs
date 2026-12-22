@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using V=UnityEngine.Vector3;
 using U=UnityEngine.Vector2;
 using Q=UnityEngine.Quaternion;
@@ -27,19 +28,54 @@ public partial class Rivals{
   string m=!Has(0)?T("Регіони  /  Заверши Porto Lume","Regions  /  Finish Porto Lume"):!Accessible(2)?T("Схід  /  Заверши Costa Verde і Valle","East  /  Finish Costa Verde and Valle"):T("Усі райони відкриті","All districts unlocked");
   Slab(64,781,454,43,Ink);Label(77,780,423,44,m,17,Mint,true);
  }
+ // A through highway becomes the avenue inside a town. Do not lay a
+ // second traffic lane graph over the same pavement. Keep the numbered
+ // roads and their centre stations so races and navigation share the turn.
+ void Avenue(List<V> line,int town,bool east){
+  V origin=suburbs[town];float d=town%2==0?114:137;
+  float straight=3.08f*d,merge=straight+390;
+  V axis=east?V.right:V.forward;
+  for(int i=0;i<line.Count;i++){
+   V delta=Flat(line[i])-origin;
+   if(delta.sqrMagnitude>merge*merge*2.5f)continue;
+   float u=V.Dot(delta,axis);
+   if(Abs(u)>=merge)continue;
+   V pinned=origin+axis*u;
+   line[i]=Ground(V.Lerp(pinned,line[i],SmoothStep(0,1,InverseLerp(straight,merge,Abs(u)))));
+  }
+ }
+ void CityApproach(int road,List<V> line){
+  switch(road){
+   case 40:Avenue(line,5,true);Avenue(line,3,false);break;
+   case 41:Avenue(line,3,false);Avenue(line,4,false);Avenue(line,6,true);break;
+   case 42:Avenue(line,6,true);break;
+   case 43:Avenue(line,2,true);break;
+   case 44:Avenue(line,0,false);Avenue(line,5,false);break;
+   case 45:Avenue(line,1,false);break;
+   case 46:Avenue(line,0,true);Avenue(line,3,true);break;
+   case 47:Avenue(line,1,true);break;
+   case 48:Avenue(line,2,false);break;
+  }
+ }
+ // Former duplicate centre streets now connect outer neighbourhoods.
+ // Their ids remain stable, including the two garage access roads.
+ void BypassDistrict(V p,float d,bool east){
+  V outwards=east?V.right:V.back,along=east?V.forward:V.right;
+  V At(float u,float v)=>p+outwards*(u*d)+along*(v*d);
+  Street(5.8f,At(2,-1),At(2.65f,-1),At(2.9f,-.76f),At(2.9f,.76f),At(2.65f,1),At(2,1));
+ }
  void ConnectTowns(){
   oldRoads=routes.Count;
   for(int id=0;id<suburbs.Length;id++){
    V p=suburbs[id];
    float d=id%2==0?114:137;
    for(int j=-2;j<=2;j++){
-    Street(j==0?7:5.2f,p+XZ(-2*d,j*d),p+XZ(2*d,j*d));
-    // Ferrovia already has the regional road through its centre.
-    // Connect the two southern stubs through the freight district.
-    if(id==4&&j==0)
-     Street(5.8f,p+XZ(-d,-2*d),p+XZ(-d,-2.65f*d),p+XZ(-.76f*d,-2.9f*d),
-      p+XZ(.76f*d,-2.9f*d),p+XZ(d,-2.65f*d),p+XZ(d,-2*d));
-    else Street(j==0?6.6f:5.2f,p+XZ(j*d,-2*d),p+XZ(j*d,2*d));
+    if(j!=0||id==4)Street(j==0?7:5.2f,p+XZ(-2*d,j*d),p+XZ(2*d,j*d));
+    else if(id==3)Street(6.4f,p,p+XZ(2*d,0)); // Avenue 46 ends here.
+    else BypassDistrict(p,d,false);
+    if(j!=0||id==6)Street(j==0?6.6f:5.2f,p+XZ(j*d,-2*d),p+XZ(j*d,2*d));
+    else if(id==5)Street(6.4f,p,p+XZ(0,2*d)); // Avenue 44 ends here.
+    else BypassDistrict(p,d,id!=4);
    }
    Street(6,p+XZ(-2*d,d),p+XZ(-2.5f*d,2.2f*d),p+XZ(-d,2.5f*d),p+XZ(0,2*d));
   }
