@@ -85,7 +85,7 @@ public partial class Rivals {
   new Meet("Capo di Luna",Bit(10),4600,Discipline.Sprint,0,
    new Leg(260,165.00f,5872.46f)),
   // 14
-  new Meet("Gran Nord",Bit(11)|Bit(13)|Bit(2),11200,Discipline.Tour,0,
+  new Meet("Gran Nord",Bit(11)|Bit(13)|Bit(2)|Bit(1),11200,Discipline.Tour,0,
    new Leg(133,250.00f,4680.72f), new Leg(44,5560.86f,8275.56f), new Leg(40,11233.77f,16228.56f), new Leg(140,4639.63f,0.00f), new Leg(48,1656.17f,1150.00f)),
   // 15
   new Meet("Passo Sella",Bit(8),4850,Discipline.Sprint,0,

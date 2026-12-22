@@ -57,8 +57,10 @@ sealed partial class Host{
     if(c.hp<=0)wrecks++;
     else if(crossed[k])misses++;
     else delayed++;
-    Console.WriteLine(FormattableString.Invariant($"FIELD_TRACE course={i} difficulty={level} slot={k} gate={next[k]}/{path.gates.Length-1} hp={c.hp:F2} pos={Pos(c)} index={b.index} wanted={b.limit} speed={c.speed:F1} time={step/(double)tick:F1} crossed={crossed[k]}"));
+    Console.WriteLine(FormattableString.Invariant($"FIELD_TRACE course={i} difficulty={level} slot={k} gate={next[k]}/{path.gates.Length-1} hp={c.hp:F2} pos={Pos(c)} index={b.index} wanted={b.limit} speed={c.speed:F1} id={c.id} yaw={c.yaw:F1} side={b.offset:F2} aim={(b.passing?b.avoid:b.lane):F2} stopped={b.response.stopped:F1} block={b.response.leader} attempts={b.response.attempts} time={step/(double)tick:F1} crossed={crossed[k]}"));
    }
+   if(pack.Count(b=>b.checkpoint>=path.gates.Length&&b.car.race==0)!=game.finished)
+    throw new Exception("Finish count differs from ordered checkpoints");
    peers.Remove(47);events++;if(made>0)released++;
    Console.WriteLine(FormattableString.Invariant($"FIELD n={i} complete={made}/4 rankCount={game.finished} time={step/(double)tick:F1} name={path.title}"));
   }

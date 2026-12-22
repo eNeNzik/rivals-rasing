@@ -135,7 +135,19 @@ public partial class Rivals{
   bots=false;completed=0;
   Begin(5);Ensure(!racing,"locked final");
   for(int i=0;i<meets.Length;i++){
-   Ensure(Open(i),"open "+i);Begin(i);countdown=0;
+   Ensure(Open(i),"open "+i);
+   long full=completed;
+   // Also try the sparsest possible history. Linear completion can
+   // hide a route that crosses a district the player has not unlocked.
+   completed=meets[i].need;
+   for(long old=-1;old!=completed;){
+    old=completed;
+    for(int p=0;p<i;p++)if(Has(p))completed|=meets[p].need;
+   }
+   Ensure(!Has(i)&&Open(i),"self prerequisite "+i);
+   foreach(V sample in meets[i].path)Ensure(Accessible(Zone(sample)),"locked region "+i);
+   completed=full;
+   Begin(i);countdown=0;
    if(i==2){
     elapsed=Current.seconds+1;CheckEvent();Ensure(!passed&&!Has(i),"deadline");
     Begin(i);countdown=0;

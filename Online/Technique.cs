@@ -22,6 +22,9 @@ sealed partial class Host {
   if(t<s.think||s.target!=null||t-game.start<(hard?2.6:4))return;
   s.think=t+(hard?.56f:1.3f)+(b.trip.Roll()%1000)*.001*(hard?.94:1.7);
   if(c.speed<6||b.passing||b.slide.LengthSquared()>1||!hard&&b.trip.Roll()%100>=30)return;
+  // Leave a braking zone before an apex. Even a perfect hit
+  // can't be recovered if the target is already turning across us.
+  if(Abs(Turn(Yaw(DirectionAt(b,Math.Clamp(c.speed*1.18f,19,64))),Yaw(along)))>14)return;
   float best=float.MaxValue;
   foreach(var other in Neighbours(cars,p,23)){
    if(other==c||other.parked||other.race!=c.race||other.hp<=0||other.kind==1||other.speed<3||
@@ -52,7 +55,7 @@ sealed partial class Host {
   }
   wanted=Min(wanted,speed*(1-.31f*Math.Clamp((Abs(corner)-9)/27,0,1)));
   var opponent=skill.target;
-  if(opponent==null||b.passing||t>skill.attackUntil||opponent.hp<=0||opponent.race!=c.race)return;
+  if(opponent==null||Abs(corner)>18||b.passing||t>skill.attackUntil||opponent.hp<=0||opponent.race!=c.race)return;
   var delta=Pos(opponent)-p;
   float side=V.Dot(delta,Right(along)),gap=V.Dot(delta,along);
   float predict=match.rules.botDifficulty==2?Math.Clamp(V.Dot(Velocity(opponent),Right(along))*.24f,-1.7f,1.7f):0;
