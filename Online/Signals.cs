@@ -82,7 +82,10 @@ sealed partial class Host {
     var room=(item.enter-prev.enter)*sign;
     if(prev.node!=item.node&&room>15)stop=Min(stop,Max(12,room-12));
    }
-   stopLines[(item,sign)]=stop;
+   // A near-parallel street can share pavement with another across
+   // several blocks. Do not stop two opposing queues in the middle of
+   // their common lane. The driving planner arbitrates that overlap.
+   stopLines[(item,sign)]=stop>58?22:stop;
   }
  }
  void RetainExit(Crossing gate,Bot b){
@@ -151,7 +154,7 @@ sealed partial class Host {
     if(a.toGate>a.line+52)continue;
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
     if(a.scan<=0){
-     float from=a.toGate-a.line+2;
+     float from=a.toGate-Min(24,a.line)+2;
      float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12;
      a.open=ClearExit(b,cars,from,end);
      a.scan=a.open?.16f:.29f;
