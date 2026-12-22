@@ -91,7 +91,7 @@ public partial class Rivals {
     int zone=Biome(p);
     if(zone==3&&moisture<.77f||moisture<.34f||Mesa(p)&&moisture<.738f)continue;
     if(UrbanRoad(p.x,p.z)>.05f||Reserved(p)||Flat(p-overlook).sqrMagnitude<41*41)continue;
-    if(WaterMargin(p,.87f)||Clearance(p)<8||OccupiedPlot(p,3.18f))continue;
+    if(WaterMargin(p,.87f)||Clearance(p)<8||OccupiedPlot(p,3.18f)||Ploughed(p)||CoversNotice(p))continue;
     p=Ground(p,-.11f);
     if(p.y>417&&moisture<.69f||p.y>484)continue;
     float h=R.Range(6.8f,17.7f)*Lerp(.84f,1.14f,moisture);
@@ -171,7 +171,8 @@ public partial class Rivals {
   var bark=Resources.Load<Texture2D>("PineBark");var leaf=Resources.Load<Texture2D>("Sprays");
   var vista=Resources.Load<Texture2D>("Crown");
   var shader=Resources.Load<Shader>("Woodland");
-  greenery=new PlantDraw[17*3];
+  greenery=new PlantDraw[21*3];
+  OpenSeedBank();
   for(int k=0;k<17;k++)for(int lod=0;lod<(k>=14?2:3);lod++){
    int n=br.ReadInt32();int t=br.ReadInt32();
    var xyz=new V[n];var normals=new V[n];var tex=new V[n];var tint=new Color32[n];var tri=new int[t];
@@ -197,10 +198,11 @@ public partial class Rivals {
  void SowMeadow(int x,int z){
   var group=sparePlants.Count>0?sparePlants.Pop():new List<Plant>(281);
   floorCover.Add(RegionCell(x,z),group);
+  SowField(x,z,group);
   var original=R.state;R.InitState(unchecked(x*952109+z*910201));
   for(int j=0;j<274;j++){
    V p=XZ((x+R.value)*plot,(z+R.value)*plot);
-   if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f)continue;
+   if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f||Ploughed(p))continue;
    float moisture=PerlinNoise(p.x*.067f+51,p.z*.065f+32);
    int zone=Biome(p);
    if(moisture<.34f&&zone!=3||moisture<.698f&&Mesa(p))continue;

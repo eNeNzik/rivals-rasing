@@ -52,6 +52,41 @@ Shader "Valdoria/Regional terrain" {
     return (1-smoothstep(width-pixel,width+pixel,abs(x)))*saturate(1.91*width/pixel);
    }
    UNITY_DECLARE_TEX2D_NOSAMPLER(_RRCanopy);
+   UNITY_DECLARE_TEX2D_NOSAMPLER(_RRParcel);
+   UNITY_DECLARE_TEX2D_NOSAMPLER(_RRPlot);
+   float3 planted(float3 baseColor,float2 p,float dist,float fleck,float4 macro){
+    float2 addr=(floor((p+float2(1600,10000))*.1)+.5)/float2(1280,2000);
+    float i=floor(UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRParcel,_Meadow,addr,0).r*65535+.5);
+    if(i<.5)return baseColor;
+    float2 uv=(float2(fmod(i*2,128),floor(i/64))+.5)/float2(128,64);
+    float4 loc=UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRPlot,_Meadow,uv,0);
+    float4 shape=UNITY_SAMPLE_TEX2D_SAMPLER_LOD(_RRPlot,_Meadow,uv+float2(1./128.,0),0);
+    float2 q=float2(dot(p-loc.xy,loc.zw),dot(p-loc.xy,float2(-loc.w,loc.z)));
+    float2 margin=shape.xy-abs(q);
+    float d=min(margin.x,margin.y);
+    float amount=smoothstep(-.63,.984,d+(fleck-.5)*.509);
+    float crop=shape.z;
+    float2 stage=q+shape.xy;
+    float stride=crop==1?3.8125:crop==3?2.576:crop==4?6.45:crop==0?2.78125:1.5;
+    float offset=crop==1?2.5:crop==4?4.45:1.916;
+    float pulse=abs(frac((stage.x-offset)/stride+.5)-.5);
+    float ridge=smoothstep(.108,.427,pulse);
+    float3 leaf=crop<.5?float3(.723,.579,.304):crop<1.5?float3(.241,.397,.139):
+     crop<2.5?float3(.511,.617,.27):crop<3.5?float3(.728,.531,.153):
+     crop<4.5?float3(.487,.482,.209):float3(.624,.468,.259);
+    float fallow=crop>4.5?1:0;
+    float bank=smoothstep(1.29,2.381,d);
+    float strip=.5+.5*abs(sin((stage.x+fleck*.036)*11.158));
+    float pigment=(.917+.139*macro.b+.242*(fleck-.5))*shape.w;
+    float3 tilth=float3(.371,.247,.144)*pigment*(.813+.23*strip);
+    float fade=smoothstep(27,139,dist);
+    float3 vegetation=leaf*pigment*(.92+.093*strip);
+    float trough=(crop==1?.923:crop==3?.608:crop==4?.418:.175);
+    float3 farView=lerp(vegetation,tilth,trough*ridge);
+    float3 nearView=lerp(tilth*(.776+ridge*.33),vegetation,fallow*.89);
+    float3 soil=lerp(nearView,farView,fade);
+    return lerp(baseColor,lerp(tilth,soil,bank),amount);
+   }
    float3 natural(float3 p,inout float3 n,float4 macro,float4 broad,float dist,float bank){
     float2 uv=p.xz+(macro.gb-.5)*1.73+(broad.ag-.5)*5.79;
     // Drift the material domain on two distant scales. Detail at the tyre
@@ -61,9 +96,14 @@ Shader "Valdoria/Regional terrain" {
     float slope=saturate((1-n.y)*6+macro.b*.38-.12);
     float dry=smoothstep(.34,.72,broad.x*.56+macro.x*.24+broad.w*.20);
     float3 sodSample=UNITY_SAMPLE_TEX2D(_Meadow,uv*.297).rgb;
+    float distant=smoothstep(61,298,dist);
+    float2 resample=rotateGround(uv-(broad.zw-.5)*14.3-(macro.rb-.5)*4.13);
     float3 moorSample=tex2D(_Heather,rotateGround(uv*.028)).rgb;
+    float3 upland=tex2D(_Heather,resample.yx*.01136).rgb;
+    moorSample=lerp(moorSample,upland,.187+distant*(.38+.381*macro.g));
     float mult=dot(sodSample,float3(1.06,1.52,.1))+.114;
-    mult=lerp(mult,moorSample.g*2.1+.19,.35+smoothstep(55,310,dist)*.53);
+    mult=lerp(mult,moorSample.g*2.1+.19,.35+distant*.53);
+    mult=lerp(mult,1.004+(broad.g-.5)*.14,.46*distant);
     float3 fresh=lerp(float3(.232,.344,.161),float3(.499,.603,.307),broad.y*.62+macro.r*.17+speck*.21);
     float3 sod=lerp(fresh,float3(.659,.566,.313),dry*.437);
     sod=lerp(sod,float3(.274,.356,.221),smoothstep(103,217,alt)*.58);
@@ -80,6 +120,7 @@ Shader "Valdoria/Regional terrain" {
     float dust=smoothstep(.33,.86,east*.83+.32*macro.g+.16*speck);
     if(dust>.001){
      float3 mesa=tex2D(_Sand,uv*.156).rgb*lerp(float3(1.22,.88,.616),float3(1.02,.996,.866),broad.a);
+     mesa=lerp(mesa,tex2D(_Sand,resample.yx*.0431).rgb*float3(1.21,.831,.538),.236+distant*.51);
      grass=lerp(grass,mesa*(.71+.43*macro.a),dust);
     }
     if(stone>.002){
@@ -88,6 +129,7 @@ Shader "Valdoria/Regional terrain" {
      float3 strata=tex2D(_Rock,uv.yx*.023-p.y*float2(.018,.031)).rgb;
      rock=lerp(rock,strata*float3(.81,.96,1.036),.25+.33*smoothstep(27,340,dist))*(.89+.25*macro.g);
      rock*=lerp(float3(1,1,1),float3(1.26,.82,.57),dust*.79);
+     rock=lerp(rock,tex2D(_Rock,resample*.0143).rgb*float3(.88,1.03,1.14)*lerp(float3(1,1,1),float3(1.29,.81,.574),dust*.873),.38*distant);
      rock*=.96+.063*sin(p.y*.96+macro.r*2.66+dot(p.xz,float2(.034,.016)));
      grass=lerp(grass,rock,stone);
      if(_RRQuality>.5){
@@ -99,7 +141,9 @@ Shader "Valdoria/Regional terrain" {
     float snow=smoothstep(snowLine-28,snowLine+9,alt)*(1-smoothstep(.132,.68,1-n.y+.09*speck));
     if(snow>.01){
      float3 drift=tex2D(_Snow,rotateGround(uv*.113)).rgb;
-     drift=lerp(drift,.773+.113*broad.g+.055*speck,.54*smoothstep(40,218,dist));
+     float3 scatter=tex2D(_Snow,resample.yx*.0317).rgb;
+     drift=lerp(drift,scatter,.202+distant*.34+macro.r*.14);
+     drift=lerp(drift,.794+.104*broad.g+.051*speck,.817*smoothstep(32,176,dist));
      grass=lerp(grass,drift*float3(1.021,1.073,1.123),snow);
     }
     if(bank<8.3){
@@ -120,7 +164,7 @@ Shader "Valdoria/Regional terrain" {
      strand=lerp(strand,float3(.033,.315,.344),smoothstep(.68,3.9,-p.y));
      grass=lerp(grass,strand,sand);
     }
-    return grass*(1-_Rain*.145);
+    return planted(grass,p.xz,dist,fibre,macro)*(1-_Rain*.145);
    }
    // All markings are evaluated on the same triangles as the contact patch.
    // The intersection field fades out lane paint before a second street begins.

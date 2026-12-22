@@ -22,10 +22,11 @@ public partial class Rivals{
    V target=villageFocus[i];
    FrameAt(AtPaving(target-village.right*155+village.forward*75,98),target,62);
    ReviewCapture("plan"+i);
-   FrameAt(AtPaving(target-village.right*31-village.forward*14,3.63f),target+V.up*4,51);
+   V corridor=StreetAt(r,Extent(r)*.445f,1,out _,out _);
+   FrameAt(AtPaving(corridor,3.28f),target+V.up*3.7f,65);
    ReviewCapture("focus"+i);
    V sign=villageBoard[i];
-   yield return SetScene(sign,village.forward,0);
+   yield return SetScene(village.at,village.forward,0);
    V near=StreetAt(r,0,1,out V f,out _);
    FrameAt(AtPaving(sign-f*13-V.Cross(V.up,f)*3.839f,1.71f),sign,39);
    ReviewCapture("board"+i);

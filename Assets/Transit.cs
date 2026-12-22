@@ -13,7 +13,7 @@ public partial class Rivals{
  }
 #endif
  bool Limit(V point,V face,int index){
-  if(!Vacant(point,.74f,.154f))return false;
+  if(CoversNotice(point)||!Vacant(point,.74f,.154f))return false;
   V p=AtPaving(point,-.07f);
   int id=barriers.Count;
   PlaceProp("speed",p,face,.099f);
@@ -97,7 +97,7 @@ public partial class Rivals{
    V pos=StreetAt(route,along,1,out V f,out _);
    V side=V.Cross(V.up,f)*sign;
    V basePoint=pos+side*(route.width+inset);
-   if(!Vacant(basePoint,1.437f))continue;
+   if(CoversNotice(basePoint)||!Vacant(basePoint,1.437f))continue;
    V p=AtPaving(basePoint,-.138f);
    V top=p+V.up*9.787f;
    RegisterSolid(p,"utility",.187f,0,0,0);

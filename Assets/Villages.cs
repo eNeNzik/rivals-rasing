@@ -7,6 +7,16 @@ public partial class Rivals{
  readonly List<V> villageFocus=new List<V>();
  readonly List<V> villageBoard=new List<V>();
  int chapels,homes,guideposts,trailLights;
+ readonly List<(V p,V f)> noticeZone=new List<(V,V)>();
+ bool CoversNotice(V at){
+  foreach(var sign in noticeZone){
+   V delta=Flat(at-sign.p);
+   if(delta.sqrMagnitude>18*18)continue;
+   float z=V.Dot(delta,sign.f);
+   if(z>-.51f&&Abs(delta.x*sign.f.z-delta.z*sign.f.x-z*.278f)<3.06f)return true;
+  }
+  return false;
+ }
  bool RoadName(V spot,V front,int id){
   V side=V.Cross(V.up,front);
   if(!Vacant(spot,.81f)||!Vacant(spot-side*1.65f,.694f)||!Vacant(spot+side*1.65f,.694f))return false;
@@ -27,7 +37,7 @@ public partial class Rivals{
     text-side*1.86f-front*.09f+V.up*(i-.5f)*.475f,.092f,.087f);
   StreetSign(text+front*.078f,q,id,4.065f,1.044f,false);
 #endif
-  guideposts++;
+  noticeZone.Add((spot,front));guideposts++;
   return true;
  }
  // Open belfry. The four piers carry a slate spire above a clock face.
@@ -165,14 +175,14 @@ public partial class Rivals{
       if(!ok&&form!=Form.Hangar)ok=Premises(site-inward*19.4f,10.9f,9.17f,2,turn,alpine?Form.Chalet:Form.Cottage);
       if(ok&&id%2==1){
        V tree=site-inward*9.17f+along*(w*.521f);
-       if(Vacant(tree,2.06f))Canopy(AtPaving(tree,-.112f),6.8f+id%5,id%359,alpine?0:dry?3:1);
+       if(!CoversNotice(tree)&&Vacant(tree,2.06f))Canopy(AtPaving(tree,-.112f),6.8f+id%5,id%359,alpine?0:dry?3:1);
       }
      }
     }
     for(float s=24.19f;s<length-16;s+=44.65f){
      V p=StreetAt(r,s,1,out V f,out _);V toward=V.Cross(f,V.up)*(s%88>44?-1:1);
      V pole=p-toward*(r.width+2.13f);
-     if(!Vacant(pole,.854f))continue;
+     if(CoversNotice(pole)||!Vacant(pole,.854f))continue;
      Lamp(pole,toward,true);trailLights++;
     }
    }

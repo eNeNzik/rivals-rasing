@@ -119,7 +119,7 @@ Shader "Valdoria/Woodland"{
     }
     if(_Species>=14)flux+=.183*rrSquare(_RRSkyLight.rgb);
     float3 color=albedo*rrGamma(flux)*(1-.174*_Rain);
-    if(_Species>=14){
+    if(_Species>=14&&_Species<17){
      float field=smoothstep(19,_RRTreeRange.w,dist);
      color=lerp(color,rrGamma(rrIrradiance(float3(0,1,0),l,s))*float3(.403,.49,.251),.46*field);
     }
