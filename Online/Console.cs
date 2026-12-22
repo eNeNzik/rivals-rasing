@@ -87,6 +87,12 @@ static class Program {
  static async Task<int> Main(string[] args){
   Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
   try{
+   if(args.FirstOrDefault()=="--nettest"){
+    args=args.Length==1?["--test"]:args[1..];
+    if(args[0] is not ("--test" or "--policy" or "--uplink" or "--soak" or "--lab" or "--conflicts" or "--courses" or "--traffic" or "--population" or "--matrix" or "--bench"))
+     throw new ArgumentException("Expected a test mode");
+   }
+   if(args.FirstOrDefault()=="--population"){NetChecks.Population(args);return 0;}
    if(args.FirstOrDefault()=="--link"){await LocalBridge.Run(args[1]);return 0;}
    if(args.FirstOrDefault()=="--uplink"){await NetChecks.Uplink();return 0;}
    if(args.FirstOrDefault()=="--policy"){await NetChecks.PolicyCheck();return 0;}

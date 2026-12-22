@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 if exist "Network\RivalsServer.exe" cd Network
-RivalsServer.exe --test
+RivalsServer.exe --nettest %*
 set "status=%errorlevel%"
-pause
+if "%~1"=="" pause
 exit /b %status%
