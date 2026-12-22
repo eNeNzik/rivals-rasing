@@ -21,6 +21,7 @@ public static class Release {
   if(meta.Contains("PlayerPrefs")||!meta.Contains("RunBot"))throw new System.Exception("Invalid bot");
   var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(dir,"ValdoriaBot"+(native?".x86_64":".exe")),"-batchmode -nographics -noaudio -nolog"){
    WorkingDirectory=dir,UseShellExecute=false,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden,CreateNoWindow=true};
+  if(native)info.EnvironmentVariables["SDL_VIDEODRIVER"]="dummy";
   using(var p=System.Diagnostics.Process.Start(info)){
    if(!p.WaitForExit(240000)||p.ExitCode!=0)throw new System.Exception("Simulator failed. See Reports.");
    Debug.Log("AUTO_BOT_PASS");
