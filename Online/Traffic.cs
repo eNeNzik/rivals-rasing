@@ -66,9 +66,26 @@ sealed partial class Host {
    if(V.Dot(delta,Dir(b.car.yaw))> -6&&delta.LengthSquared()<28*28)return false;
   }
   foreach(var o in traffic){
-   if(o.ahead< -6&&o.speed<=b.car.speed||o.ahead>length+7+Max(0,-o.speed)*seconds)continue;
+   if(o.ahead< -6&&o.speed<=b.car.speed)continue;
+   bool approaching=o.speed< -1;
+   float closing=Max(0,-o.speed);
+   // A low speed just after a queue dissolves is not a promise to stay
+   // still. Project a visible oncoming driver along their lane through
+   // the entire pass, with a finite acceleration and a cruising cap.
+   float travel=closing*seconds;
+   if(o.ahead>0&&!o.wreck&&lane<0&&o.speed<.35f){
+    Ahead(b,o.ahead,out var tangent,out _);
+    if(V.Dot(tangent,o.front)<-.68f){
+     float accel=o.car.kind==1?3.4f:5.4f;
+     float top=o.car.kind==1?19:29;
+     float ramp=Math.Clamp((top-closing)/accel,0,seconds);
+     travel+=accel*ramp*(seconds-.5f*ramp);
+     approaching=true;
+    }
+   }
+   if(o.ahead>length+7+travel)continue;
    // Never count on the oncoming vehicle stopping for us.
-   if(o.speed< -1&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
+   if(approaching&&o.ahead>=0&&Abs(o.side-lane)<o.radius+.25f)return false;
    if(Abs(o.speed)<1&&o.ahead>0&&o.ahead<length&&Abs(o.side-lane)<o.radius+ClearanceMargin(b.car)+.1f)return false;
    if((lane-o.side)*(b.offset-o.side)<0&&o.ahead<6&&o.ahead> -6)return false;
    if((lane-o.side)*(b.lane-o.side)<0&&Abs(o.ahead-length)<6)return false;

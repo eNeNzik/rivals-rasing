@@ -15,6 +15,13 @@ sealed partial class Host {
    origin=prior=Pos(b.car);road=b.road;yaw=b.car.yaw;angles=new float[6*hz];
   }
  }
+ internal void CheckEarlyCrossing(int seed){
+  SeedTraffic(seed);
+  for(int i=0;i<cfg.tickRate*12;i++)Tick(1f/cfg.tickRate,(i+1d)/cfg.tickRate);
+  int lost=ai.Count(b=>b.car.hp<=0);
+  Console.WriteLine($"CROSSING_START seed={seed} count={ai.Count} wrecks={lost}");
+  if(lost!=0)throw new Exception("Crash at the start of a clear-road traffic replay");
+ }
  internal void FocusTest(){
   ai.Clear();serial=0;
   bool success=MixedQueue(false)&MixedQueue(true);
@@ -121,6 +128,10 @@ static partial class NetChecks {
   using var host=new Host(new Options{port=0,bind="127.0.0.1",civilians=civ,racers=racers,tickRate=tick,emptyServer="always"});
   if(args.Contains("--focus")){
    host.FocusTest();
+   foreach(var (rate,level) in new[]{(10,823014),(90,850975)}){
+    using var start=new Host(new Options{port=0,bind="127.0.0.1",civilians=200,racers=100,tickRate=rate,emptyServer="always"});
+    start.CheckEarlyCrossing(level);
+   }
   }else host.StreetTest(seed,seconds,Argument(args,"--trace",0,0,300),Argument(args,"--node",-1,-1,4000));
   Console.WriteLine("STREET_PASS");
  }

@@ -4,7 +4,7 @@ using V=System.Numerics.Vector2;
 sealed partial class Host {
  sealed class Approach {
   public int node=-1,blockId;
-  public float toGate,line,wait,scan,held,retry;
+  public float toGate,line,wait,scan,held,retry,nextStop;
   public bool turning,open,admitted,inside;
   public float speedLimit=float.MaxValue;
   public void Reset(int id){
@@ -88,6 +88,18 @@ sealed partial class Host {
    stopLines[(item,sign)]=stop>58?22:stop;
   }
  }
+ // The nearest node stays current until the rear clears it. On a short
+ // block its successor may already be inside the braking distance. Limit
+ // speed using road geometry only, without seeing any hidden traffic.
+ float NextStop(Street road,RRTurn active,int direction){
+  float distance=float.MaxValue;
+  foreach(var turn in road.path.options){
+   if(turn.node==active.node)continue;
+   float span=(turn.enter-active.enter)*direction;
+   if(span>0&&span<95)distance=Min(distance,span-stopLines[(turn,direction)]);
+  }
+  return distance;
+ }
  void RetainExit(Crossing gate,Bot b){
   var j=b.trip;
   var output=j.bending?j.next:j.road;
@@ -138,8 +150,14 @@ sealed partial class Host {
    if(!j.bending){
     var t=Nearest(j,b.sign,out a.toGate);
     if(t==null){a.Reset(-1);continue;}
-    if(a.node!=t.node){a.Reset(t.node);a.line=stopLines[(t,b.sign)];}
+    if(a.node!=t.node){
+     a.Reset(t.node);a.line=stopLines[(t,b.sign)];a.nextStop=NextStop(j.road,t,b.sign);
+    }
     a.turning=j.node==a.node&&j.next!=null;
+    if(!a.turning&&a.nextStop<65){
+     float space=Max(1.5f,a.toGate+a.nextStop-.7f);
+     a.speedLimit=Max(4.8f,Sqrt(14*space));
+    }
    }else{
     if(a.node!=j.node){a.Reset(j.node);a.line=14;}
     a.turning=true;
@@ -181,7 +199,7 @@ sealed partial class Host {
    a.admitted=ready;
    if(ready)continue;
    float space=Max(0,a.toGate-a.line);
-   a.speedLimit=space<.09f?0:Min(space*2,Sqrt(14*space));
+   a.speedLimit=Min(a.speedLimit,space<.09f?0:Min(space*2,Sqrt(14*space)));
   }
  }
 }
