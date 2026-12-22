@@ -176,18 +176,27 @@ sealed partial class Host {
    // pose. Sampling from the centre of its eventual lane can project
    // the leading car back through a neighbour beside its rear wheel.
    // Sweep from the bumper heading into the turn instead.
-   if(s<8&&!b.passing&&b.car.speed<1.5f&&b.response.stopped>.65f){
+   bool pulling=s<8&&!b.passing&&b.car.speed<1.5f&&b.response.stopped>.65f;
+   if(pulling){
     var nose=Dir(b.car.yaw);
     if(V.Dot(nose,f)>.35f){
-     p=V.Lerp(Pos(b.car)+nose*s,p,Ease((s-1.5f)/6.5f));
-     f=Unit(V.Lerp(nose,f,Ease(s/5.5f)));
+     p=V.Lerp(Pos(b.car)+nose*s,p,Ease((s-3)/5));
+     f=Unit(V.Lerp(nose,f,Ease((s-3)/5)));
     }
    }
    if(SolidCar(p,f,spec)||FallenAt(p,f,spec.half,spec.width))return false;
    foreach(var c in nearby){
     if(c==b.car||c.parked||c.speed>2&&c.hp>0||V.DistanceSquared(Pos(c),p)>49||!Collision(c,b.car))continue;
     var other=Specs(c);
-    if(BoxesMeet(p-Pos(c),f,spec.half+.38f,spec.width+.18f,Dir(c.yaw),other.half,other.width)){b.approach.blockId=c.id;return false;}
+    if(!BoxesMeet(p-Pos(c),f,spec.half+.38f,spec.width+.18f,Dir(c.yaw),other.half,other.width))continue;
+    // Two side-by-side cars may already be closer than the normal
+    // approach buffer. At walking pace the leading one can move away
+    // along its current heading if its actual footprint stays clear.
+    if(pulling&&c.speed<.1f&&c.hp>0&&botsById.TryGetValue(c.id,out var rear)&&
+       rear.approach.node==b.approach.node&&rear.road==b.road&&b.sign==rear.sign&&
+       rear.approach.toGate>b.approach.toGate+1&&V.DistanceSquared(p,Pos(c))>V.DistanceSquared(Pos(b.car),Pos(c))&&
+       !BoxesMeet(p-Pos(c),f,spec.half,spec.width,Dir(c.yaw),other.half,other.width))continue;
+    b.approach.blockId=c.id;return false;
    }
   }
   return true;
