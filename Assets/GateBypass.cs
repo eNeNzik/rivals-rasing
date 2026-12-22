@@ -7,7 +7,11 @@ public partial class Rivals {
  // this case. Request the same exclusive slot as a turn, including lights.
  bool ApproachBlocked(Vehicle b,out float distance){
   distance=999;
-  if(b.stoppedFor<.18f||b.roadSpeed>.5f||b.passing||b.escapeTime>0||
+  // A driver who has already been granted the crossing can follow a
+  // clear route at walking pace. Do not force every follower to settle
+  // to zero before they can use the same gap.
+  bool rolling=b.gate.first==b&&b.roadSpeed>.4f&&b.roadSpeed<4.8f;
+  if(!rolling&&(b.stoppedFor<.18f||b.roadSpeed>.5f)||b.passing||b.escapeTime>0||
      b.rejoining||b.offset<1.1f||b.inEvent||Abs(b.laneAngle)>.12f)return false;
   V dir=b.trackDir,side=V.Cross(V.up,dir),p=Flat(b.position);
   var mine=Fleet[b.type];
@@ -19,7 +23,7 @@ public partial class Rivals {
    if(o.who.hp>0&&(o.who!=car||o.v.sqrMagnitude>.08f))return false;
    distance=d;
   }
-  return distance<18;
+  return distance<(rolling?12.75f:18);
  }
  // Evaluate from the stopped pose rather than the usual bend entry,
  // which can be underneath the obstacle. A fourth-order lateral bow

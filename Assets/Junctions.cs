@@ -220,7 +220,7 @@ public partial class Rivals {
   if(ready&&b.bypass){
    GatherStops(b);
    if(Flat(b.position-b.bypassPath.a).sqrMagnitude>.003f||!ArcOpen(b,b.bypassPath,0)){b.bypass=b.admitted=false;b.scanExit=0;return 0;}
-   TakeBypass(b);return 4;
+   TakeBypass(b);return Max(4,b.roadSpeed);
   }
   if(ready)return 999;
   float free=Max(0,b.toGate-b.stopLine);
