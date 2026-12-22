@@ -70,7 +70,7 @@ sealed partial class Host {
  }
  public bool ActiveMatch(int id){lock(gate)return games.ContainsKey(id);}
  public bool InWorld(int id){lock(gate)return peers.ContainsKey(id);}
- public int BurnCount(){lock(gate)return ai.Count(b=>b.car.kind==3&&b.car.hp<=0);}
+ public int BurnCount(){lock(gate)return ai.Count(b=>b.car.kind==3&&b.car.hp<=0)+StoredCars().Count(c=>c.kind==3);}
 }
 
 // No argument accepts an address. All clients and the isolated host share

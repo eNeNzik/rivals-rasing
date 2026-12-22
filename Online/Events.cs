@@ -33,7 +33,7 @@ sealed partial class Host {
  bool NextSpace(RRPath path,RRCar car,ref int cursor,out (Vector2 pos,float yaw) space){
   // A protected grid slot must still be physically empty. Skip existing
   // drivers, other events and wrecks instead of placing a car through one.
-  int last=2*(ai.Count+peers.Count+4);
+  int last=2*(ai.Count+storedCount+peers.Count+4);
   while(cursor<last){
    space=Grid(path,cursor++);
    if(Vacant(car,space.pos,Dir(space.yaw),.72f))return true;
@@ -104,7 +104,7 @@ sealed partial class Host {
    if(now<g.close)continue;
    var route=world.courses[g.id-1];
    if(!g.sealedGrid){
-    g.sealedGrid=true;
+    g.sealedGrid=true;nextStorage=0;
     RevokeInvites(g.id);
     var r=g.rules;
     if(g.players.Count==0||g.players.Count<r.minPlayers){End(g.id);continue;}

@@ -34,6 +34,7 @@ sealed partial class Host {
  V SweepDriver(Peer driver,V from,V to){
   var car=driver.car;
   if(driver.shield>Now){Place(car,to);return to;}
+  WakePath(from,to);
   // Test every accepted segment, including batched movement after TCP loss.
   int n=Math.Max(1,(int)Ceiling(V.Distance(from,to)/.6f));
   V prev=from,f=Dir(car.yaw);

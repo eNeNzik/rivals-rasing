@@ -18,8 +18,8 @@ sealed partial class Host {
  internal void CheckEarlyCrossing(int seed){
   SeedTraffic(seed);
   for(int i=0;i<cfg.tickRate*12;i++)Tick(1f/cfg.tickRate,(i+1d)/cfg.tickRate);
-  int lost=ai.Count(b=>b.car.hp<=0);
-  Console.WriteLine($"CROSSING_START seed={seed} count={ai.Count} wrecks={lost}");
+  int lost=ai.Count(b=>b.car.hp<=0)+storedCount;
+  Console.WriteLine($"CROSSING_START seed={seed} count={ai.Count+storedCount} wrecks={lost}");
   if(lost!=0)throw new Exception("Crash at the start of a clear-road traffic replay");
  }
  internal void FocusTest(){
@@ -34,19 +34,19 @@ sealed partial class Host {
  void DescribeApproach(Bot b,int tick,double now){
   var a=b.approach;var j=b.trip;var r=b.response;var c=b.car;
   var winner=a.node<0?null:junctions[a.node].first;
-  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts}"));
+  Console.WriteLine(FormattableString.Invariant($"GATE {tick} {now:F2} id={-c.id} n={a.node} road={j.road?.id}:{b.sign} dest={j.next?.id}:{j.direction} to={a.toGate:F1}/{a.line:F1} open={(a.open?1:0)} turn={(a.turning?1:0)} in={(a.inside?1:0)} first={-winner?.car.id} blocked={-a.blockId} go={(a.admitted?1:0)} age={a.wait:F1} v={c.speed:F2} lim={Min(99,b.limit):F1}/{Min(99,a.speedLimit):F1} lead={-r.leader} pass={(b.passing?1:0)} leave={-(a.node<0?null:junctions[a.node].Blocking(b))?.car.id} idle={r.stopped:F1} pos={c.x:F2},{c.z:F2} yaw={c.yaw:F1} hp={c.hp:F3} shift={b.offset:F1}/{b.lane:F1} reversals={r.attempts}"));
  }
  internal void StreetTest(int seed,int seconds,int trace,int junction){
   SeedTraffic(seed);
   int hz=cfg.tickRate,stalls=0,pass=0,changes=0,waits=0,swings=0,teleports=0,loops=0;
   double dt=1d/hz;
-  var seen=ai.ToDictionary(b=>b,b=>new Witness(b,hz));
+  var seen=ai.ToDictionary(b=>b.car.id,b=>new Witness(b,hz));
   int bornInside=ai.Count(b=>SolidCar(Pos(b.car),Dir(b.car.yaw),Specs(b.car)));
   int traces=0;
   for(int i=0;i<seconds*hz;i++){
    Tick((float)dt,(i+1)*dt);
    foreach(var b in ai){
-    var m=seen[b];var car=b.car;
+    var m=seen[b.car.id];var car=b.car;
     var p=Pos(car);float delta=Turn(car.yaw,m.yaw),travel=V.Distance(p,m.prior);
     if(!float.IsFinite(car.x+car.z+car.yaw+car.hp+car.speed+travel))throw new Exception($"Invalid car {car.id} at {i}");
     if(travel>Max(2.1f,car.speed/hz+1.6f)){
@@ -109,12 +109,12 @@ sealed partial class Host {
     m.prior=p;m.yaw=car.yaw;
    }
   }
-  foreach(var b in ai.Where(x=>x.car.hp>0&&seen[x].idle>12).OrderByDescending(x=>seen[x].idle)){
+  foreach(var b in ai.Where(x=>x.car.hp>0&&seen[x.car.id].idle>12).OrderByDescending(x=>seen[x.car.id].idle)){
    DescribeApproach(b,-1,seconds);
   }
-  NetChecks.Metric("street",new{seed,hz,seconds,ai.Count,bornInside,stalls,waits,loops,swings,teleports,
+  NetChecks.Metric("street",new{seed,hz,seconds,Count=ai.Count+storedCount,bornInside,stalls,waits,loops,swings,teleports,
    mps=seen.Values.Average(m=>m.metres)/seconds,longestStop=seen.Values.Max(m=>m.peak),
-   turns=changes,pass,stopped=ai.Count(b=>b.car.hp>0&&b.car.speed<.1f),wrecks=ai.Count(b=>b.car.hp<=0),objects=broken.Count});
+   turns=changes,pass,stopped=ai.Count(b=>b.car.hp>0&&b.car.speed<.1f),wrecks=ai.Count(b=>b.car.hp<=0)+storedCount,objects=broken.Count});
   if(teleports+loops+swings!=0)throw new Exception("Invalid motion, see street metrics");
  }
 }

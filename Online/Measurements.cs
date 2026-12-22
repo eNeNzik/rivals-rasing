@@ -51,7 +51,7 @@ sealed class Usage:IDisposable {
 sealed partial class Host {
  internal TickMeter probe;
  public void SeedTraffic(int seed){
-  lock(gate){random=new Random(seed);ai.Clear();serial=0;Spawn();}
+  lock(gate){random=new Random(seed);ai.Clear();stored.Clear();storedCount=0;nextStorage=0;serial=0;Spawn();}
  }
  public void MeasureCPU(int seed){
   SeedTraffic(seed);
@@ -69,7 +69,7 @@ sealed partial class Host {
   if(ai.Any(b=>!float.IsFinite(b.car.x+b.car.z+b.car.yaw+b.car.speed)))throw new Exception("Invalid pose");
   NetChecks.Metric("physics",new{seed,steps,tickRate=30,civilians=cfg.civilians,racers=cfg.racers,
    meanStepMs=times.Average(),p95StepMs=TickMeter.Quantile(times,.95),p99StepMs=TickMeter.Quantile(times,.99),
-   stopped=ai.Count(b=>b.car.speed<.1f),wrecks=ai.Count(b=>b.car.hp<=0),objects=broken.Count,resources});
+   stopped=ai.Count(b=>b.car.speed<.1f)+storedCount,wrecks=ai.Count(b=>b.car.hp<=0)+storedCount,objects=broken.Count,resources});
  }
  public void BeginMeasurement(){lock(gate)probe.Clear();}
  public object ReadMeasurement(){lock(gate)return probe.Summary();}

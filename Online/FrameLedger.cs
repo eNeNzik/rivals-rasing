@@ -29,6 +29,7 @@ sealed partial class Host {
    else f=new EventFrame();
    f.stamp=stamp;
    foreach(var b in h.ai)f.Add(b.car);
+   if(h.storedCount!=0)foreach(var c in h.StoredCars())f.Add(c);
    foreach(var a in h.peers.Values)f.Add(a.car);
    peakParts=Math.Max(peakParts,h.broken.Count);
    peakActive=Math.Max(peakActive,h.movingParts.Count);
@@ -71,7 +72,7 @@ sealed partial class Host {
   lock(gate){
    return new{ledger.snapshots,ledger.replicas,ledger.common,ledger.entries,ledger.delayed,ledger.maxError,
     ledger.peakCars,ledger.peakParts,ledger.peakActive,peers=peers.Count,races=games.Count,
-    ai=ai.Count,wrecks=ai.Count(b=>b.car.hp<=0),awake=movingParts.Count,sleeping=broken.Count-movingParts.Count,
+    ai=ai.Count+storedCount,wrecks=ai.Count(b=>b.car.hp<=0)+storedCount,storedCount,awake=movingParts.Count,sleeping=broken.Count-movingParts.Count,
     records=store.users.Count,workingSet=Environment.WorkingSet,liveBytes=GC.GetTotalMemory(false),
     allocated=GC.GetTotalAllocatedBytes(false),gc0=GC.CollectionCount(0),gc2=GC.CollectionCount(2)};
   }

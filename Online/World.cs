@@ -24,7 +24,7 @@ sealed partial class Host {
 
  readonly Dictionary<(int,int),List<RRPoint>> solids=new();
  readonly Dictionary<(int,int),double> impacts=new();
- IEnumerable<RRCar> Cars()=>peers.Values.Where(a=>a.driving).Select(a=>a.car).Concat(ai.Select(b=>b.car));
+ IEnumerable<RRCar> Cars()=>peers.Values.Where(a=>a.driving).Select(a=>a.car).Concat(ai.Select(b=>b.car)).Concat(StoredCars());
  static (int,int) Cell(V p)=>((int)Floor(p.X/32),(int)Floor(p.Y/32));
  List<RRPoint> Obstacles(V p)=>solids.GetValueOrDefault(Cell(p))??empty;
  static readonly List<RRPoint> empty=new();
@@ -73,9 +73,15 @@ sealed partial class Host {
   foreach(var a in peers.Values)if(a.driving&&Occupied(a.car))return false;
   foreach(var b in ai)if(Occupied(b.car))return false;
   foreach(var b in pendingWrecks)if(Occupied(b.car))return false;
+  if(storedCount!=0){
+   var (x,y)=ViewCell(p);
+   for(int i=x-1;i<=x+1;i++)for(int j=y-1;j<=y+1;j++)
+    if(stored.TryGetValue((i,j),out var cars))foreach(var c in cars)if(Occupied(c))return false;
+  }
   return true;
  }
  void Spawn(){
+  nextStorage=0;
   // Configuration changes keep all active drivers, competitors and
   // wrecks. Only surplus traffic leaves, beyond every observer's range.
   int civilians=0,racers=0;
@@ -139,6 +145,7 @@ sealed partial class Host {
   // Surplus entrants keep driving until outside every client's view.
   ai.RemoveAll(b=>b.car.hp>0&&b.retireAfter>0&&t>=b.retireAfter&&
    !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
+  StoreWrecks(t);
   var cars=Collect();
   SignalPass(cars,dt);
   // Even at a low server tick rate, no bot can skip the width of a car.
@@ -166,6 +173,7 @@ sealed partial class Host {
   foreach(var a in peers.Values){
    SendChanges(a,t);
    var frame=frameBatch.Build(a,t,Mask(a),Cool(a),cfg.weather,CanAdmin(a),cfg.friends);
+   ShowStored(a);
    var update=a.bodies.Delta();
    if(update.Bytes!=null)a.link.Enqueue(update);
    a.link.Enqueue(frame);
