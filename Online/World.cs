@@ -100,8 +100,8 @@ sealed partial class Host {
    if(!surplus)b.retireAfter=0;
    else if(b.retireAfter==0)b.retireAfter=Now+.01;
   }
-  queuedCivilians=Max(0,cfg.civilians-civilians);
-  queuedRacers=Max(0,cfg.racers-racers);
+  queuedCivilians=Math.Max(0,cfg.civilians-civilians);
+  queuedRacers=Math.Max(0,cfg.racers-racers);
   if(startup)PlaceTraffic(1024,0);
  }
  void PlaceTraffic(int budget,double time){

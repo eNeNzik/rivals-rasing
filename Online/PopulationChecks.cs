@@ -225,6 +225,7 @@ static partial class NetChecks{
   h.TurnoverCheck();
   h.ReleaseGrid(Argument(args,"--tick",30,10,90));
   using var large=new Host(new Options{bind="127.0.0.1",port=0,civilians=375,racers=150,emptyServer="always"});
+  large.SeedTraffic(Argument(args,"--seed",93615,0,int.MaxValue-50));
   large.CheckPopulationTargets();
   Console.WriteLine("POPULATION_PASS");
  }
