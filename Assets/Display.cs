@@ -49,7 +49,11 @@ public partial class Rivals {
   if(settings){Options();return;}
   if(paused){Overlay();return;}
   if(!driving){Menu();return;}
-  if(arrivalTime>0){RaceSignals();return;}
+  if(arrivalTime>0){
+   RaceSignals();
+   if(online&&ActionButton(1346,14,210,42,Cross,T("Скасувати","Cancel")+(hints?"  "+BindName(KeyCode.F6):"")))CancelRace();
+   return;
+  }
   Hud();RaceSignals();
  }
  void Menu(){

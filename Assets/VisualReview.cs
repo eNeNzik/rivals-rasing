@@ -103,7 +103,8 @@ public partial class Rivals {
   bots=traffic=false;freeLimit=civilLimit=0;quality=range=2;
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
-  if(ReviewOption("-rrferro"))yield return CheckFerrovia();
+  if(ReviewOption("-rrtowns"))yield return CheckTowns();
+  else if(ReviewOption("-rrferro"))yield return CheckFerrovia();
   else if(ReviewOption("-rrprediction"))yield return CheckPrediction();
   else if(ReviewOption("-rrwet"))yield return ReviewRain();
   else if(ReviewOption("-rrnight"))yield return ReviewLamps();

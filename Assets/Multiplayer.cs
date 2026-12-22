@@ -89,7 +89,7 @@ public partial class Rivals {
   System.Threading.Tasks.Task.Run(()=>{try{if(!link.process.WaitForExit(1800))link.process.Kill();link.process.Dispose();}catch{}});
  }
  void Disconnect(string reason=""){
-  SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
+  ResetApproach();SaveClaim();CloseLink();netPage=0;netPassword=recovery=typing=inputText="";netPin="";netStatus=reason;invitation=pendingJump=null;
   netFade=netFadeIn=netWait=resetHold=resetCool=0;netHold=netPark=netWaiting=noBoost=false;
   clientLayers=0;trafficInReach.Clear();localGhost=false;lastSoundAt=-1;nextImpactReport=0;
   banking=false;drawResidual=V.zero;yawResidual=0;gridRetry=-1;chordUsed=false;
@@ -188,7 +188,7 @@ public partial class Rivals {
    case "jump":
     if(wrecked||p.epoch<=epoch||!float.IsFinite(p.x+p.z+p.yaw)||Abs(p.x)>13000||Abs(p.z)>11000)return;
     epoch=p.epoch;netHold=false;resetHold=0;gridRetry=-1;
-    if(p.text=="grid"){pendingJump=p;netFade=now+.4f;invitation=null;inviteHold=0;netWaiting=true;paused=mapOpen=settings=false;}
+    if(p.text=="grid"){ResetApproach();pendingJump=p;netFade=now+.4f;invitation=null;inviteHold=0;netWaiting=true;paused=mapOpen=settings=false;}
     else ApplyJump(p);
     break;
    case "hit":
@@ -225,12 +225,13 @@ public partial class Rivals {
     raceClockStamp=now;
     if(netWait==0&&p.amount>0){queueAt=now;queueSpan=p.amount;}
     netWait=Max(0,p.amount);netWaiting=p.sec<0;noBoost=!p.flag;
-    countdown=netWait>0?0:Max(0,-p.sec);elapsed=Max(0,p.sec);rank=p.rank;onlineCount=p.k;
+    countdown=netWait>0?0:Max(0,-p.sec);GridClock(p);elapsed=Max(0,p.sec);rank=p.rank;onlineCount=p.k;
     if(p.gate>checkpoint&&p.gate<=Current.gates){PulseGate();checkpoint=p.gate;NextGate();}
     break;
    case "cancel":{
     if(p.n!=active+1||!racing&&pendingJump==null)break;
     if(pendingJump!=null){ApplyJump(pendingJump);pendingJump=null;netFadeIn=now+.25f;}
+    LeaveGrid(p);
     bool expired=p.flag&&racing&&p.n==active+1&&Current.seconds>0;
     if(!expired&&p.sec>0&&float.IsFinite(p.sec)){
      gridRetry=active;retryOrigin=loc;retryEnd=now+Min(15,p.sec);
@@ -281,7 +282,7 @@ public partial class Rivals {
   // the fade. Use the course included in the authoritative placement.
   if(p.race>0&&p.race<=meets.Length)active=p.race-1;
   checkpoint=1;racing=true;NextGate();
-  Grid(false,Clamp(p.k*.1f,0,Current.distance[Current.Gate(1)]));
+  stripeDecimetres=p.k;Grid(false,Clamp(p.k*.1f,0,Current.distance[Current.Gate(1)]));
   netWaiting=true;
  }
  void ApplyJump(RRPacket p){
@@ -303,7 +304,7 @@ public partial class Rivals {
   if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));
  }
  void ExitOnlineRace(){
-  racing=paused=mapOpen=netWaiting=noBoost=false;countdown=netWait=0;pendingJump=null;
+  ResetApproach();racing=paused=mapOpen=netWaiting=noBoost=false;countdown=netWait=0;pendingJump=null;
   ClearStart();NextGate();FindSites();siteHold=0;
  }
  void SendShop(string action,int k=0,int v=0)=>SendNet(new RRPacket{op="shop",text=action,n=selected,k=k,v=v});
@@ -328,7 +329,7 @@ public partial class Rivals {
   trafficInReach.Clear();localGhost=false;
   visibleIds.Clear();int built=0;
   foreach(var c in netCars){
-   if(c.id==userId){localGhost=c.ghost;continue;}
+   if(c.id==userId){localGhost=c.ghost;FollowGrid(c,dt);continue;}
    if(c.parked||c.model<0||c.model>=(c.kind==1?civilianNames.Length:Fleet.Length)||!float.IsFinite(c.x+c.z+c.yaw+c.speed+c.hp+c.steering+c.drift)||Flat(XZ(c.x,c.z)-loc).sqrMagnitude>760*760)continue;
    if(!historyByCar.TryGetValue(c.id,out var buffer))continue;
    visibleIds.Add(c.id);

@@ -4,7 +4,7 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 using U=UnityEngine.Vector2;
 public partial class Rivals {
- const float Arrival=5.25f;
+ const float Arrival=RRGrid.Duration;
  int cameraFollow=50;
  float arrivalTime,goFlash,gateAmount,orbitOffset,viewY,eyeAim;
  bool chaseReady,nitroLock;
@@ -17,15 +17,18 @@ public partial class Rivals {
  void Grid(bool cinematic,float lineMetres=0){
   ClearStart();chaseReady=false;
   startingGrid.SetActive(true);
-  var p=EventPoint(lineMetres>0?lineMetres:rivals.Count>0?22:4,0,out Q q);
-  startingGrid.transform.SetPositionAndRotation(p,q);
+  PositionStripe(lineMetres>0?lineMetres:rivals.Count>0?22:4);
   if(echo)echo.SetActive(false);pulse=0;gateAmount=0;
-#if !RR_BOT
-  startTile.Fit(this,Current.WidthAt(lineMetres>0?lineMetres:4)-.21f,2.03f);
-#endif
   cameraMode=0;boost=false;resetHold=0;
   if(!cinematic||rivals.Count==0)return;
   jetLevel=0;shake=0;arrivalTime=Arrival;countdown=0;AssembleGrid();PullUp(0);
+ }
+ void PositionStripe(float metres){
+  var p=EventPoint(metres,0,out Q q);
+  startingGrid.transform.SetPositionAndRotation(p,q);
+#if !RR_BOT
+  startTile.Fit(this,Current.WidthAt(metres)-.21f,2.03f);
+#endif
  }
  float CornerOffset(){
   // Follow changes only the chase camera's yaw. The midpoint retains the original 17° swing.

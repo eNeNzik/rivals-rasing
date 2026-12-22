@@ -12,7 +12,7 @@ public partial class Rivals {
   netCars=frame.cars??Array.Empty<RRCar>();
   visibleIds.Clear();
   foreach(var car in netCars){
-   if(car.id==userId||car.parked||!float.IsFinite(car.x+car.z+car.yaw+car.speed))continue;
+   if(car.id==userId&&!netWaiting||car.parked||!float.IsFinite(car.x+car.z+car.yaw+car.speed))continue;
    visibleIds.Add(car.id);
    if(!historyByCar.TryGetValue(car.id,out var buffer))historyByCar[car.id]=buffer=new TrailBuffer();
    buffer.Add(car,frame.stamp,playback.cursor);

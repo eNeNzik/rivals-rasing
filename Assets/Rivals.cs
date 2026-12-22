@@ -255,7 +255,7 @@ public partial class Rivals : MonoBehaviour {
   float dt=Min(Time.deltaTime,.2f);tipTime-=dt;AdvanceLoose(dt);if(!racing)FindSites();
   if(finished&&(resultTime-=dt)<=0)finished=false;
   if(!testing&&racing&&Tap(KeyCode.F6)){CancelRace();return;}
-  if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(0,0,dt);return;}
+  if(online&&(netWaiting||netPark||pendingJump!=null)){MotorSound(onlineApproach?actual:0,onlineApproach&&brakeLevel==0?.31f:0,dt);return;}
   if(!testing){
    if(racing&&!online&&Tap(KeyCode.F5)){Race();return;}
    if(arrivalTime<=0&&Tap(KeyCode.C)){cameraMode=(cameraMode+1)%3;lookYaw=angle+180;}
