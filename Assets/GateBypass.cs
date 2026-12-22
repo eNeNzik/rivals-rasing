@@ -7,7 +7,7 @@ public partial class Rivals {
  // this case. Request the same exclusive slot as a turn, including lights.
  bool ApproachBlocked(Vehicle b,out float distance){
   distance=999;
-  if(b.stoppedFor<.27f||b.roadSpeed>1.35f||b.passing||b.escapeTime>0||
+  if(b.stoppedFor<.18f||b.roadSpeed>.5f||b.passing||b.escapeTime>0||
      b.rejoining||b.offset<1.1f||b.inEvent||Abs(b.laneAngle)>.12f)return false;
   V dir=b.trackDir,side=V.Cross(V.up,dir),p=Flat(b.position);
   var mine=Fleet[b.type];

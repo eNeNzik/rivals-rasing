@@ -121,6 +121,7 @@ public partial class Rivals {
   if(b.junction.route==b.roam&&b.junction.sign==b.sign&&!b.cornering)return 999;
   float bend=b.civil?6.1f:8.35f;
   if(b.junction.route==b.roam&&!b.bypass)bend=3.5f;
+  if(b.bypass)bend+=.7f;
   if(!b.cornering)return Sqrt(bend*bend+11*b.turnDistance);
   // Slow for the tightest part of the upcoming arc. The required yaw
   // rate is v * curvature, so the chassis can always follow the wheels.

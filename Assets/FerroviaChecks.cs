@@ -45,6 +45,7 @@ public partial class Rivals {
    if(trial>0)File(97,1,15.7f,4);
    if(trial>1)File(41,-1,15.3f,4);
    var passed=new HashSet<int>();
+   bool record=ReviewOption("-rrtrafficfilm")&&trial==6;
    int elapsedSteps=0;
    var old=new V[queue.Count];
    for(int k=0;k<2000;k++){
@@ -63,6 +64,11 @@ public partial class Rivals {
     if((trial==0||trial==6)&&(k==0||k==42||k==98||k==244||k==776||k==1256)){
      FrameAt(Ground(centre+XZ(-9,24),12),Ground(centre+XZ(20,-3),1),49);
      ReviewCapture("t"+trial+"flows"+k);
+    }
+    if(record&&k>=100&&k<475){
+     float u=(k-100)/375f;
+     FrameAt(Ground(centre+XZ(4+u*13,-14),7.6f-u*3.18f),Ground(centre+XZ(13+u*3,3),1),50);
+     ReviewCapture((k-100).ToString("D4"),true,false);
     }
     if(k%200==0)yield return null;
     if(passed.Count==queue.Count)break;
