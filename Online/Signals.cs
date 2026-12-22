@@ -3,13 +3,13 @@ using V=System.Numerics.Vector2;
 
 sealed partial class Host {
  sealed class Approach {
-  public int node=-1,blockId;
+  public int node=-1,blockId,partner;
   public float toGate,line,wait,scan,held,retry,nextStop,reroute;
   public bool turning,open,admitted,inside,linked;
   public float sharedLength;
   public float speedLimit=float.MaxValue;
   public void Reset(int id){
-   node=id;blockId=0;linked=false;sharedLength=0;wait=scan=held=retry=reroute=0;open=admitted=turning=inside=false;
+   node=id;blockId=partner=0;linked=false;sharedLength=0;wait=scan=held=retry=reroute=0;open=admitted=turning=inside=false;
   }
  }
  readonly record struct Throat(Street incoming,int sign);
@@ -307,7 +307,25 @@ sealed partial class Host {
    if(a.node<0||a.inside||a.toGate>a.line+52)continue;
    var first=junctions[a.node].first;
    bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road&&first.approach.node==a.node;
-   bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&junctions[a.node].Blocking(b)==null;
+   bool clear=a.open&&a.retry<=0&&junctions[a.node].Blocking(b)==null;
+   // A long approach can take several seconds to reach the turning
+   // point. Share that time with one waiting follower from the same
+   // lane, but only after the leader has moved and both paths are open.
+   // Turning leaders have exclusive use of the junction. No opposing
+   // straight-through privilege applies while such a pair is entering.
+   if(clear&&first!=null&&first!=b&&first.approach.turning&&first.approach.node==a.node&&
+      first.road==b.road&&first.sign==b.sign&&!first.passing&&!b.passing&&
+      first.car.speed>2&&first.approach.inside&&a.toGate<=a.line+10&&
+      (a.partner==first.car.id||a.partner==0&&first.approach.partner==0&&a.wait>1.2f)){
+    float gap=a.toGate-first.approach.toGate;
+    if(gap>6.9f&&gap<16&&Abs(b.offset-first.offset)<1.25f){
+     if(a.partner!=0||b.response.leader==first.car.id){
+      first.approach.partner=b.car.id;a.partner=first.car.id;
+      compatible=true;
+     }
+    }
+   }
+   bool ready=clear&&(first==b||compatible);
    a.held=ready&&b.car.speed<.25f?a.held+dt:0;
    if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
    a.admitted=ready;
