@@ -32,6 +32,12 @@ public partial class Rivals{
   }GL.End();
  }
  void PaintScreen(Camera camera){
+#if !RR_BOT
+  if(grading&&grading.enabled)return;
+#endif
+  PaintOverlay(camera);
+ }
+ void PaintOverlay(Camera camera){
   if(camera!=cam||testing&& !frame)return;
   if(!face)InitUI();
   float sx=cam.pixelWidth/1600f, sy=cam.pixelHeight/900f,scale=Min(sx,sy);

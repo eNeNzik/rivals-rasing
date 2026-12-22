@@ -59,8 +59,8 @@ Shader "Valdoria/Regional terrain" {
     float3 moorSample=tex2D(_Heather,rotateGround(uv*.028)).rgb;
     float mult=dot(sodSample,float3(1.06,1.52,.1))+.114;
     mult=lerp(mult,moorSample.g*2.1+.19,.35+smoothstep(55,310,dist)*.53);
-    float3 fresh=lerp(float3(.235,.347,.171),float3(.525,.58,.264),broad.y*.62+macro.r*.17+speck*.21);
-    float3 sod=lerp(fresh,float3(.659,.566,.313),dry*.59);
+    float3 fresh=lerp(float3(.232,.344,.161),float3(.499,.603,.307),broad.y*.62+macro.r*.17+speck*.21);
+    float3 sod=lerp(fresh,float3(.659,.566,.313),dry*.437);
     sod=lerp(sod,float3(.274,.356,.221),smoothstep(103,217,alt)*.58);
     float3 grass=sod*mult*(.74+.25*broad.g+.19*macro.a+.11*speck);
     float stone=smoothstep(.37,.86,slope+max(0,alt-146)*.0067);
@@ -127,7 +127,7 @@ Shader "Valdoria/Regional terrain" {
      float2 spinUV=rotateGround(q*.0737);
      float3 chips=tex2D(_RoadTex,rockUV).rgb;
      float3 old=tex2D(_Second,spinUV).rgb;
-     float3 mixTone=chips*float3(.877,.928,.996);
+     float3 mixTone=chips*float3(.862,.935,1.032);
      float grain=chips.g-.34;
      float4 film=rrNoise(q*.357+macro.gr);
      float weathered=smoothstep(.29,.78,macro.b*.51+broad.a*.49);
@@ -177,13 +177,19 @@ Shader "Valdoria/Regional terrain" {
       pavement*=lerp(1,.84+.213*fine.r,road);
       rough=lerp(rough,fine.g-.088,road);
      }
-     float pool=smoothstep(.42,.613,film.a*.37+macro.x*.34+film.y*.13+broad.r*.16-.057*grooves+.034*grain);
-     water=_Rain*(.137+.82*pool)*street*(1-.39*unsealed);
-     n=normalize(n+float3(roadFine.x,0,roadFine.y)*road*.31*(1-.93*water));
-     pavement*=1-_Rain*(.24+water*.184);
+     float pool=0;
+     if(_Rain>.01){
+      float2 bank=rrNoise(q*1.43).ba;
+      float channel=rrNoise(rotateGround(q)*float2(.45,8.3)).b;
+      float poolField=film.a*.25+macro.x*.22+film.y*.13+broad.r*.12+bank.x*.129+bank.y*.086+channel*.065;
+      pool=smoothstep(.547,.599,poolField-.056*grooves+.063*grain);
+     }
+     water=_Rain*(.306+.65*pool)*street*(1-.39*unsealed);
+     n=normalize(n+float3(roadFine.x,0,roadFine.y)*road*.5*(1-.88*water));
+     pavement*=1-_Rain*(.22+water*.143);
      rough=lerp(rough,.091,water);
      albedo=lerp(albedo,pavement,street);
-     reflectivity=street*(.151+_Rain*.29+water*1.13)*(1-unsealed*.65);
+     reflectivity=street*(.151+_Rain*.38+water*.42)*(1-unsealed*.65);
     }
     #else
     albedo=natural(p,n,macro,broad,dist);
@@ -204,8 +210,8 @@ Shader "Valdoria/Regional terrain" {
        r.xz+=rad*.16*ripple*water;
       }
       float3 env=rrReflection(normalize(r),rough*.86+.09);
-      float fresnel=.047+.58*rr5(1-saturate(dot(v,n)));
-      color+=rrSquare(env)*fresnel*reflectivity*(.23+.77*water);
+      float fresnel=.041+.42*rr5(1-saturate(dot(v,n)));
+      color+=rrSquare(env)*fresnel*reflectivity*(.22+.55*water);
      }
     }
     float3 result=rrGamma(color);

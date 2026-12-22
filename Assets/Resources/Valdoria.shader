@@ -160,7 +160,7 @@ Shader "Valdoria/Paint" {
       float id=rrHash(floor(float2((i.world.x+i.world.z)/2.7,i.world.y/3.0)));
       lit*=smoothstep(.173,.49,id);emission=lerp(float3(.765,.877,1),float3(1,.778,.467),id);
      }
-     if(_Glow==3)emission*=.57+_Lamp*.91+_RRClimate.x*.31;
+     if(_Glow==3)emission*=.83+_Lamp*.48+_RRClimate.x*.22;
      color=lerp(color,rrSquare(emission),lit);
     }
     return float4(rrFog(rrTone(rrGamma(color)),v,dist),1);

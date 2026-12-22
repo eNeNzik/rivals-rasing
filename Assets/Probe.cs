@@ -41,6 +41,7 @@ public partial class Rivals{
  }
  IEnumerator Probe(){
   Application.logMessageReceived+=(msg,trace,type)=>{if(type==LogType.Exception)Application.Quit(3);};
+  if(ReviewOption("-rrvisual")){yield return Review();yield break;}
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrbench")>=0){yield return MeasureClient();yield break;}
   string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../Tests"));
   Directory.CreateDirectory(dir);
@@ -54,7 +55,7 @@ public partial class Rivals{
    else for(float age=0;age<.32f;age+=Time.unscaledDeltaTime){
     MoveWreck(burningVehicle,Mathf.Min(.05f,Time.deltaTime),Vector3.right,Vector3.back);yield return null;
    }
-   frame=RenderTexture.GetTemporary(width,720,24);cam.targetTexture=frame;cam.Render();cam.targetTexture=null; yield return null;
+   frame=RenderTexture.GetTemporary(width,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,Mathf.Max(1,QualitySettings.antiAliasing));cam.targetTexture=frame;cam.Render();cam.targetTexture=null; yield return null;
    yield return new WaitForEndOfFrame();
    var prev=RenderTexture.active;RenderTexture.active=frame;var tex=new Texture2D(width,720,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,width,720),0,0);tex.Apply();RenderTexture.active=prev;cam.targetTexture=null;RenderTexture.ReleaseTemporary(frame);frame=null;
    File.WriteAllBytes(Path.Combine(dir,name+".png"),tex.EncodeToPNG());Destroy(tex);

@@ -34,8 +34,9 @@ float3 rrFog(float3 scene,float3 view,float dist){
 }
 float3 rrReflection(float3 dir,float roughness){
  float3 sky=lerp(float3(.18,.20,.21)*_RRSkyLight.rgb,rrSky(max(.19,dir.y)),smoothstep(-.06,.08,dir.y));
- if(_PaintProbe>.5)return texCUBElod(_EnvRoad,float4(dir,roughness*6)).rgb;
- return sky;
+ float3 result=sky;
+ if(_PaintProbe>.5)result=texCUBElod(_EnvRoad,float4(dir,roughness*6)).rgb;
+ return result;
 }
 float3 rrIrradiance(float3 n,float3 l,float s){
  float h=n.y*.5+.5;
