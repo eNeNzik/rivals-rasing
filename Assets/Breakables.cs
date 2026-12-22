@@ -68,6 +68,12 @@ public partial class Rivals {
    last+=V.forward*.45f;
    Piece("293743",last-U(.08f),last+U(.08f),.52f,false,1.48f);
    Piece("FFF3D6",last-U(.15f),last-U(.08f),.41f,false,1.2f);
+  }else if(key=="bend"){
+   Piece("7A8688",U(-.152f),U(1.968f),.104f);
+   Piece("EAECDE",U(1.316f),U(2.389f),1.134f,false,.096f);
+   Piece("222930",U(1.365f),U(2.34f),1.04f,false,.139f);
+   for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)
+    Piece("FFCE34",new V(-.227f,1.851f+j*.369f,s*.087f),new V(.252f,1.851f,s*.087f),.169f,false,.029f);
   }else if(key=="marker"){
    Piece("F9F9E7",U(-.12f),U(.92f),.18f,false);
    Piece("282D36",U(.66f),U(.99f),.2f,false);

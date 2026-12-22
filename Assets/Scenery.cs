@@ -101,7 +101,7 @@ public partial class Rivals{
    for(int k=0;k<8;k++)Tree(q+XZ(R.Range(-40,40),R.Range(-40,40)),R.Range(8,19),false);
   }
   Viewpoint();Flush();foreach(var rt in routes)if(rt.id<35)Verge(rt);Flush();Districts();Coast();FuelStops();
-  Aerodrome();Quarry();Transit();Villages();Agriculture();Courtyards();Panoramas();
+  Aerodrome();Quarry();Transit();Villages();Agriculture();Courtyards();Panoramas();HighwayEdges();
 #if !RR_BOT
   FlushStreets();Flyways();
 #endif
