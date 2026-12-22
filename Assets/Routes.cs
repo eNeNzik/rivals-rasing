@@ -85,7 +85,7 @@ public partial class Rivals {
   var path=new List<V>();
   for(int i=0;i<controls.Length-1;i++){
    V a=controls[Max(0,i-1)],b=controls[i],c=controls[i+1],d=controls[Min(i+2,controls.Length-1)];
-   int n=CeilToInt((b-c).magnitude/3.9f);
+   int n=CeilToInt(Flat(b-c).magnitude/3.9f);
    for(int k=0;k<n;k++){
     float u=(float)k/n;
     path.Add(Ground(.5f*(2*b+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u)));
