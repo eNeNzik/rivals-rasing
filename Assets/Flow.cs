@@ -73,15 +73,7 @@ public partial class Rivals {
   if(racing){
    if(!online&&ActionButton(42,151,191,42,Retry,T("Заново","Restart")+(hints?"  "+BindName(KeyCode.F5):"")))Race();
    if(ActionButton(243,151,212,42,Cross,T("Скасувати","Cancel")+(hints?"  "+BindName(KeyCode.F6):"")))CancelRace();
-  }else if(finished){
-   float x=1130+475*(1-SmoothStep(0,1,Min(6-resultTime,resultTime)*4));
-   Slab(x,151,423,170,Ink);Slab(x,151,10,170,passed?Mint:Fire);
-   Icon(passed?Flag:Watch,x+48,195,32,passed?Mint:Fire);
-   Label(x+78,167,310,50,Current.name+(Current.seconds>0?"":"    P"+rank),25,White,true);
-   Label(x+34,214,350,45,Clock(finishTime)+"    +"+award+" CR",23,Gold,true);
-   Label(x+35,260,370,43,resultNote!=""?resultNote:T("Фініш","Finish"),18,Mint,true);
-   Fill(x+18,315,391*resultTime/6,3,Ice);
-  }
+  }else if(finished&&draw)FinishCard();
   if(resetVisible>0){
    U p=new U(800,814+131*Pow(1-resetVisible,3));Icon(Ball,p.x,p.y,73,Ink);
    float u=resetCool>0?resetCool/5:resetHold/3;

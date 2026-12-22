@@ -107,11 +107,11 @@ sealed partial class Host {
   Jump(a,pt.X,pt.Y,yaw,"grid");a.entryEpoch=a.epoch;
   a.Send(new(){op="grid",n=n,rank=g.players.Count,sec=(float)(g.start-Now),flag=g.rules.allowNitro});
  }
- void Cancel(Peer a,bool notify,bool finished=false){
+ void Cancel(Peer a,bool notify,bool finished=false,bool expired=false){
   if(a.car.race==0)return;
   int n=a.car.race;
   a.car.race=0;a.hold=-1;
-  if(notify){Log($"race cancel player=#{a.p.id}");a.Send(new(){op="cancel"});}
+  if(notify){Log($"race cancel player=#{a.p.id}");a.Send(new(){op="cancel",flag=expired,n=n});}
   if(!games.TryGetValue(n,out var g))return;
   g.players.Remove(a.p.id);
   // A normal finish keeps the field running. A withdrawal by the last
@@ -125,9 +125,9 @@ sealed partial class Host {
    a.Send(new(){op="revoke",n=n});
   }
  }
- void End(int n){
+ void End(int n,bool expired=false){
   if(!games.Remove(n,out var g))return;
-  foreach(var id in g.players)Cancel(peers[id],true);
+  foreach(var id in g.players)Cancel(peers[id],true,expired:expired);
   RevokeInvites(n);
   int released=0;
   foreach(var b in ai)if(b.course==n){FreeDrive(b);released++;}
@@ -182,7 +182,9 @@ sealed partial class Host {
       car=entrant});
     }
    }
-   if(now>g.start+(route.deadline>0?route.deadline:Max(900,streets[route].length/12))||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);
+   bool expired=route.deadline>0&&now>g.start+route.deadline;
+   if(expired||route.deadline<=0&&now>g.start+Max(900,streets[route].length/12)||
+      g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id,expired);
   }
  }
  static bool ThroughGate(RRCar car,RRPath path,int number,Vector2 before,Vector2 after){
@@ -199,6 +201,7 @@ sealed partial class Host {
  }
  void CheckGate(Peer a,Vector2 before,Vector2 after){
   var g=games[a.car.race];var r=world.courses[g.id-1];
+  if(r.deadline>0&&Now>g.start+r.deadline){End(g.id,true);return;}
   if(!ThroughGate(a.car,r,a.gate,before,after))return;
   if(++a.gate<r.gates.Length)return;
   int rank=++g.finished;

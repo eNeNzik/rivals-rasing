@@ -145,7 +145,10 @@ public partial class Rivals {
    if(ActionButton(538,637,524,62,Depot,AtStart?T("Зберегти в гаражі","Bank at garage"):T("У гараж без заробітку","Leave without earnings"),false,null,!AtStart)){EnterDepot(AtStart);}
   }
  }
- string Clock(float t)=>((int)t/60).ToString("00")+":"+(t%60).ToString("00.00");
+ string Clock(float t){
+  int value=RoundToInt(Clamp(t,0,86400)*100);
+  return (value/6000).ToString("00")+":"+((value%6000)*.01f).ToString("00.00");
+ }
  void Speedometer(){
   U center=new U(1412,733);
   Icon(Ball,center.x,center.y,298,C(0x050D18,.92f));
@@ -169,14 +172,9 @@ public partial class Rivals {
  }
  void Hud(){
   DriverUI();
-  Slab(37,36,417,101,Ink);Slab(37,36,24,101,Fire,15);
-  if(racing){
-   Icon(Glyph(active),91,70,33,Status(active));RaceText(121,44,167,46,Current.name,21,White);
-   Label(289,43,136,47,Clock(Current.seconds>0?Max(0,Current.seconds-elapsed):elapsed),22,Current.seconds>0?Gold:Ice,true,Rt);
-   Label(77,89,157,31,Current.seconds>0?T("НА ЧАС","TIME TRIAL"):T("МІСЦЕ   ","POS   ")+rank+" / "+(online?onlineCount:rivals.Count+1),17,White,true);
-   Label(232,89,180,31,T("ТОЧКА   ","POINT   ")+checkpoint+" / "+Current.gates,17,Muted,true,Rt);
-   for(int j=0;j<Current.gates;j++)Fill(68+j*342f/Current.gates,126,342f/Current.gates-2,4,j<checkpoint-1?Ice:j==checkpoint-1?White:Line);
-  }else{
+  if(racing){if(draw)RacePanel();}
+  else{
+   Slab(37,36,417,101,Ink);Slab(37,36,24,101,Fire,15);
    Icon(RoadIcon,94,70,32,Ice);RaceText(126,42,285,51,T("ВІЛЬНА ЇЗДА","FREE DRIVE"),23,White);
    Label(82,90,312,31,T("У гаражі   ","Banked   ")+RoundToInt(bank)+" CR",19,Muted,true);
   }

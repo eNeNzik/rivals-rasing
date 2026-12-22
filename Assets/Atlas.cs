@@ -193,13 +193,7 @@ public partial class Rivals{
   Icon(Fold,x+w-21,y+h+20,22,Muted);
  }
  void Guide(){
-  if(racing){
-   V delta=Goal-loc;
-   float a=V.SignedAngle(Q.Euler(0,angle,0)*V.forward,Flat(delta),V.up);
-   Slab(678,38,244,64,Ink);Icon(Arrow,722,70,34,Ice,a);
-   RaceText(744,38,145,63,Distance(delta.magnitude),30,White,M);
-   return;
-  }
+  if(racing){if(draw)StageCompass();return;}
   if(marked>=meets.Length&&nearGarage==marked-meets.Length&&Flat(loc-Destination(marked)).sqrMagnitude<12*12)marked=-1;
   RefreshGuide();
   int i=nearGarage>=0?nearGarage+meets.Length:nearMeet;

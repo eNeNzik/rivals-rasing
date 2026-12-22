@@ -2,6 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
+using U=UnityEngine.Vector2;
 public partial class Rivals {
  const float Arrival=5.25f;
  int cameraFollow=50;
@@ -102,36 +103,83 @@ public partial class Rivals {
   circle.Set(markStamp,gateAmount);
 #endif
  }
+ void OpeningTitles(){
+  float a=SmoothStep(0,1,Min(Arrival-arrivalTime,arrivalTime)*2.8f);
+  float edge=68*a;
+  Fill(-1800,-1800,5200,1800+edge,Deep);
+  Fill(-1800,900-edge,5200,1800+edge,Deep);
+  float x=62-84*(1-a);
+  Color type=Status(active);
+  Slab(x-3,840,64,50,Alpha(type,a),8);
+  Icon(Glyph(active),x+30,865,31,Alpha(Deep,a));
+  RaceText(x+82,833,494,60,Current.name.ToUpperInvariant(),34,Alpha(White,a));
+  Label(892,840,419,49,FormatMeet(active),23,Alpha(type,a),true,Rt);
+  Fill(1341,852,2,26,Alpha(Muted,a));
+  RaceText(1367,839,153,51,Distance(Current.Length),26,Alpha(White,a),Rt);
+  Fill(63,896,1474*(1-arrivalTime/Arrival),4,Alpha(type,a));
+ }
+ void StartLights(){
+  float left=RemainingLights;
+  int n=CeilToInt(left);
+  float age=n-left;
+  bool green=goFlash>0&&left<=0;
+  float t=green?Clamp01(1-goFlash/1.12f):0;
+  float lift=green?SmoothStep(0,1,(t-.49f)*1.98f):0;
+  float a=1-lift;
+  if(a<=0)return;
+  float spring=1-SmoothStep(0,1,(green?t*6:age*3.47f));
+  float y=Lerp(202,163,lift);
+  float width=green?Lerp(284,354,spring):232;
+  Color light=green?Mint:Fire;
+  float x=800-width*.5f;
+  Slab(x-2,y-44,width+4,104,Alpha(Deep,a*.968f),16);
+  Slab(x+13,y-40,width-17,89,Alpha(Slate,a*.94f),14);
+  Slab(x-2,y-44,19,104,Alpha(light,a),15);
+  Slab(x+width-21,y-44,19,104,Alpha(light,a),15);
+  for(int k=-1;k<=1;k+=2)for(int h=0;h<3;h++){
+   float p=800+(width*.5f+14+17*h)*k;
+   float glow=a*Clamp01((green?1:1-age*.69f)-h*.21f);
+   Slab(p-12,y-30,24,75,Alpha(light,glow),16);
+  }
+  if(green){
+   RaceText(x+8,y-41,width-22,94,T("СТАРТ","GO"),RoundToInt(62+spring*6),Alpha(Mint,a),M);
+  }else{
+   RaceText(x+34,y-54-spring*5,width-70,114,n.ToString(),RoundToInt(74+spring*17),White,M);
+  }
+  // Real-time clock interpolation is only for presentation. The
+  // server still decides exactly when online input becomes live.
+  Slab(713,y+68,174,48,Alpha(Deep,.975f*a),8);
+  for(int j=0;j<3;j++){
+   bool lit=green||j<=3-n;
+   float p=753+j*47;
+   Icon(Ball,p,y+92,35,Alpha(C(0x04080F),a));
+   if(!lit){Icon(Ball,p,y+92,24,Alpha(Line,a));continue;}
+   Icon(Ball,p,y+92,46+spring*8,Alpha(light,a*(.116f+.18f*spring)));
+   Icon(Ball,p,y+92,27,Alpha(light,a));
+   Icon(Ball,p,y+90,17,Alpha(White,a*(.28f+spring*.45f)));
+  }
+ }
+ void SplitLegend(){
+  bool end=checkpoint==Current.gates;
+  float a=end?SmoothStep(0,1,InverseLerp(130,63,Flat(loc-Goal).magnitude)):gateAmount;
+  if(a<.01f)return;
+  V v=cam.WorldToViewportPoint(Goal+V.up*(.36f+2.02f*a));
+  if(v.z<=0||v.x<.054f||v.x>.946f||v.y>.79f||v.y<.147f)return;
+  float scale=Min(cam.pixelWidth/1600f,cam.pixelHeight/900f);
+  float x=800+(v.x-.5f)*cam.pixelWidth/scale,y=450+(.5f-v.y)*cam.pixelHeight/scale;
+  bool lap=!end&&Current.laps>1&&checkpoint%Current.gatesPerLap==0;
+  Color c=end?Gold:Mint;
+  Slab(x-102,y-45,204,38,Alpha(Deep,a*.857f),7);
+  Icon(end||lap?Flag:Target,x-75,y-26,21,Alpha(c,a));
+  string title=end?T("ФІНІШ","FINISH"):lap?T("КІНЕЦЬ КОЛА","LAP LINE"):T("ЧЕКПОІНТ","CHECKPOINT");
+  Label(x-59,y-46,138,39,title,19,Alpha(c,a),true,M);
+  Stroke(new U(x-6,y-5),new U(x,y),2.4f,Alpha(c,a));
+  Stroke(new U(x+6,y-5),new U(x,y),2.4f,Alpha(c,a));
+ }
  void RaceSignals(){
-  if(!racing)return;
-  if(arrivalTime>0){
-   float u=SmoothStep(0,1,Min(Arrival-arrivalTime,arrivalTime)*3);
-   Fill(0,0,1600,61*u,Ink);Fill(0,900-61*u,1600,61*u,Ink);
-   RaceText(90,811-34*u,730,70,Current.name.ToUpper(),43,Alpha(White,u));
-   Fill(92,851-4*u,473*(1-arrivalTime/Arrival),5,Fire);return;
-  }
-  if(countdown>0){
-   int n=CeilToInt(countdown);
-   float t=n-countdown,k=1-SmoothStep(0,1,t*3.8f);
-   float d=149+51*k;float y=301-17*k;
-   Icon(Ball,800,y,d,Ink);Icon(Hoop,800,y,d+4,Fire);
-   Icon(Hoop,800,y,d+24+58*t,Alpha(Gold,1-t));
-   RaceText(673,y-82,254,164,n.ToString(),RoundToInt(91+34*k),White,M);
-   for(int i=0;i<3;i++)Slab(729+50*i,427,43,10,i<=3-n?Fire:Line,3);
-  }else if(goFlash>0){
-   float u=1-goFlash/1.12f;
-   float a=1-SmoothStep(0,1,(u-.56f)/.44f);
-   float x=800-290*(1-SmoothStep(0,1,u*6))+140*(1-a);
-   Slab(x-158,232,316,90,Alpha(Mint,a),20);
-   for(int i=0;i<3;i++)Slab(x-204+i*14,232,12,90,Alpha(White,a*(.35f+.23f*i)),6);
-   RaceText(x-148,224,296,103,T("СТАРТ","GO"),67,Alpha(Deep,a),M);
-  }else if(checkpoint<Current.gates&&gateAmount>.01f){
-   V v=cam.WorldToViewportPoint(mast.position+V.up*(2.15f*gateAmount+.29f));
-   if(v.z<=0||v.x<.04f||v.x>.96f||v.y>.83f||v.y<.13f)return;
-   float scale=Min(cam.pixelWidth/1600f,cam.pixelHeight/900f);
-   float x=800+(v.x-.5f)*cam.pixelWidth/scale,y=450+(.5f-v.y)*cam.pixelHeight/scale;
-   Slab(x-93,y-46,186,39,Alpha(Ink,.9f*gateAmount),8);
-   Label(x-92,y-47,184,39,T("ЧЕКПОІНТ","CHECKPOINT"),20,Alpha(Mint,gateAmount),true,M);
-  }
+  if(!racing||!draw)return;
+  if(arrivalTime>0)OpeningTitles();
+  else if(countdown>0||goFlash>0)StartLights();
+  else if(!netWaiting)SplitLegend();
  }
 }

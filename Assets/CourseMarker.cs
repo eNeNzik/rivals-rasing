@@ -43,7 +43,7 @@ public partial class Rivals {
 #endif
  }
  void PulseGate(){
-  pulse=EchoDuration;crossedGate=checkpoint;
+  pulse=EchoDuration;crossedGate=checkpoint;splitTime=elapsed;
   lastBand=checkpoint>=Current.gates;
   echo.SetActive(true);echo.transform.SetPositionAndRotation(Goal,checkpointArch.transform.rotation);
 #if !RR_BOT

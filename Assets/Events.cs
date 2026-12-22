@@ -11,7 +11,7 @@ public partial class Rivals {
  bool DepotUnlocked(int i)=>i>=0&&i<GarageCount&&Accessible(Zone(doors[i]));
  int HomeChoice(int index)=>DepotUnlocked(index)?index:0;
  long completed;int active,home,award,nearMeet=-1,nearGarage=-1,marked=-1;
- bool passed,mapOpen;string resultNote="";
+ bool passed,mapOpen;
  GameObject checkpointArch;
  Meet Current=>meets[active];
  V Goal=>Current.path[Current.Gate(Clamp(checkpoint,1,Current.gates))];
@@ -138,14 +138,10 @@ public partial class Rivals {
  void EndEvent(bool success){
   foreach(var b in rivals)b.completingRun=Contesting(b);
   passed=success;finished=true;resultTime=6;racing=false;Cue(success&&(rank==1||Current.seconds>0)?3:4);finishTime=elapsed;
-  award=Prize(active,rank,success);unbanked+=award;resultNote="";
-  if(success){
-   long prev=completed;completed|=Bit(active);
-   for(int i=0;i<meets.Length;i++)if(Open(i)&&(prev&meets[i].need)!=meets[i].need){
-    resultNote+=(resultNote==""?T("Відкрито  ","Unlocked  "):" + ")+meets[i].name;if(marked<0)marked=i;
-   }
-   Save();
-  }else resultNote=T("Час вичерпано","Out of time");
+  award=Prize(active,rank,success);unbanked+=award;
+  long prev=completed;
+  if(success){completed|=Bit(active);Save();}
+  CaptureUnlocks(prev,true);
   ChooseDepartures();FindSites();NextGate();Record(success?"finish":"timeout","award="+award);
  }
  void CheckEvent()=>CheckEvent(loc);

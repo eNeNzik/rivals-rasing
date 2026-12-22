@@ -217,19 +217,32 @@ public partial class Rivals {
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
    case "revoke":if(invitation?.n==p.n){invitation=null;inviteHold=0;}break;
    case "invite":if(p.n>=1&&p.n<=meets.Length&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
-   case "grid":if(p.n<1||p.n>meets.Length)return;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
+   case "grid":if(p.n<1||p.n>meets.Length)return;raceClockStamp=0;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
    case "race":
-    if(p.n!=active+1)break;
+    if(p.n!=active+1||!racing&&pendingJump==null||!float.IsFinite(p.sec+p.amount))break;
+    if(netWaiting&&p.sec>=0&&p.sec<1.12f)goFlash=1.12f-p.sec;
+    raceClockStamp=now;
     netWait=Max(0,p.amount);netWaiting=p.sec<0;noBoost=!p.flag;
     countdown=netWait>0?0:Max(0,-p.sec);elapsed=Max(0,p.sec);rank=p.rank;onlineCount=p.k;
     if(p.gate>checkpoint&&p.gate<=Current.gates){PulseGate();checkpoint=p.gate;NextGate();}
     break;
-   case "cancel":ExitOnlineRace();break;
+   case "cancel":{
+    bool expired=p.flag&&racing&&p.n==active+1&&Current.seconds>0;
+    ExitOnlineRace();
+    if(expired){
+     passed=false;finished=true;resultTime=6;award=0;finishTime=Current.seconds;
+     openedCourses.Clear();Cue(4);
+    }
+    break;
+   }
    case "finish":
     if(!racing||p.n!=active+1)break;
+    long before=completed;
+    if(checkpoint==Current.gates)PulseGate();
     completed=p.mask&EventMask;ExitOnlineRace();rank=Max(1,p.rank);finishTime=p.sec;
     award=Clamp(RoundToInt(p.amount),0,localGarage?Prize(active,rank,true):1000000);
-    validCash+=award;SaveClaim();finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
+    validCash+=award;SaveClaim();finished=passed=true;resultTime=6;
+    CaptureUnlocks(before,false);Cue(rank==1||Current.seconds>0?3:4);break;
   }
  }
  float validCash,cashWrite;
