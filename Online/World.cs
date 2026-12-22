@@ -56,19 +56,56 @@ sealed partial class Host {
   Spawn();
  }
  Random random=Random.Shared;
+ bool Vacant(RRCar candidate,V p,V f,float margin){
+  var shape=Specs(candidate);
+  if(SolidCar(p,f,shape)||FallenAt(p,f,shape.half,shape.width))return false;
+  foreach(var o in Obstacles(p)){
+   if(!string.IsNullOrEmpty(o.kind)&&!broken.ContainsKey(o.id)&&BodyMeets(p,f,shape,o))return false;
+  }
+  bool Occupied(RRCar c){
+   if(c==candidate||c.parked)return false;
+   var d=p-Pos(c);
+   if(d.LengthSquared()>100)return false;
+   var other=Specs(c);
+   return BoxesMeet(d,f,shape.half+margin,shape.width+.26f,Dir(c.yaw),other.half,other.width);
+  }
+  foreach(var a in peers.Values)if(a.driving&&Occupied(a.car))return false;
+  foreach(var b in ai)if(Occupied(b.car))return false;
+  foreach(var b in pendingWrecks)if(Occupied(b.car))return false;
+  return true;
+ }
  void Spawn(){
-  ai.RemoveAll(b=>b.car.race==0&&b.car.hp>0);
+  // Configuration changes keep all active drivers, competitors and
+  // wrecks. Only surplus traffic leaves, beyond every observer's range.
+  int civilians=0,racers=0;
+  foreach(var b in ai){
+   if(b.car.hp<=0||b.course!=0||b.car.race!=0)continue;
+   if(b.retireAfter>0&&b.car.kind!=1)continue;
+   b.retireAfter=0;
+   if(b.car.kind==1){if(++civilians>cfg.civilians)b.retireAfter=Now+.01;}
+   else if(++racers>cfg.racers)b.retireAfter=Now+.01;
+  }
   for(int i=0;i<cfg.civilians+cfg.racers;i++){
    bool civil=i<cfg.civilians;
+   if(civil?i<civilians:i-cfg.civilians<racers)continue;
    var road=world.roads[i<12?i:random.Next(world.roads.Length)];
    int ix=random.Next(1,road.x.Length-1);
    if(i<5){road=world.roads[0];ix=4+i*10;}
    int sign=i%2==0?1:-1;
-   var f=Unit(Point(road,ix+sign)-Point(road,ix));
-   var v=Point(road,ix)+Right(f)*road.width*.49f;
-   var bot=new Bot{index=ix+sign,road=road,sign=sign,lane=road.width*.49f,offset=road.width*.49f,speed=civil?13+i%7:21+i%9};
-   bot.car=new(){id=--serial,kind=civil?1:2,model=i%(civil?world.traffic.Length:world.racers.Length),name=civil?"":$"Velo{-serial}",hp=civil?.51f:1,x=v.X,z=v.Y,yaw=Yaw(f)};
-   ai.Add(bot);
+   var body=new RRCar{id=--serial,kind=civil?1:2,model=i%(civil?world.traffic.Length:world.racers.Length),
+     name=civil?"":$"Velo{-serial}",hp=civil?.51f:1};
+   for(int k=0;k<64;k++){
+    // Keep the seeded itinerary of other vehicles unchanged if this
+    // space is taken. Try nearby positions on the same road first.
+    int at=1+(ix-1+k*7)%(road.x.Length-2);
+    V f=Unit(Point(road,at+sign)-Point(road,at));
+    V p=Point(road,at)+Right(f)*road.width*.49f;
+    if(!Vacant(body,p,f,1.75f))continue;
+    body.x=p.X;body.z=p.Y;body.yaw=Yaw(f);
+    ai.Add(new(){car=body,index=at+sign,road=road,sign=sign,lane=road.width*.49f,
+     offset=road.width*.49f,speed=civil?13+i%7:21+i%9});
+    break;
+   }
   }
  }
  bool Collision(RRCar a,RRCar b){

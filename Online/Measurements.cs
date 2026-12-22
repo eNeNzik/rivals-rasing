@@ -51,7 +51,7 @@ sealed class Usage:IDisposable {
 sealed partial class Host {
  internal TickMeter probe;
  public void SeedTraffic(int seed){
-  lock(gate){random=new Random(seed);serial=0;Spawn();}
+  lock(gate){random=new Random(seed);ai.Clear();serial=0;Spawn();}
  }
  public void MeasureCPU(int seed){
   SeedTraffic(seed);

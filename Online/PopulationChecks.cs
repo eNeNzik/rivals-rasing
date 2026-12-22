@@ -19,7 +19,25 @@ sealed partial class Host {
     }
    }
   }
-  NetChecks.Metric("population",new{seed,vehicles,overlaps,inside,bad});
+  int fixtures=0,slots=0;
+  foreach(var route in world.courses){
+   ai.Clear();int cursor=0;
+   var first=Grid(route,0);
+   var wreck=new RRCar{kind=3,hp=0,id=--serial,x=first.pos.X,z=first.pos.Y,yaw=first.yaw};
+   ai.Add(new(){car=wreck});
+   for(int j=0;j<8;j++){
+    var entry=new RRCar{id=--serial,kind=2,model=j%world.racers.Length};
+    if(!NextSpace(route,entry,ref cursor,out var gap)){bad++;break;}
+    entry.x=gap.pos.X;entry.z=gap.pos.Y;entry.yaw=gap.yaw;
+    foreach(var b in ai){
+     var box=Specs(entry);var other=Specs(b.car);
+     if(BoxesMeet(Pos(entry)-Pos(b.car),Dir(entry.yaw),box.half,box.width,Dir(b.car.yaw),other.half,other.width))overlaps++;
+    }
+    ai.Add(new(){car=entry});slots++;
+   }
+   fixtures++;
+  }
+  NetChecks.Metric("population",new{seed,vehicles,overlaps,inside,bad,fixtures,slots});
   if(overlaps+inside+bad!=0)throw new Exception("Invalid initial population");
  }
 }

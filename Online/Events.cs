@@ -30,11 +30,21 @@ sealed partial class Host {
   var f=Unit(Point(path,1)-Point(path,0));
   return (Point(path,0)+Right(f)*(slot%2==0?2.2f:-2.2f)-f*(slot/2*6.4f),Yaw(f));
  }
+ bool NextSpace(RRPath path,RRCar car,ref int cursor,out (Vector2 pos,float yaw) space){
+  // A protected grid slot must still be physically empty. Skip existing
+  // drivers, other events and wrecks instead of placing a car through one.
+  int last=2*(ai.Count+peers.Count+4);
+  while(cursor<last){
+   space=Grid(path,cursor++);
+   if(Vacant(car,space.pos,Dir(space.yaw),.72f))return true;
+  }
+  space=default;return false;
+ }
  void Join(Peer a,int n,bool owner=false){
   if(!games.TryGetValue(n,out var g)||a.car.race!=0||Now>=g.close||g.players.Count>=Min(g.rules.maxPlayers,g.rules.maxParticipants)||!owner&&!perms.Has(a.p.id,"race.join")){a.Tell("INVITATION CLOSED");return;}
   var path=world.courses[n-1];int slot=0;
-  while(g.players.Any(id=>Vdist(peers[id],Grid(path,slot).pos)<3))slot++;
-  var (pt,yaw)=Grid(path,slot);
+  if(!NextSpace(path,a.car,ref slot,out var open)){a.Tell("GRID BLOCKED");return;}
+  var (pt,yaw)=open;
   if(!Allowed(a,pt))return;
   a.car.race=n;a.inviteHold=-1;a.invited.Clear();a.gate=1;g.players.Add(a.p.id);
   if(g.rules.repairOnJoin){a.p.hp=a.car.hp=1;a.car.wear=a.p.wear=null;}
@@ -102,10 +112,11 @@ sealed partial class Host {
     int slot=0;
     float top=g.players.Select(id=>peers[id].p).Average(p=>world.speed[p.car]*(1+.035f*p.level));
     for(int j=0;j<count;j++){
-     while(g.players.Any(id=>Vdist(peers[id],Grid(route,slot).pos)<3))slot++;
-     var (pos,yaw)=Grid(route,slot++);
+     var entrant=new RRCar{race=g.id,id=--serial,kind=2,model=j%world.racers.Length,name="Apex"+(-serial)};
+     if(!NextSpace(route,entrant,ref slot,out var free))break;
+     entrant.x=free.pos.X;entrant.z=free.pos.Y;entrant.yaw=free.yaw;
      ai.Add(new(){road=route,course=g.id,index=1,start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
-      car=new(){race=g.id,id=--serial,kind=2,model=j%world.racers.Length,name="Apex"+(-serial),x=pos.X,z=pos.Y,yaw=yaw}});
+      car=entrant});
     }
    }
    if(now>g.start+(route.deadline>0?route.deadline:900)||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);
