@@ -9,6 +9,7 @@ public static class Release {
  public static void Build()=>WindowsAll();
  public static void Verify()=>Generate(true);
  public static void Simulation(){Generate(false,true);Smoke();}
+ public static void LinuxSimulation(){Generate(false,true,true);Smoke();}
  public static void WindowsAll(){Verify();Generate(false);Generate(false,true);Smoke();}
  [MenuItem("Rivals/Build Linux")]
  public static void LinuxAll(){Generate(false,false,true);Generate(false,true,true);Smoke();}

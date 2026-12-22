@@ -4,11 +4,68 @@ using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
 
 public partial class Rivals {
+ // Don't spend a lap pushing the same wreck. Look for a way around
+ // it just as a driver would. This changes the test inputs only.
+ struct RecoveryLine {
+  public Vehicle obstruction;
+  public float waited,side,started,cooldown;
+ }
+ bool PassingSpace(V at,V forward,V right,float lane){
+  for(int d=2;d<=16;d+=2){
+   var here=at+forward*d+right*lane;
+   var probe=new TrafficBox{at=Flat(here)};
+   probe.Align(forward,CarSpec);probe.width+=.12f;
+   if(WorldContact(probe,false,out _))return false;
+   for(int j=0;j<boxesUsed;j++){
+    ref var other=ref trafficBoxes[j];
+    if((other.at-probe.at).sqrMagnitude>49)continue;
+    other.Orient();
+    if(TrafficOverlap(in probe,in other,false,out _,out _))return false;
+   }
+  }
+  return true;
+ }
+ bool SteerAroundWreck(ref RecoveryLine plan,float progress,ref V target){
+  if(plan.obstruction==null&&(actual>10||elapsed<plan.cooldown))return false;
+  V middle=EventPoint(progress,0,out var yaw);
+  V f=Flat(yaw*V.forward).normalized,r=V.Cross(V.up,f);
+  float across=V.Dot(loc-middle,r);
+  if(plan.obstruction==null){
+   Vehicle blocker=null;float nearest=15;
+   for(int j=0;j<boxesUsed;j++){
+    ref var occupied=ref trafficBoxes[j];
+    if(occupied.car.hp>0)continue;
+    V delta=occupied.at-Flat(loc);float front=V.Dot(delta,f);
+    if(front<1||front>=nearest)continue;
+    occupied.Orient();
+    if(Abs(V.Dot(delta,r))>=CarSpec.width+occupied.Reach(r)+.16f)continue;
+    blocker=occupied.car;nearest=front;
+   }
+   if(blocker==null){plan.waited=0;return false;}
+   if((plan.waited+=.02f)<.46f)return false;
+   plan.waited=0;plan.cooldown=elapsed+.4f;
+   float edge=routes[Current.route].width-CarSpec.width-.22f;
+   float theirSide=V.Dot(blocker.position-middle,r);
+   float side=Min(edge,3.65f)*(theirSide>0?-1:1);
+   if(!PassingSpace(loc-r*across,f,r,side)){
+    side=-side;
+    if(!PassingSpace(loc-r*across,f,r,side))return false;
+   }
+   plan.obstruction=blocker;plan.side=side;plan.started=elapsed;
+   Record("bot_detour","side "+side.ToString("F2"));
+  }
+  if(V.Dot(plan.obstruction.position-loc,f)<-6||elapsed-plan.started>6){
+   plan.obstruction=null;plan.cooldown=elapsed+.7f;return false;
+  }
+  float look=Clamp(4.7f+actual*.49f,5.5f,13);
+  target=EventPoint(progress+V.Dot(loc-middle,f)+look,plan.side,out _);
+  return true;
+ }
  // No checkpoint teleporting. Steering, gas and the simulation timestep are the only driver inputs.
  bool DriveEvent(int id,bool traffic=false){
   if(!Open(id)){Record("blocked",meets[id].name);return false;}
   Begin(id);countdown=0;int cursor=0,lastGate=checkpoint;
-  float lastProgress=0;
+  float lastProgress=0;RecoveryLine detour=default;
   var path=Current.path;
   for(int tick=0;tick<17500&&racing;tick++){
    V target;
@@ -17,9 +74,11 @@ public partial class Rivals {
     while(cursor<path.Length-2&&(loc-path[cursor+1]).sqrMagnitude<(loc-path[cursor]).sqrMagnitude)cursor++;
     target=EventPoint(Current.distance[cursor]+19,0,out _);
    }
+   bool bypass=traffic&&SteerAroundWreck(ref detour,id==0?dist[index]:Current.distance[cursor],ref target);
    float err=V.SignedAngle(Quaternion.Euler(0,angle,0)*V.forward,id==0?target-loc:Flat(target-loc),V.up);
    float speed=id==0?32:Abs(err)<15?30:23;
    if(traffic&&Abs(err)<6)speed=Min(TopSpeed,37+difficulty*2);
+   if(bypass)speed=Min(speed,12);
    Fall(.02f);
    Sim(.02f,actual<speed?1:0,Clamp(err*(id==0?.084f:.083f),-1,1),false,traffic&&actual>25&&actual<speed-4);
    if(lastGate!=checkpoint){lastProgress=elapsed;lastGate=checkpoint;}
