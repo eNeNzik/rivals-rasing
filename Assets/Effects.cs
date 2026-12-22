@@ -25,12 +25,14 @@ public partial class Rivals {
   ramp.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});
   fade.color=ramp;
   var render=sys.GetComponent<ParticleSystemRenderer>();render.sharedMaterial=plume;
+  int kind=name switch{"Flame"=>1,"Soot"=>2,"Steam"=>3,"Road spray"=>4,"Rain"=>5,"Glass powder"=>4,_=>0};
+  if(kind>0){var mat=new Material(plume);mat.SetFloat("_Kind",kind);render.sharedMaterial=mat;}
   render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;render.receiveShadows=false;
   sys.Play();return sys;
  }
  void CreateEffects(){
   plume=new Material(Resources.Load<Shader>("Plume"));
-  CreateFire();
+  CreateFire();SetupShards();
   mud=Emitter("Road spray",C(0x724A2B),.64f,.17f,1.26f,470);
   smoke=Emitter("Steam",C(0x9FA4A5,.34f),1.4f,1,0,74);
   var grow=smoke.sizeOverLifetime;grow.enabled=true;grow.size=new ParticleSystem.MinMaxCurve(1.9f,AnimationCurve.Linear(0,.15f,1,1));
@@ -101,17 +103,18 @@ public partial class Rivals {
  }
  void Effects(){
   if(!brakes)return;
+  MoveFragments(Time.deltaTime);
   // One upload per rendered frame, even if several cars slid in this tick.
   if(streakCount!=uploadedStreaks){
    streaks.vertices=trace;streaks.uv=tread;streaks.colors32=tint;streaks.RecalculateBounds();
    uploadedStreaks=streakCount;
   }
-  bool live=driving&&!paused&&!mapOpen&&!settings&&!wrecked;
+  bool live=driving&&(online||!paused&&!mapOpen&&!settings)&&!wrecked;
   if(jet&&!live)jet.volume=0;
   if(ignition){ignition.volume=live&&!testing?FX*.127f*(1-revs):0;ignition.pitch=.78f+selected*.028f+revs*.54f;}
   brakes.volume=testing||!live?0:MoveTowards(brakes.volume,brakeLevel*FX,Time.deltaTime*2.6f);
   brakes.pitch=.72f+Clamp01(actual/52)*.43f;
-  if(!driving||paused||settings||mapOpen)return;
+  if(!driving||!online&&(paused||settings||mapOpen))return;
   if(weather==3){
    V p=cam.transform.position+cam.transform.forward*8+V.up*8;
    for(int i=0;i<Min(160,CeilToInt(Time.deltaTime*3300));i++){

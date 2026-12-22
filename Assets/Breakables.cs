@@ -93,6 +93,7 @@ public partial class Rivals {
   prop.time=0;prop.dir=(incoming.normalized-normal*.28f).normalized;
   prop.fall=heavy?1.06f:.65f;prop.arc=heavy?.4f:Min(2,speed*.063f);
   RegisterFallen(prop,barriers[id].kind);
+  Scatter(prop.basePos+V.up*.65f,normal,incoming*.19f,Clamp01(speed/31),heavy,true);
   prop.debris.driver=driver;
   prop.debris.cool=.45f;
   falling.Add(prop);

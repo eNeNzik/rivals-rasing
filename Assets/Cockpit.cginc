@@ -45,12 +45,12 @@ float3 instrument(float2 uv){
  float2 pointer=float2(sin(lerp(-2.41,2.41,f)),cos(lerp(-2.41,2.41,f)));
  lcd+=vermilion*(1-smoothstep(.009,.022,distSegment(q,0,pointer*.357)));
  lcd+=ice*(1-smoothstep(.027,.043,radius));
- float2 digit=z*2.98;
+ float2 digit=(z-float2(0,.045))*3.25;
  lcd+=ice*(seven(digit+float2(.618,0),floor(kph*.01))+seven(digit,fmod(floor(kph*.1),10))+seven(digit-float2(.618,0),fmod(kph,10)));
  float2 meter=z-float2(0,-.259);
  float bars=step(abs(meter.x),.288)*step(abs(meter.y),.029)*step(.27,frac(meter.x*18.2));
  lcd+=float3(.066,.815,1)*bars*(.173+.83*step(meter.x+.288,_RRDrive.z*.576));
- lcd+=lerp(vermilion,float3(.211,.963,.621),step(.313,_RRDrive.w))*rectFill(z-float2(0,.242),float2(.214*_RRDrive.w,.014));
+ lcd+=lerp(vermilion,float3(.211,.963,.621),step(.313,_RRDrive.w))*rectFill(z-float2(0,.233),float2(.214*_RRDrive.w,.014));
  return lcd;
 }
 float3 dashboard(float2 uv){

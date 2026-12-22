@@ -56,8 +56,11 @@ public partial class Rivals {
   for(int i=activeProps.Count-1;i>=0;i--){
    var track=activeProps[i];var item=track.newest;
    if(cursor<item.born)continue;
-   broken.Add(item.id);
    var prop=loose[item.id];
+   if(broken.Add(item.id)&&cursor-item.born<.42){
+    var impulse=XZ(item.vx,item.vz);
+    Scatter(prop.basePos+V.up*.65f,-impulse.normalized,impulse*.22f,.69f,item.kind.EndsWith("lamp"),true);
+   }
    track.Sample(cursor,out var pt,out float yaw,out float spin);
    float u=Clamp01((float)((cursor-item.born)/item.duration));
    V dir=Q.Euler(0,yaw,0)*V.forward;

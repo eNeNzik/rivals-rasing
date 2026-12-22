@@ -67,36 +67,6 @@ public partial class Rivals{
   Dent(car,ref panel,ref undamaged,normal,f,axle,force,damage);
   Notify(T("УДАР    /    КУЗОВ ","IMPACT    /    BODY ")+CeilToInt(100*(1-damage))+"%");
  }
- void Dent(Vehicle car,ref Mesh panel,ref V[] undamaged,V normal,V f,float axle,float force,float damage){
-  if(!panel){
-   var mf=car.body.Find("Shell").GetComponent<MeshFilter>();
-   panel=mf.mesh;undamaged=panel.vertices;panel.MarkDynamic();
-  }
-  var shell=car.body.Find("Shell");
-  var verts=panel.vertices;
-  var localToCar=car.body.worldToLocalMatrix*shell.localToWorldMatrix;
-  var toMesh=localToCar.inverse;
-  V n=Q.Inverse(Q.LookRotation(f))*normal;
-  V point=V.forward*axle-n*.88f+V.up*.61f;
-  if(!car.forwardZ){n=Q.Euler(0,180,0)*n;point=Q.Euler(0,180,0)*point;}
-  for(int i=0;i<verts.Length;i++){
-   V pos=localToCar.MultiplyPoint3x4(undamaged[i]);
-   float falloff=Clamp01(1-(pos-point).sqrMagnitude/3.15f);
-   if(falloff<=0)continue;
-   V moved=localToCar.MultiplyPoint3x4(verts[i])-pos;
-   float crease=Sin(pos.y*26+pos.x*8+pos.z*14);
-   moved+=(n*(.047f+.49f*force)+V.up*((.024f+.049f*force)*crease+.09f*force))*falloff*falloff;
-   float fold=Sin(15*pos.z+5*pos.y+pos.x*3)*force*falloff;
-   moved+=new V(.052f*fold,Max(0,.18f*fold)*Clamp01(pos.y),-.04f*fold);
-   if(pos.y<.23f)moved.y=Max(moved.y,-pos.y*.65f);
-   verts[i]=toMesh.MultiplyPoint3x4(pos+V.ClampMagnitude(moved,.78f));
-  }
-  FitPlates(car,shell,undamaged,verts);
-  panel.vertices=verts;panel.RecalculateBounds();panel.RecalculateNormals();
-  if(car.rig!=null){
-   car.rig.wear=damage;car.rig.hit=point;car.rig.Sync();
-  }
- }
  void Repair(){
   if(panel){panel.vertices=undamaged;panel.RecalculateBounds();panel.RecalculateNormals();}
   Polish(car);

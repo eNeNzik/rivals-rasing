@@ -18,26 +18,32 @@ public partial class Rivals{
  void Burn(Vehicle b,float dt){
   if(b.burn<=0)return;
   b.burn=Max(0,b.burn-dt);
-  if(b.burn<=0){
-   foreach(var mr in b.body.GetComponentsInChildren<MeshRenderer>()){
-    var list=mr.sharedMaterials;
-    for(int j=0;j<list.Length;j++)list[j]=Mat(j%3==0?"1B1918/Stone":j%3==1?"0C0D0E":"24201E/Concrete");
-    mr.SetPropertyBlock(null);mr.sharedMaterials=list;
+  if(b.rig!=null){
+   float soot=1-SmoothStep(0,1,Clamp01(b.burn/19.98f));
+   if(Abs(soot-b.rig.burn)>.039f||b.burn<=0){
+    b.rig.burn=soot;b.rig.Sync();
+    foreach(var mr in b.rig.finishes)mr.SetPropertyBlock(b.rig.tint);
    }
+   b.rig.VisibleDriver(false,false);
+  }
+  if(b.burn<=0){
    b.charred=true;Record("burn_out",b.civil?b.body.name:Fleet[b.type].model);return;
   }
   if(!flame||(b.body.position-loc).sqrMagnitude>195*195)return;
-  float intensity=Clamp01(b.burn/2.7f);
-  var p=b.body.position+V.up*.78f;
-  var dir=b.heading;
-  b.flare+=dt*144*intensity;
+  float intensity=Clamp01(b.burn/3.45f)*Lerp(1,.78f,weather==3?1:0);
+  V dir=Flat(b.body.rotation*V.forward).normalized;
+  V p=b.body.position+V.up*.633f+dir*Fleet[b.type].axle*.68f;
+  b.flare+=Min(.125f,dt)*(quality==0?56:quality==1?106:156)*intensity;
   while(b.flare>=1){
    b.flare--;
-   float a=Random.Range(-.7f,.7f);
-   V basePt=p+dir*Random.Range(-.61f,1.67f)+V.Cross(V.up,dir)*a;
-   V velocity=V.up*Random.Range(1.9f,4.23f)+b.drift*.28f+new V(a,.1f,.21f);
-   Dust(flame,basePt,velocity*intensity,Random.Range(.5f,1.09f)*intensity,Color.white);
-   if(Random.value<.137f)Dust(ash,basePt+V.up*.63f,V.up*2.35f+V.left*.49f,1.17f,C(0x252224,.84f));
+   float side=Fx(-.647f,.647f);
+   V basePt=p+dir*Fx(-1.226f,.63f)+V.Cross(V.up,dir)*side;
+   V airflow=new V(-.564f,0,.237f)+b.drift*.26f;
+   float gust=.75f+.387f*Sin(Time.time*11.7f+side*2.77f);
+   V rise=V.up*Fx(1.746f,3.165f)*gust+airflow;
+   Dust(flame,basePt,rise*intensity,Fx(.439f,.927f)*gust,Color.white);
+   if(Fx(0,1)<.198f)Dust(ash,basePt+V.up*.613f,V.up*Fx(1.276f,3.027f)+airflow*1.46f,Fx(.91f,1.72f),C(0x322F2B,.875f));
+   if(sparks&&Fx(0,1)<.106f)Dust(sparks,basePt+V.up*.51f,rise+V.up*Fx(1,4),.027f,C(0xFF972C,.933f));
   }
  }
  float BoostAI(Vehicle b,float dt,float corner,float speed){

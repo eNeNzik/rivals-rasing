@@ -63,6 +63,7 @@ public partial class Rivals {
   public Fit fit;
   public bool local;
   public MeshRenderer panels,street,far;
+  public MeshRenderer[] finishes;
   public Transform steering,left,right;
   public Arms[] hands;
   public Transform driver;
@@ -74,11 +75,13 @@ public partial class Rivals {
   public Transform[] brakes=new Transform[4];
   public readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
   public float soil,stop,wear,burn,lastSpeed,phase,blade,previous;
-  public Vector4 hit;
+  public Vector4 hit,hit1,hit2;
+  public V[] distorted;
+  public readonly Attachment[] mounts=new Attachment[3];
   public Q axis;
   public void Sync(){
    tint.SetVector("_Condition",new Vector4(soil,stop,wear,burn));
-   tint.SetVector("_Hit",hit);
+   tint.SetVector("_Hit",hit);tint.SetVector("_Prior",hit1);tint.SetVector("_Old",hit2);
    panels.SetPropertyBlock(tint);
    if(!local){street.SetPropertyBlock(tint);far.SetPropertyBlock(tint);}
   }
@@ -138,7 +141,8 @@ public partial class Rivals {
   FixColour(g.tint,"_LED",Coat(3,"ECF6FF"));
   FixColour(g.tint,"_Bodykit",Coat(4,"232833"));
 #endif
-  foreach(var mr in v.body.GetComponentsInChildren<MeshRenderer>()){
+  g.finishes=v.body.GetComponentsInChildren<MeshRenderer>();
+  foreach(var mr in g.finishes){
    mr.gameObject.layer=local?11:10;
    string id=mr.name;
    if(id=="Shell"){
@@ -152,6 +156,9 @@ public partial class Rivals {
    else if(id=="WiperL")g.left=mr.transform;
    else if(id=="WiperR")g.right=mr.transform;
    else if(id=="Handwheel")g.steering=mr.transform;
+   else if(id=="MirrorL")g.mounts[0]=new Attachment(mr.transform);
+   else if(id=="MirrorR")g.mounts[1]=new Attachment(mr.transform);
+   else if(id=="Airfoil")g.mounts[2]=new Attachment(mr.transform);
 #if !RR_BOT
    var ms=mr.sharedMaterials;
    for(int k=0;k<ms.Length;k++)ms[k]=ms[k]&&ms[k].name.StartsWith("Glazing")?vehicleGlass:vehicleFinish;
@@ -189,6 +196,8 @@ public partial class Rivals {
  }
  static void Polish(Vehicle v){
   if(v.rig==null)return;
-  var g=v.rig;g.soil=g.wear=g.burn=0;g.hit=Vector4.zero;g.Sync();
+  var g=v.rig;g.soil=g.wear=g.burn=0;g.hit=g.hit1=g.hit2=Vector4.zero;
+  foreach(var joint in g.mounts)joint?.Reset();
+  g.distorted=null;g.Sync();
  }
 }

@@ -8,6 +8,8 @@ Shader "Valdoria/Coachwork" {
   _Bodykit ("Splitter",Color)=(.1,.1,.1,1)
   _Condition ("Dust, braking, wear, charring",Vector)=(0,0,0,0)
   _Hit ("Dominant dent",Vector)=(0,0,0,0)
+  _Prior ("Second dent",Vector)=(0,0,0,0)
+  _Old ("Third dent",Vector)=(0,0,0,0)
  }
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -33,6 +35,8 @@ Shader "Valdoria/Coachwork" {
     UNITY_DEFINE_INSTANCED_PROP(float4,_Bodykit)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Condition)
     UNITY_DEFINE_INSTANCED_PROP(float4,_Hit)
+    UNITY_DEFINE_INSTANCED_PROP(float4,_Prior)
+    UNITY_DEFINE_INSTANCED_PROP(float4,_Old)
    UNITY_INSTANCING_BUFFER_END(Fleet)
    #define READ(name) UNITY_ACCESS_INSTANCED_PROP(Fleet,name)
    sampler2D _Finishes;
@@ -51,6 +55,7 @@ Shader "Valdoria/Coachwork" {
     float4 state:TEXCOORD4;
     float4 hit:TEXCOORD5;
     float2 display:TEXCOORD7;
+    float scar:TEXCOORD8;
     SHADOW_COORDS(6)
    };
    vf vert(attr v){
@@ -67,6 +72,8 @@ Shader "Valdoria/Coachwork" {
     o.baseCol=swatch;
     o.state=READ(_Condition);
     o.hit=READ(_Hit);
+    float4 last=READ(_Prior),earlier=READ(_Old);
+    o.scar=max(last.w*saturate(1.23-distance(last.xyz,v.vertex.xyz)*.888),earlier.w*saturate(1.16-distance(earlier.xyz,v.vertex.xyz)*.9));
     o.local=float4(v.vertex.xyz,key);
     o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
     o.n=float4(UnityObjectToWorldNormal(v.normal),v.texcoord.y);
@@ -157,11 +164,12 @@ Shader "Valdoria/Coachwork" {
     }
     if(i.state.z>.001){
      float3 diff=p-i.hit.xyz;
-     float reach=saturate(1.22-length(diff)*.683);
+     float reach=max(saturate(1.22-length(diff)*.758)*sqrt(i.hit.w),i.scar);
      float2 uv=float2(st.x*10,(st.y+.057*sin(st.x*3.67)+.013*sin(st.x*21))*316);
-     float streaks=smoothstep(.749,.969,rrNoise(uv).b)*smoothstep(.281,.639,rrNoise(st*15).g);
-     scuff=saturate(i.state.z*2.5)*reach;
-     scar=scuff*streaks;
+     float streaks=smoothstep(.663,.904,rrNoise(uv).b)*smoothstep(.267,.557,rrNoise(st*15).g);
+     float bare=smoothstep(.602,.92,rrNoise(st*14).r)*smoothstep(.326,.74,reach)*.702;
+     scuff=saturate(.386+i.state.z*2.69)*reach;
+     scar=scuff*saturate(streaks+bare);
      albedo=lerp(albedo*(1-scuff*.183),float3(.624,.627,.607),scar);
      rough+=.154*scuff;
     }
@@ -205,6 +213,6 @@ Shader "Valdoria/Coachwork" {
    }
    ENDCG
   }
-  UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
+  UsePass "Valdoria/Paint/SHADOWCASTER"
  }
 }

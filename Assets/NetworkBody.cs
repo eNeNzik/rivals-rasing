@@ -41,12 +41,15 @@ public partial class Rivals {
   if(Abs(yawResidual)<.02f)yawResidual=0;
  }
  void RestoreDents(Vehicle b,string code,bool local=false){
-  if(code==b.netWear&&!local||code!=null&&code.Length>44||b.charred)return;
+  if((code??"")==b.netWear&&!local||code!=null&&code.Length>44||b.charred)return;
   byte[] marks;
   try{marks=string.IsNullOrEmpty(code)?System.Array.Empty<byte>():System.Convert.FromBase64String(code);}
   catch(System.FormatException){return;}
   if(marks.Length>32||marks.Length%4!=0)return;
-  b.netWear=code;
+  // Rebuild historical marks silently. Only an impact observed since this
+  // vehicle was first rendered may throw a new burst of fragments.
+  bool fresh=!local&&b.netWear!=null&&b.body&&b.body.gameObject.activeSelf&&marks.Length>0;
+  b.netWear=code??"";
   Mesh shell=local?panel:b.bent;
   if(shell){
    shell.vertices=local?undamaged:b.original;
@@ -60,8 +63,8 @@ public partial class Rivals {
    float axle=(marks[i+1]-128)/60f,force=marks[i+2]/255f,amount=marks[i+3]/255f;
    if(local){
     Incident(axle,n,V.forward,force);
-    Dent(b,ref panel,ref undamaged,n,V.forward,axle,force,amount);
-   }else Dent(b,ref b.bent,ref b.original,n,V.forward,axle,force,amount);
+    Dent(b,ref panel,ref undamaged,n,V.forward,axle,force,amount,false);
+   }else Dent(b,ref b.bent,ref b.original,n,V.forward,axle,force,amount,fresh&&i+4==marks.Length);
   }
  }
  void DrawBurn(Vehicle b,double end,double cursor,float dt){
