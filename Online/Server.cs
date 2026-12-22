@@ -130,6 +130,9 @@ sealed partial class Host:IDisposable {
   if(cfg.difficulty is <0 or >2||cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
     cfg.antiCheat is not ("off" or "relaxed" or "normal" or "strict")||cfg.civilians<0||cfg.racers<0)throw new InvalidDataException("server.json");
   world=JsonSerializer.Deserialize<RRWorld>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valdoria.json")),Wire.Json);
+  if(world==null||world.version!=RRPacket.Map||world.garages?.Length!=RRWorld.Garages||
+    world.exits?.Length!=RRWorld.Garages||world.doors?.Length!=RRWorld.Garages)
+   throw new InvalidDataException("Install the Valdoria.json included with this server version.");
   LoadMoulds();
   rules=Wire.Read("races.json",world.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
   foreach(var m in world.courses){
@@ -232,10 +235,10 @@ sealed partial class Host:IDisposable {
   if(probe!=null)link.countBytes=probe.Sent;
   a.car.id=p.id;a.car.name=name;a.car.parked=true;
   peers.Add(p.id,a);
-  bool resume=cfg.savePosition&&p.onRoad&&p.hp>0;
+  bool resume=cfg.savePosition&&p.onRoad&&p.hp>0&&Allowed(a,new(p.x,p.z));
   if(!resume)ClearRun(a);
-  Persist(a);
   if(p.home<0||p.home>=world.garages.Length||!Allowed(a,Pos(world.garages[p.home])))p.home=0;
+  Persist(a);
   a.Send(new(){op="welcome",id=p.id,code=code,name=cfg.serverName,mask=Mask(a),home=p.home,shared=Local,savePosition=cfg.savePosition,
    flag=resume,listed=cfg.showPlayers,friends=cfg.friends,admin=CanAdmin(a),garage=Local?null:p.garage,weather=cfg.weather,level=cfg.difficulty,k=cfg.maxPlayers});
   if(resume){a.driving=true;a.car.parked=false;a.car.model=p.car;a.car.paint=p.paint;Jump(a,p.x,p.z,p.yaw,"resume");}

@@ -55,6 +55,7 @@ public static class RRCrossing {
  public float[] xyz;
 }
 [Serializable] public class RRWorld {
+ public const int Garages=13;
  public RRMould[] moulds;
  public int version;
  public RRSpec[] racers,traffic;

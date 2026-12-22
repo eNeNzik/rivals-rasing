@@ -4,7 +4,7 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals {
- const int GarageCount=13;
+ const int GarageCount=RRWorld.Garages;
  readonly V[] garages=new V[GarageCount],doors=new V[GarageCount],exits=new V[GarageCount];
  readonly string[] depots={"Porto","Centro","Riva","Sierra","Pevere","Bellaria","Cima Rosa","San Luca",
   "Vetra","Ferrovia","Montelago","Sereno","Girasole"};

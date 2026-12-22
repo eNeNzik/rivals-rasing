@@ -84,7 +84,8 @@ public partial class Rivals{
   for(int i=0;i<doors.Length;i++){
    loc=doors[i];FindSites();Ensure(nearGarage==i,"garage "+i);
    Ensure(Zone(doors[i])==Zone(garages[i])&&Zone(doors[i])==Zone(exits[i]),"garage border "+i);
-   Ensure(Flat(exits[i]-garages[i]).sqrMagnitude>15*15,"garage dimensions "+i);
+   float approach=Flat(exits[i]-garages[i]).magnitude;
+   Ensure(approach>16&&approach<26&&Clearance(exits[i])< -1.5f,"garage dimensions "+i);
   }
   for(int i=0;i<meets.Length;i++){loc=meets[i].path[0];FindSites();Ensure(nearMeet==i,"event "+i);}
   Debug.Log($"CHECK_SITES {doors.Length} garages {meets.Length} events");
