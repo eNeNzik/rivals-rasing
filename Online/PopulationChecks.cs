@@ -1,5 +1,33 @@
 using V=System.Numerics.Vector2;
 sealed partial class Host {
+ // Repeat two withdrawals with no intervening time for traffic to move.
+ // This exercises production grid placement, release and observer accounting.
+ public void TurnoverCheck(){
+  ai.Clear();games.Clear();
+  var observer=peers[91]=new Peer{p=new(){id=91},driving=true,car=new(){id=91}};
+  int Launch(int id){
+   int previous=ai.Count;
+   var g=games[id]=new(){id=id,rules=new(),close=0,start=5};
+   g.players.Add(observer.p.id);
+   AdvanceRaces(1);
+   g.players.Clear();
+   End(id);
+   if(ai.Any(b=>b.car.race!=0||b.course!=0||b.retireAfter<=0))throw new Exception("Released traffic kept racing");
+   return ai.Count-previous;
+  }
+  try{
+   Place(observer.car,Point(world.courses[0],0));
+   int first=Launch(1),second=Launch(2);
+   if(first!=4||second!=4)throw new Exception("Traffic admission starved an open grid");
+   var original=ai.ToDictionary(b=>b.car.id,b=>Pos(b.car));
+   for(int i=0;i<17;i++){Launch(1);Launch(2);}
+   int left=ai.Count;
+   int moved=original.Count(k=>!ai.Any(b=>b.car.id==k.Key&&Pos(b.car)==k.Value));
+   Console.WriteLine($"TURNOVER waves=18 grids=36 first={first}+{second} retained={left} moved={moved}");
+   if(left>48||moved>0)throw new Exception("Previous visible packs keep growing");
+   if(Launch(1)!=0||Launch(2)!=0)throw new Exception("Admitted more cars to gridlock");
+  }finally{peers.Remove(91);}
+ }
  public void PopulationCheck(int seed){
   int overlaps=0,inside=0,bad=0,vehicles=0;
   for(int i=0;i<48;i++){
@@ -46,6 +74,7 @@ static partial class NetChecks{
   Sandbox("Population");
   using var h=new Host(new Options{bind="127.0.0.1",port=0,civilians=200,racers=100});
   h.PopulationCheck(Argument(args,"--seed",93615,0,int.MaxValue-50));
+  h.TurnoverCheck();
   Console.WriteLine("POPULATION_PASS");
  }
 }
