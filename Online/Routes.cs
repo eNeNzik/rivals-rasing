@@ -110,6 +110,7 @@ sealed partial class Host {
    WreckTurn(b,p,along,b.avoid,Specs(c),ref b.limit);
    MergeSpacing(b,along);
    EscapeHeadOn(b,along);
+   if(racing)SeparatePack(b,cars,p,along);
    Deadlock(b,cars);
    b.response.service=b.lane;
    SeekService(b,ref b.response.service,ref b.limit);

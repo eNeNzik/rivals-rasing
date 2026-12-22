@@ -27,6 +27,61 @@ sealed partial class Host {
   }
   r.threat=0;
  }
+ // A racing pass plans a return to the preferred line. Keep the two
+ // bodies on parallel arcs while that return would sweep their doors
+ // through one another. The rear car yields enough to clear its nose.
+ void SeparatePack(Bot b,RRCar[] cars,V p,V along){
+  var c=b.car;var r=b.response;
+  if(c.reverse||b.backUp>0||b.skill.target!=null)return;
+  var size=Specs(c);
+  float edge=b.Breadth-size.width-.12f;
+  float target=b.passing?b.avoid:b.lane;
+  foreach(var o in traffic){
+   if(o.ahead< -o.reach-.65f||o.ahead>o.reach+1.1f||Abs(o.side-b.offset)>o.radius+2.4f)continue;
+   float side=b.offset-o.side;
+   if(Abs(side)<o.radius-.4f)continue;
+   // A car being passed can be stationary. Choose a parallel line
+   // toward our own side until the rear bumper clears it.
+   float sign=side<0?-1:1;
+   if((target-o.side)*sign>o.radius+.23f)continue;
+   float aim=Math.Clamp(o.side+sign*(o.radius+.47f),-edge,edge);
+   if((aim-o.side)*sign<Min(Abs(side)-.13f,o.radius+.03f))continue;
+   if(!o.wreck&&o.ahead>.7f&&o.speed>1){
+    b.limit=Min(b.limit,Max(1,o.speed-4.4f));
+   }
+   if(b.passing&&Abs(aim-target)>.88f)r.reservation.Release();
+   b.passing=true;b.clear=Max(3,b.clear);b.avoid=aim;
+   // Allow a stalled side-by-side pair to separate, with the whole
+   // body checked as it steers. Never drive through a stopped car.
+   if(b.limit<1&&r.stopped>.53f&&Abs(side)>=o.radius-.15f&&V.Dot(Dir(c.yaw),along)>.78f){
+    bool safe=true;
+    var nose=Dir(c.yaw);
+    for(float d=.25f;d<=2.5f;d+=.25f){
+     float delta=Math.Clamp(Turn(Yaw(along),c.yaw),-11*d,11*d);
+     var at=p+Dir(c.yaw+delta*.5f)*d;
+     nose=Dir(c.yaw+delta);
+     if(StaticBlock(b,at,nose)){safe=false;break;}
+     foreach(var q in traffic){
+      if(Abs(q.ahead)>10)continue;
+      if(BoxesMeet(at-q.pos,nose,size.half+.03f,size.width+.02f,q.front,q.size.half,q.size.width)){safe=false;break;}
+     }
+     if(!safe)break;
+    }
+    if(safe)b.limit=2.2f;
+   }
+   break;
+  }
+  if(r.stopped<1.23f+r.cautious*.44f||r.leader==0||b.limit>1f)return;
+  // If the queue leader needs to reverse, the last car first makes
+  // space. Include skew cars blocking a return from a completed pass.
+  foreach(var o in traffic){
+   if(o.car.id!=r.leader||o.speed>.5f||o.ahead>o.reach+3)continue;
+   if(OrderReverse(b,cars,Math.Clamp(o.reach+4.7f-o.ahead,1.8f,4.7f))){
+    b.passing=false;b.clear=0;r.reservation.Release();b.planIn=0;
+   }
+   break;
+  }
+ }
  bool CanBack(RRCar c,RRCar[] cars,V q){
   var f=Dir(c.yaw);var size=Specs(c);
   if(SolidCar(q,f,size)||FallenAt(q,f,size.half,size.width))return false;
