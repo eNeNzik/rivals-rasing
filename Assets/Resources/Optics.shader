@@ -83,13 +83,44 @@ Shader "Hidden/Valdoria/Lens" {
    }
    return span*abs(_MainTex_TexelSize.xy)*5.14;
   }
+  int _SpinCount;
+  float4 _Rim[4],_Axes[4];
+  float3 expose(float2 uv,float3 src,float eye){
+   float2 p=depthUV(uv);
+   [loop]for(int i=0;i<_SpinCount;i++){
+    float4 c=_Rim[i];
+    if(abs(eye-c.z)>.298)continue;
+    float4 e=_Axes[i];
+    float2 d=p-c.xy;
+    if(any(abs(d)>abs(e.xy)+abs(e.zw)))continue;
+    float determinant=e.x*e.w-e.z*e.y;
+    float2 hub=float2(d.x*e.w-d.y*e.z,d.y*e.x-d.x*e.y)/determinant;
+    float r2=dot(hub,hub);
+    if(r2>.994||r2<.01)continue;
+    float blur=smoothstep(.024,.207,r2)*(1-smoothstep(.827,.994,r2))*smoothstep(.064,.434,c.w);
+    // Calipers stand still while the spokes rotate. Preserve the red pad.
+    blur*=1-.86*smoothstep(.146,.526,src.r-max(src.b,src.g));
+    float3 sum=src;
+    [unroll]for(int j=-3;j<=3;j++){
+     if(j==0)continue;
+     float a=c.w*j*.133;
+     float2 b=hub*(1-a*a*.5)+float2(-hub.y,hub.x)*a*(1-a*a*.1667);
+     float2 samplePoint=depthUV(c.xy+e.xy*b.x+e.zw*b.y);
+     sum+=tex2Dlod(_MainTex,float4(samplePoint,0,0)).rgb;
+    }
+    return lerp(src,sum*.142857,blur);
+   }
+   return src;
+  }
   float4 grade(v2f_img i):SV_Target{
    float2 uv=i.uv;
    UNITY_BRANCH if(_HotCount>0)uv+=heatOffset(uv);
    float4 frame=tex2D(_MainTex,uv);
    float3 c=frame.rgb;
    float2 sampleAO=tex2D(_Contact,uv).rg;
-   float depth=saturate(log2(depthEye(depthUV(uv))+1)*.145);
+   float eye=depthEye(depthUV(uv));
+   UNITY_BRANCH if(_SpinCount>0)c=expose(uv,c,eye);
+   float depth=saturate(log2(eye+1)*.145);
    float confidence=1-smoothstep(.004,.03,abs(sampleAO.g-depth));
    float ao=(1-sampleAO.x)*confidence;
    float3 light=tex2D(_Halation,uv).rgb;

@@ -29,7 +29,7 @@ public partial class Rivals {
 #if !RR_BOT
   PrepareWeather();
   if(!grading)grading=cam.gameObject.AddComponent<FilmPass>();
-  grading.DrawHUD=PaintOverlay;grading.SetQuality(quality);
+  grading.BeforeGrade=WheelsInView;grading.DrawHUD=PaintOverlay;grading.SetQuality(quality);
   Shader.SetGlobalFloat("_RRQuality",quality);
   RenderSettings.fog=driving;
   RenderSettings.fogMode=FogMode.ExponentialSquared;

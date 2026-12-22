@@ -219,7 +219,7 @@ Shader "Valdoria/Regional terrain" {
      float2 to=p.xz-_RRHead.xy;
      float2 trail=float2(abs(dot(to,float2(_RRHead.w,-_RRHead.z)))-.67,dot(to,_RRHead.zw)+2.61);
      float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-_RRCar.x)*.39);
-     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.41+.59*_Rain);
+     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.173+.527*_Rain+.21*_RRClimate.x);
     }
     return float4(rrFog(rrTone(result),v,dist),1);
    }

@@ -68,23 +68,27 @@ public partial class Rivals {
    int sign=turn%2==0?-1:1;
    bool front=turn==3||turn==6;
    V p=v.position+r*(sign*width)+f*(ax*(front?1:-1));
-   p.y+=.083f;
-   V sweep=-f*(1+rolling*4)+r*sign*Fx(.172f,1.652f);
+   p.y+=.105f;
+   // The game frame samples the position before the integration step.
+   // Spread the wake across the whole wheel stroke to avoid bands at low FPS.
+   p+=f*(speed*dt*Fx(-.35f,.55f));
+   p+=r*Fx(-.086f,.086f);
+   V sweep=-f*(1+rolling*4)+r*sign*Fx(.672f,2.254f);
    float lift=Fx(.579f,1.386f)+slip*.667f;
    if(water){
-    if(turn<4)Dust(wash,p,sweep*.41f+V.up*lift*.536f,Fx(.623f,1.18f),C(0xD3E3F0,(.074f+.113f*slip)));
+    if(turn<4)Dust(wash,p,sweep*.407f+V.up*lift*.791f,Fx(.884f,1.47f),C(0xD3E3F0,(.218f+.164f*slip)));
     V burst=sweep*Fx(.66f,1.535f)+V.up*Fx(.59f,3.21f)+r*Fx(-.718f,.771f);
-    Dust(splash,p,burst,Fx(.013f,.039f),C(0xDBE4ED,.547f*slip));
+    Dust(splash,p,burst,Fx(.014f,.037f),C(0xDBE4ED,.547f*slip));
    }else if(road){
-    float opacity=(.07f+.253f*haze)*(front?.63f:1);
+    float opacity=(.127f+.385f*haze)*(front?.63f:1);
     Dust(vapour,p+f*Fx(-.18f,.18f),sweep*.174f+V.up*Fx(.378f,1.041f),Fx(.418f,1.107f),C(0xC5CBCE,opacity));
    }else{
     bool snow=surface==Rut.Snow,dune=surface==Rut.Sand,wet=surface==Rut.Mud;
     int rgb=snow?0xE2EBF8:dune?0xE1BF89:wet?0x714526:0xAC9166;
-    float cloud=.066f+slip*.219f;
-    if(turn%3!=2)Dust(vapour,p,sweep*.292f+V.up*(lift*.526f),Fx(.54f,1.286f),C(rgb,wet?cloud*.547f:cloud));
+    float cloud=.118f+slip*.382f;
+    if(turn%3!=2)Dust(vapour,p,sweep*.31f+V.up*(lift*.93f),Fx(.825f,1.55f),C(rgb,wet?cloud*.547f:cloud));
     V splat=sweep*Fx(.575f,1.136f)+V.up*(lift*Fx(1.134f,1.922f));
-    Dust(mud,p,splat,Fx(.037f,snow?.218f:wet?.164f:.127f),C(rgb,snow?.725f:.88f));
+    Dust(mud,p,splat,Fx(.026f,snow?.135f:wet?.127f:.083f),C(rgb,snow?.725f:.88f));
     if(quality>0&&!snow&&!dune&&turn%3==0){
      Dust(chips,p,splat+V.up*.426f,Fx(.023f,.072f),C(wet?0x3F3227:0x5F5950,.95f));
     }

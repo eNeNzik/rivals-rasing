@@ -47,7 +47,7 @@ public partial class Rivals {
    Repair();
    bool wet=ground==Rut.Mud||ground==Rut.Water;
    bool loose=ground!=Rut.Rubber&&ground!=Rut.Water;
-   V start=loose?(ground==Rut.Sand?XZ(Shore(15)+21,-1):XZ(-986,49)):XZ(388,-.68f);
+   V start=loose?(ground==Rut.Sand?XZ(Shore(127)+22,112):XZ(-986,49)):XZ(335,-2.95f);
    V dir=loose?V.forward:V.right;
    yield return SetScene(start,dir,wet?3:0);
    car.rig.VisibleDriver(true,false);

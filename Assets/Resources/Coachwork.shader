@@ -157,8 +157,11 @@ Shader "Valdoria/Coachwork" {
      float grit=spray.b*.413+spray.r*.32+grain.b*.28;
      float edge=1.27-saturate(p.y+.23)*1.04;
      float mask=smoothstep(.575,1.17,grit*.75+edge*i.state.x);
-     dirt=mask*i.state.x*(1-cabin);
-     albedo=lerp(albedo,float3(.386,.312,.223)*(.72+.42*grain.g),.85*dirt);
+     dirt=mask*i.state.x*(1-cabin)*(1-.44*rubber);
+     dirt*=1-.73*glazing;
+     dirt*=id==7||id==8||id==30?.25:1;
+     float3 earth=lerp(float3(.516,.413,.287),float3(.277,.198,.118),_Rain);
+     albedo=lerp(albedo,earth*(.72+.58*grain.g),.829*dirt);
      albedo=lerp(albedo,float3(.083,.076,.074)*(.59+.54*grain.b+spray.r*.43),burnt);
      rough=lerp(rough,.819,saturate(dirt+burnt));
     }

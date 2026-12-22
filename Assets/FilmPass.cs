@@ -5,6 +5,7 @@ using static UnityEngine.Mathf;
 [DisallowMultipleComponent,RequireComponent(typeof(Camera))]
 public sealed class FilmPass:MonoBehaviour {
  public System.Action<Camera> DrawHUD;
+ public System.Action<Camera,Material> BeforeGrade;
  public Vector4[] heat;
  public int spots;
  readonly Vector4[] glow=new Vector4[4];
@@ -64,7 +65,7 @@ public sealed class FilmPass:MonoBehaviour {
    Graphics.Blit(blur,glint,filter,3);
    filter.SetTexture(Occlusion,occ);
    filter.SetTexture(Halation,glint);
-   ProjectHeat();
+   ProjectHeat();BeforeGrade?.Invoke(outputCamera,filter);
    Graphics.Blit(src,dst,filter,4);
    // Drawing over the completed scene prevents geometry depth from
    // imprinting contact shadows on the map, lettering and buttons.
