@@ -13,10 +13,10 @@ public partial class Rivals {
   arrivalTime=goFlash=0;
   if(startingGrid)startingGrid.SetActive(false);
  }
- void Grid(bool cinematic){
+ void Grid(bool cinematic,float lineMetres=0){
   ClearStart();chaseReady=false;
   startingGrid.SetActive(true);
-  var p=EventPoint(rivals.Count>0?22:4,0,out Q q);
+  var p=EventPoint(lineMetres>0?lineMetres:rivals.Count>0?22:4,0,out Q q);
   startingGrid.transform.SetPositionAndRotation(p,q);
   startingGrid.transform.localScale=new V(routes[Current.route].width/6,1,1);
   cameraMode=0;boost=false;resetHold=0;

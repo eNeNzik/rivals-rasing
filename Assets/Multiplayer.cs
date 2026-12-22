@@ -264,7 +264,7 @@ public partial class Rivals {
    if(p.text=="drive"){SaveClaim();return;}
    CloseDoor();
   }
-  if(p.text=="grid"){racing=true;NextGate();Grid(false);netWaiting=true;}
+  if(p.text=="grid"){racing=true;NextGate();Grid(false,Clamp(p.k*.1f,0,Current.distance[Current.Gate(1)]));netWaiting=true;}
   if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=validCash;}
   if(p.text=="correction")Reconcile(Ground(XZ(p.x,p.z),.04f),p.yaw,true);
   else PutCar(Ground(XZ(p.x,p.z),.04f),Q.Euler(0,p.yaw,0)*V.forward);

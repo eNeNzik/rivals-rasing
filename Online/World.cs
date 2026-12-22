@@ -9,7 +9,7 @@ sealed partial class Host {
   public readonly Reflex response=new();
   public RRCar car=new();
   public RRPath road;
-  public int index,sign=1,course;
+  public int index,sign=1,course,origin;
   public float lane,speed,offset,avoid,stuck;
   public bool passing;
   public float laneAngle,planIn,limit,clear,backUp;
@@ -122,6 +122,11 @@ sealed partial class Host {
   if(a.kind==2||b.kind==2)return cfg.botCollision;
   return a.race==0&&b.race==0?cfg.playerCollision:a.race==b.race?cfg.sameRaceCollision:a.race*b.race==0?cfg.roamRaceCollision:cfg.crossRaceCollision;
  }
+ // All nearby drivers must have lost sight of a released racer first.
+ void RetireSurplus(double t){
+  ai.RemoveAll(b=>b.car.hp>0&&b.retireAfter>0&&t>=b.retireAfter&&
+   !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
+ }
  double emptySince=-1,lastStep;
  void Tick(float dt,double t){
   if(peers.Count==0){
@@ -142,9 +147,7 @@ sealed partial class Host {
    a.car.ghost=cfg.blockProtection&&a.car.race==0&&t-a.stationary>cfg.blockingSeconds;
   }
   AdvanceRaces(t);
-  // Surplus entrants keep driving until outside every client's view.
-  ai.RemoveAll(b=>b.car.hp>0&&b.retireAfter>0&&t>=b.retireAfter&&
-   !peers.Values.Any(a=>a.driving&&V.DistanceSquared(Pos(b.car),Pos(a.car))<=820*820));
+  RetireSurplus(t);
   StoreWrecks(t);
   var cars=Collect();
   SignalPass(cars,dt);

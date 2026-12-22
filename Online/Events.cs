@@ -26,14 +26,37 @@ sealed partial class Host {
   }
  }
  static float Vdist(Peer a,Vector2 point)=>Vector2.Distance(Pos(a.car),point);
- static (Vector2 pos,float yaw) Grid(RRPath path,int slot){
-  var f=Unit(Point(path,1)-Point(path,0));
-  return (Point(path,0)+Right(f)*(slot%2==0?2.2f:-2.2f)-f*(slot/2*6.4f),Yaw(f));
+ // On T junctions a line extended *behind* the start runs off the
+ // asphalt. Use actual course metres, leaving the first gate clear.
+ const float RowSpacing=6.4f;
+ int GridRows(RRPath path){
+  int roadRows=1+(int)(Max(0,streets[path].distance[path.gates[1]]-12)/RowSpacing);
+  // Two spare rows for occupied slots. Configuration may be int.MaxValue.
+  return (int)Min(roadRows,((long)rules[path.title].maxParticipants+1)/2+2);
+ }
+ float GridMetres(RRPath path,int slot)=>(GridRows(path)-1-slot/2)*RowSpacing;
+ (Vector2 pos,float yaw) Grid(RRPath path,int slot){
+  Vector2 mid=streets[path].At(GridMetres(path,slot),1,out var f,out _);
+  return (mid+Right(f)*(slot%2==0?2.2f:-2.2f),Yaw(f));
+ }
+ int GridStripe(int race)=>(int)Round((GridMetres(world.courses[race-1],0)+3.5f)*10);
+ // Back-pressure is per event, never a cap on human connections. Allow
+ // several packs to leave normally. Don't keep feeding a blocked start.
+ int GridFill(Race g,RRPath path){
+  int requested=Min(g.rules.maxBots,g.rules.maxParticipants-g.players.Count);
+  if(!g.rules.fillWithBots||requested<=0)return 0;
+  int pack=Min(GridRows(path)*2,Min(g.rules.maxBots,g.rules.maxParticipants-g.rules.minPlayers));
+  int outside=0,nearby=0;
+  float area=GridMetres(path,0)+35;
+  foreach(var b in ai){
+   if(b.origin!=g.id||b.retireAfter<=0||b.car.hp<=0)continue;
+   outside++;
+   if(b.car.speed<2&&Vector2.DistanceSquared(Pos(b.car),Point(path,0))<area*area)nearby++;
+  }
+  return Max(0,Min(requested,Min(6*pack-outside,2*pack-nearby)));
  }
  bool NextSpace(RRPath path,RRCar car,ref int cursor,out (Vector2 pos,float yaw) space){
-  // A protected grid slot must still be physically empty. Skip existing
-  // drivers, other events and wrecks instead of placing a car through one.
-  int last=2*(ai.Count+storedCount+peers.Count+4);
+  int last=GridRows(path)*2;
   while(cursor<last){
    space=Grid(path,cursor++);
    if(Vacant(car,space.pos,Dir(space.yaw),.72f))return true;
@@ -83,8 +106,8 @@ sealed partial class Host {
   b.course=car.race=0;b.start=0;b.retireAfter=Now+30;
   b.speed=21+(-car.id%9);b.passing=false;b.planIn=0;b.stuck=0;
   if(car.hp<=0)return;
-  // Match the closest directed street, including the two staggered grid
-  // rows behind the start. Leave identity, position, speed and damage intact.
+  // Match the closest directed street and preserve each vehicle pose,
+  // identity, speed and damage, including a car still on the grid.
   Vector2 p=Pos(car),forward=Dir(car.yaw);
   float best=float.MaxValue;
   foreach(var r in world.roads)for(int j=1;j<r.x.Length;j++){
@@ -108,14 +131,14 @@ sealed partial class Host {
     RevokeInvites(g.id);
     var r=g.rules;
     if(g.players.Count==0||g.players.Count<r.minPlayers){End(g.id);continue;}
-    int count=r.fillWithBots?Min(r.maxBots,r.maxParticipants-g.players.Count):0;
+    int count=GridFill(g,route);
     int slot=0;
     float top=g.players.Select(id=>peers[id].p).Average(p=>world.speed[p.car]*(1+.035f*p.level));
     for(int j=0;j<count;j++){
      var entrant=new RRCar{race=g.id,id=--serial,kind=2,model=j%world.racers.Length,name="Apex"+(-serial)};
      if(!NextSpace(route,entrant,ref slot,out var free))break;
      entrant.x=free.pos.X;entrant.z=free.pos.Y;entrant.yaw=free.yaw;
-     ai.Add(new(){road=route,course=g.id,index=1,start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
+     ai.Add(new(){road=route,course=g.id,origin=g.id,index=streets[route].Segment(GridMetres(route,slot-1),1),start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
       car=entrant});
     }
    }

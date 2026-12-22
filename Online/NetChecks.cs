@@ -342,6 +342,7 @@ static partial class NetChecks {
    Check(correction.x==reset.x&&correction.text=="correction","movement rollback");
    await a.Write(new(){op="create",n=1,epoch=correction.epoch});
    var grid=await Until(a,"jump");await Until(a,"grid");await Until(b,"invite");
+   Check(grid.k>0&&grid.k<2000,"grid stripe sent with race placement");
    await b.Write(new(){op="inviteStart",n=1,epoch=bt.epoch});await Task.Delay(3170);
    await b.Write(new(){op="join",n=1,epoch=bt.epoch});await Until(b,"grid");
    await a.Write(new(){op="cancel",epoch=grid.epoch});await Until(a,"cancel");

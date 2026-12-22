@@ -15,7 +15,7 @@ sealed partial class Host {
    var game=games[n]=new(){id=n,sealedGrid=true,rules=new(){botDifficulty=level,allowNitro=true}};
    int slot=(seed+i)%4;
    var (p,yaw)=Grid(road,slot);
-   var b=new Bot{road=road,course=n,index=1,lane=slot%2==0?2.2f:-2.2f,
+   var b=new Bot{road=road,course=n,index=streets[road].Segment(GridMetres(road,slot),1),lane=slot%2==0?2.2f:-2.2f,
     speed=TrafficPhysics.RacePace(level,slot,48),
     car=new(){race=n,id=--serial,kind=2,model=(i+slot)%world.racers.Length,x=p.X,z=p.Y,yaw=yaw}};
    ai.Add(b);

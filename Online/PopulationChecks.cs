@@ -26,6 +26,14 @@ sealed partial class Host {
    Console.WriteLine($"TURNOVER waves=18 grids=36 first={first}+{second} retained={left} moved={moved}");
    if(left>48||moved>0)throw new Exception("Previous visible packs keep growing");
    if(Launch(1)!=0||Launch(2)!=0)throw new Exception("Admitted more cars to gridlock");
+   RetireSurplus(Now+36);
+   if(ai.Count!=left)throw new Exception("Visible former entrant disappeared");
+   Place(observer.car,Point(world.courses[3],0));
+   RetireSurplus(Now);
+   if(ai.Count!=left)throw new Exception("Early retirement");
+   RetireSurplus(Now+36);
+   if(ai.Count!=0||Launch(1)!=4||Launch(2)!=4)throw new Exception("Grid did not reopen");
+   Console.WriteLine("TURNOVER_PASS visible packs held, distant traffic retired after grace, both grids reopened");
   }finally{peers.Remove(91);}
  }
  public void PopulationCheck(int seed){
@@ -50,6 +58,14 @@ sealed partial class Host {
   int fixtures=0,slots=0;
   foreach(var route in world.courses){
    ai.Clear();int cursor=0;
+   var street=streets[route];
+   for(int i=0;i<GridRows(route)*2;i++){
+    var at=Grid(route,i);
+    float m=GridMetres(route,i);
+    var centre=street.At(m,1,out var forward,out _);
+    if(m<0||m+10>=street.distance[route.gates[1]]||V.Distance(centre,at.pos)>route.width-1.2f||
+       V.Dot(Dir(at.yaw),forward)<.999f)bad++;
+   }
    var first=Grid(route,0);
    var wreck=new RRCar{kind=3,hp=0,id=--serial,x=first.pos.X,z=first.pos.Y,yaw=first.yaw};
    ai.Add(new(){car=wreck});
