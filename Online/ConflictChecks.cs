@@ -209,10 +209,15 @@ sealed partial class Host {
      car=new(){id=-row.id,x=row.x,z=row.z,yaw=row.yaw,hp=row.life,kind=row.life>0?2:3,burnUntil=row.life==0?20:0}});
    }
    var group=ai.ToArray();
-   int passed=0;bool backed=false;int ticks=0;
+   int passed=0;bool backed=false;int ticks=0,traceTick=0;
    for(int i=1;i<=60*hz;i++){
     Tick(1f/hz,i/(double)hz);
     ticks=i;backed|=group[1].car.reverse;
+    if(group[1].car.hp<spots[1].life&&ticks>1&&traceTick==0){
+     traceTick=i;
+     foreach(var vehicle in group.Where(b=>V.Distance(Pos(b.car),Pos(group[1].car))<9))
+      Console.WriteLine($"QUEUE_CONTACT tick={i} hz={hz} car={vehicle.car.id} pos={Pos(vehicle.car)} speed={vehicle.car.speed:F2} yaw={vehicle.car.yaw:F1} side={vehicle.offset:F2} aim={vehicle.avoid:F1} leader={vehicle.response.leader} limit={vehicle.limit:F2} phase={vehicle.passing}");
+    }
     passed=group.Count(b=>b.car.z>560&&b.car.hp>0);
     if(passed==count-1)break;
    }

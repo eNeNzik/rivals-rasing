@@ -57,8 +57,15 @@ public partial class Rivals {
   Burn(b,17.8f);
   Ensure(!b.charred&&b.burn>0,"traffic fire duration");
   Burn(b,.3f);
+  Ensure(b.burn==0&&b.charred&&b.rig.burn==1&&b.body.gameObject.activeSelf,"charred civilian body");
   var shell=b.rig.panels.transform.GetComponent<MeshRenderer>();
-  Ensure(b.burn==0&&b.charred&&b.rig.burn==1&&shell.sharedMaterial==vehicleFinish&&b.body.gameObject.activeSelf,"charred civilian body");
+  Ensure(shell&&shell.GetComponent<MeshFilter>().sharedMesh!=null,"persistent wreck geometry");
+#if RR_VERIFY
+  // The simulator skips assignment of display materials. The graphical
+  // build additionally verifies the material and the per-car burn uniform.
+  var soot=new MaterialPropertyBlock();shell.GetPropertyBlock(soot);
+  Ensure(vehicleFinish&&System.Array.IndexOf(shell.sharedMaterials,vehicleFinish)>=0&&soot.GetVector("_Condition").w==1,"charred body shader");
+#endif
   at=b.position;loc=at-f*3.55f;vel=f*18;b.cool=.2f;
   ContactBot(b,Flat(loc-at),f,r,b.heading,V.zero);
   loc=at-f*30;MoveWreck(b,.02f,f,r);
