@@ -71,7 +71,7 @@ public partial class Rivals {
    new Leg(158,1610.00f,575.11f), new Leg(160,0.00f,1322.41f), new Leg(159,1229.31f,2484.97f), new Leg(126,6030.39f,5089.01f), new Leg(158,2317.75f,1610.00f)),
   // 09
   new Meet("Valnera",Bit(6),3600,Discipline.Trial,154,
-   new Leg(127,190.00f,4110.13f)),
+   new Leg(127,191.21f,4134.76f)),
   // 10
   new Meet("Canale",Bit(9),3800,Discipline.Sprint,0,
    new Leg(130,110.00f,1585.39f), new Leg(131,1188.37f,2033.79f), new Leg(46,1797.12f,1290.00f)),
@@ -86,7 +86,7 @@ public partial class Rivals {
    new Leg(260,165.00f,5872.46f)),
   // 14
   new Meet("Gran Nord",Bit(11)|Bit(13)|Bit(2)|Bit(1),11200,Discipline.Tour,0,
-   new Leg(133,250.00f,4680.72f), new Leg(44,5560.86f,8275.56f), new Leg(40,11233.77f,16228.56f), new Leg(140,4639.63f,0.00f), new Leg(48,1656.17f,1150.00f)),
+   new Leg(133,250.00f,4680.72f), new Leg(44,5636.40f,8352.54f), new Leg(40,11236.61f,16295.87f), new Leg(140,4639.63f,0.00f), new Leg(48,1656.17f,1150.00f)),
   // 15
   new Meet("Passo Sella",Bit(8),4850,Discipline.Sprint,0,
    new Leg(162,242.00f,1394.83f), new Leg(200,1439.63f,0.00f), new Leg(48,4073.26f,5420.00f)),
@@ -98,7 +98,7 @@ public partial class Rivals {
    new Leg(149,169.00f,382.62f), new Leg(150,0.00f,386.40f), new Leg(151,0.00f,386.40f), new Leg(152,0.00f,382.62f), new Leg(149,0.00f,169.00f)),
   // 18
   new Meet("Abbazia",Bit(16),5350,Discipline.Lap,1,
-   new Leg(154,1730.00f,900.23f), new Leg(155,1091.68f,0.00f), new Leg(148,2807.00f,2172.14f), new Leg(150,0.00f,386.40f), new Leg(147,2040.92f,2821.02f), new Leg(154,0.00f,1730.00f)),
+   new Leg(154,1733.03f,900.23f), new Leg(155,1091.68f,0.00f), new Leg(148,2807.00f,2172.14f), new Leg(150,0.00f,386.40f), new Leg(147,2040.92f,2821.02f), new Leg(154,0.00f,1733.03f)),
   // 19
   new Meet("Monte Argento",Bit(17),6200,Discipline.Trial,202,
    new Leg(141,4858.49f,228.00f)),
@@ -107,10 +107,10 @@ public partial class Rivals {
    new Leg(142,2049.13f,0.00f), new Leg(140,1266.16f,3850.00f)),
   // 21
   new Meet("Castello",Bit(18),6300,Discipline.Lap,1,
-   new Leg(145,624.00f,1240.56f), new Leg(146,1986.04f,0.00f), new Leg(144,1180.75f,2370.33f), new Leg(40,20274.89f,19042.61f), new Leg(145,2132.88f,624.00f)),
+   new Leg(145,624.00f,1240.56f), new Leg(146,1986.04f,0.00f), new Leg(144,1180.75f,2370.33f), new Leg(40,20342.20f,19109.92f), new Leg(145,2132.88f,624.00f)),
   // 22
   new Meet("Aurelia",Bit(20)|Bit(21),11600,Discipline.Tour,0,
-   new Leg(40,14460.00f,21673.59f), new Leg(46,11167.00f,8177.26f), new Leg(153,0.00f,2618.12f), new Leg(147,729.48f,0.00f), new Leg(48,6421.91f,4464.00f)),
+   new Leg(40,14527.31f,21758.72f), new Leg(46,11222.42f,8232.35f), new Leg(153,0.00f,2618.12f), new Leg(147,729.48f,0.00f), new Leg(48,6421.91f,4464.00f)),
   // 23
   new Meet("Riva del Sole",Bit(0),2950,Discipline.Sprint,0,
    new Leg(262,188.00f,2405.75f), new Leg(264,0.00f,2069.09f)),
@@ -119,7 +119,7 @@ public partial class Rivals {
    new Leg(166,159.00f,3203.45f)),
   // 25
   new Meet("Marina Est",Bit(23)|Bit(24),6250,Discipline.Lap,2,
-   new Leg(165,270.00f,798.69f), new Leg(166,1565.86f,2583.09f), new Leg(168,1055.92f,0.00f), new Leg(42,5310.39f,6264.28f), new Leg(165,0.00f,270.00f)),
+   new Leg(165,270.00f,798.69f), new Leg(166,1565.86f,2583.09f), new Leg(168,1055.92f,0.00f), new Leg(42,5431.00f,6384.89f), new Leg(165,0.00f,270.00f)),
   // 26
   new Meet("Foresta Notte",Bit(24),4300,Discipline.Sprint,0,
    new Leg(167,137.00f,2046.07f), new Leg(165,1892.63f,1661.61f), new Leg(169,0.00f,1631.23f)),
@@ -128,13 +128,13 @@ public partial class Rivals {
    new Leg(171,162.00f,3680.40f)),
   // 28
   new Meet("Marmora",Bit(27),3900,Discipline.Sprint,0,
-   new Leg(176,127.00f,2341.16f), new Leg(45,3864.72f,4920.00f)),
+   new Leg(176,129.28f,2214.09f), new Leg(45,3813.38f,5014.06f)),
   // 29
   new Meet("Dune di Tiglio",Bit(25),5100,Discipline.Sprint,0,
    new Leg(265,247.00f,6086.21f)),
   // 30
   new Meet("Oliveto",Bit(29),5700,Discipline.Lap,1,
-   new Leg(190,1510.00f,1829.07f), new Leg(191,1338.13f,2147.33f), new Leg(193,1704.05f,0.00f), new Leg(42,2293.97f,3164.97f), new Leg(190,0.00f,1510.00f)),
+   new Leg(190,1510.00f,1829.07f), new Leg(191,1338.13f,2147.33f), new Leg(193,1704.05f,0.00f), new Leg(42,2414.58f,3285.58f), new Leg(190,0.00f,1510.00f)),
   // 31
   new Meet("Mulino",Bit(28),4050,Discipline.Trial,120,
    new Leg(192,120.00f,2385.07f)),
@@ -143,31 +143,31 @@ public partial class Rivals {
    new Leg(185,3780.81f,195.00f)),
   // 33
   new Meet("Sereno",Bit(30)|Bit(32),7600,Discipline.Lap,1,
-   new Leg(184,2870.00f,2374.97f), new Leg(188,0.00f,343.76f), new Leg(185,2092.22f,4010.81f), new Leg(41,18109.59f,16015.30f), new Leg(48,18446.90f,15303.95f), new Leg(184,3802.02f,2870.00f)),
+   new Leg(184,2870.00f,2374.97f), new Leg(188,0.00f,343.76f), new Leg(185,2092.22f,4010.81f), new Leg(41,18194.04f,16099.77f), new Leg(48,18510.28f,15367.30f), new Leg(184,3802.02f,2870.00f)),
   // 34
   new Meet("Pietra Rossa",Bit(27),4850,Discipline.Sprint,0,
-   new Leg(48,9335.00f,10056.57f), new Leg(179,0.00f,1901.94f), new Leg(177,2615.01f,4065.00f)),
+   new Leg(48,9340.10f,10119.92f), new Leg(179,0.00f,1901.94f), new Leg(177,2615.01f,4065.00f)),
   // 35
   new Meet("Caldera",Bit(34),5100,Discipline.Sprint,0,
    new Leg(178,242.00f,5762.60f)),
   // 36
   new Meet("Oasi",Bit(35),6200,Discipline.Lap,1,
-   new Leg(181,1305.00f,1998.91f), new Leg(183,0.00f,2131.91f), new Leg(41,7903.74f,9155.62f), new Leg(182,1651.75f,0.00f), new Leg(178,4031.03f,2159.75f), new Leg(181,792.37f,1305.00f)),
+   new Leg(181,1305.00f,1998.91f), new Leg(183,0.00f,2131.91f), new Leg(41,7940.45f,9192.33f), new Leg(182,1651.75f,0.00f), new Leg(178,4031.03f,2159.75f), new Leg(181,792.37f,1305.00f)),
   // 37
   new Meet("Pontile",Bit(35),4900,Discipline.Trial,122,
    new Leg(194,197.00f,3647.92f)),
   // 38
   new Meet("Spina Dorsale",Bit(12)|Bit(15)|Bit(2),12600,Discipline.Tour,0,
-   new Leg(48,274.00f,18197.92f)),
+   new Leg(48,274.00f,18261.27f)),
   // 39
   new Meet("Levante",Bit(36)|Bit(37),15800,Discipline.Tour,0,
-   new Leg(41,490.00f,21666.04f)),
+   new Leg(41,473.88f,21803.93f)),
   // 40
   new Meet("Due Mari",Bit(26)|Bit(33),12300,Discipline.Tour,0,
-   new Leg(47,10176.31f,0.00f), new Leg(42,4307.34f,1219.00f)),
+   new Leg(47,10254.83f,0.00f), new Leg(42,4427.95f,1339.61f)),
   // 41
   new Meet("Valdoria",Bit(14)|Bit(22)|Bit(38)|Bit(39)|Bit(40),22200,Discipline.Tour,0,
-   new Leg(40,1625.00f,4383.40f), new Leg(46,0.00f,6383.83f), new Leg(48,2714.42f,13083.03f), new Leg(47,6780.49f,10218.31f)),
+   new Leg(40,1625.00f,4383.40f), new Leg(46,0.00f,6438.92f), new Leg(48,2714.42f,13146.38f), new Leg(47,6859.01f,10296.83f)),
  };
  void ConfigureCourses(){
   foreach(var m in meets){
