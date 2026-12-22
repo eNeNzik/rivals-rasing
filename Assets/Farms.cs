@@ -45,6 +45,7 @@ public partial class Rivals{
   int c=milk?0xA44E36:0xBD9256,wood=0x6D4831,tile=milk?0x536471:0x984531;
   RegisterSolid(p,"barn",11.695f,7.234f,yaw,0);
   V Pt(float x,float y,float z)=>p+q*new V(x,y,z);
+  Driveway(Pt(0,0,6.8f),p+f*(26.236f+.04f*verge),5.918f,parkFloor,0xAB9785);
 #if !RR_BOT
   var m=Blocks(p);var detail=Trimwork(p);
   void B(int mat,int color,float x,float y,float z,float w,float h,float d)=>m.Box(mat,color,Pt(x,y,z),new V(w,h,d),q);
@@ -82,7 +83,6 @@ public partial class Rivals{
   B(0,0xFAEBCF,0,5.19f,7.483f,5.371f,1.147f,.1f);
   StreetSign(Pt(0,5.19f,7.55f),q,milk?29:28,5.275f,1.07f,false);
   B(tileRoof,tile,0,8.373f,0,24.513f,.216f,.245f);
-  Driveway(Pt(0,0,6.8f),p+f*(26.236f+.04f*verge),5.918f,parkFloor,0xAB9785);
   RegisterLight(-1,Pt(0,4.576f,7.8f),Pt(0,0,10.32f),true,true);
 #endif
   for(int j=0;j<2;j++){

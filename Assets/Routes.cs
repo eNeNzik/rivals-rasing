@@ -56,6 +56,7 @@ public partial class Rivals {
   return best;
  }
  bool LooseRoad(V p){
+  if(OnApron(p))return false;
   if(!ways.TryGetValue(Cell(Tile(p.x),Tile(p.z)),out var list))return true;
   float margin=.45f;
   foreach(int k in list){

@@ -94,7 +94,7 @@ public partial class Rivals{
      if(Clearance(q)>3.2f)StreetFurniture(q,side,k+j);
      if(j%3==0)Tree(p+side*(route.width+5.6f),8,true);
     }else if(!InTown(p)){
-     if(j%8==0)House(p+side*36,16,12,2,Q.LookRotation(-side).eulerAngles.y);
+     if(!InWorks(p+side*36)&&j%8==0)House(p+side*36,16,12,2,Q.LookRotation(-side).eulerAngles.y);
      if(j%5==0)Roadside("sign",p-side*(route.width+2.8f),side,.14f);
      if(j%7==0)for(int a=0;a<4;a++)Tree(p+side*R.Range(15,75)+XZ(R.Range(-20,20),R.Range(-20,20)),R.Range(9,18),false);
      if(j%23==0)Mill(p+side*113);

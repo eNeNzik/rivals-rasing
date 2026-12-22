@@ -22,7 +22,10 @@ Shader "Valdoria/Regional terrain" {
    #pragma fragment frag
    #pragma target 3.5
    #pragma multi_compile_fwdbase nolightmap nodynlightmap novertexlight
-   #pragma multi_compile_local _ RR_PAVEMENT
+   #pragma multi_compile_local _ RR_PAVEMENT RR_AERODROME
+   #ifdef RR_AERODROME
+   #define RR_PAVEMENT 1
+   #endif
    #include "UnityCG.cginc"
    #include "Lighting.cginc"
    #include "AutoLight.cginc"
@@ -51,6 +54,9 @@ Shader "Valdoria/Regional terrain" {
     float pixel=clamp(fwidth(x)*.55,.008,.64);
     return (1-smoothstep(width-pixel,width+pixel,abs(x)))*saturate(1.91*width/pixel);
    }
+   #ifdef RR_AERODROME
+   #include "../Aerodrome.cginc"
+   #endif
    UNITY_DECLARE_TEX2D_NOSAMPLER(_RRCanopy);
    UNITY_DECLARE_TEX2D_NOSAMPLER(_RRParcel);
    UNITY_DECLARE_TEX2D_NOSAMPLER(_RRPlot);
@@ -278,6 +284,9 @@ Shader "Valdoria/Regional terrain" {
     }
     #else
     albedo=natural(p,n,macro,broad,dist,i.bank);
+    #endif
+    #ifdef RR_AERODROME
+    rrApron(p.xz,macro.bg,rainfall,albedo,reflectivity,rough,water);
     #endif
     float3 h=rrHeadlights(p,n);
     float3 illum=rrLining(p,n,rrIrradiance(n,l,s),indoor)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);

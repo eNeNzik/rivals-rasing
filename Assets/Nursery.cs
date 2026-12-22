@@ -90,8 +90,8 @@ public partial class Rivals {
     float moisture=PerlinNoise(51+p.x*.0051f,32+p.z*.0067f);
     int zone=Biome(p);
     if(zone==3&&moisture<.77f||moisture<.34f||Mesa(p)&&moisture<.738f)continue;
-    if(UrbanRoad(p.x,p.z)>.05f||Reserved(p)||Flat(p-overlook).sqrMagnitude<41*41)continue;
-    if(WaterMargin(p,.87f)||Clearance(p)<8||OccupiedPlot(p,3.18f)||Ploughed(p)||CoversNotice(p))continue;
+    if(InWorks(p)||UrbanRoad(p.x,p.z)>.05f||Reserved(p)||Flat(p-overlook).sqrMagnitude<41*41)continue;
+    if(WaterMargin(p,.87f)||Clearance(p)<8||OccupiedPlot(p,3.18f)||Ploughed(p)||CoversNotice(p)||Decked(p,1.61f))continue;
     p=Ground(p,-.11f);
     if(p.y>417&&moisture<.69f||p.y>484)continue;
     float h=R.Range(6.8f,17.7f)*Lerp(.84f,1.14f,moisture);
@@ -202,7 +202,7 @@ public partial class Rivals {
   var original=R.state;R.InitState(unchecked(x*952109+z*910201));
   for(int j=0;j<274;j++){
    V p=XZ((x+R.value)*plot,(z+R.value)*plot);
-   if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f||Ploughed(p))continue;
+   if(p.x< -1147||p.x>=11166||Abs(p.z)>9990||UrbanRoad(p.x,p.z)>.12f||Ploughed(p)||IndustrialGround(p))continue;
    float moisture=PerlinNoise(p.x*.067f+51,p.z*.065f+32);
    int zone=Biome(p);
    if(moisture<.34f&&zone!=3||moisture<.698f&&Mesa(p))continue;
@@ -212,7 +212,7 @@ public partial class Rivals {
    float h=bush?R.Range(.82f,2.25f):R.Range(.153f,.659f)*Lerp(.52f,1.33f,moisture);
    if(!bush)h*=zone==3?.94f:zone==0?.73f:.92f;
    float radius=bush?h*1.34f:h*3.34f;
-   if(!PlantFits(p,radius,radius)||OccupiedPlot(p,h*.51f))continue;
+   if(!PlantFits(p,radius,radius)||OccupiedPlot(p,h*.51f)||Decked(p,radius*.815f))continue;
    p=Ground(p,.008f);
    if(p.y>312)continue;
    int kind=bush?(j%2==0?12:13):!scrub&&moisture>.55f&&j%3==1?(p.z>1200?16:14):15;
@@ -249,7 +249,7 @@ public partial class Rivals {
   float reach=quality==0?62:quality==1?108:162;
   Shader.SetGlobalVector("_RRTreeRange",new Vector4(near,middle,far,reach));
   GeometryUtility.CalculateFrustumPlanes(lens,clipping);
-  DrawBuildings(lens);DrawTurbines(lens);
+  DrawBuildings(lens);DrawTurbines(lens);DrawAirTraffic(lens);
   for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
    greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
   V look=t.forward;

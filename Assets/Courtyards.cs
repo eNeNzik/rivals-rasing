@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using static UnityEngine.Mathf;
 using Q=UnityEngine.Quaternion;
 using V=UnityEngine.Vector3;
@@ -9,11 +10,25 @@ public partial class Rivals{
   return p;
  }
  bool Vacant(V p,float space,float keep=.67f)=>Clearance(p)>space+keep&&!OccupiedPlot(p,space)&&!Reserved(p)&&!WaterMargin(p,.73f);
-#if !RR_BOT
+ // Ground cover also grows on the fields beyond the city limits. Keep
+ // planted strips out of the actual driveway footprints in every build.
+ readonly Dictionary<int,List<int>> pads=new Dictionary<int,List<int>>();
+ readonly List<Obstacle> curbs=new List<Obstacle>();
+ void PavedPlot(V center,float width,float depth,float heading=0){
+  Insert(pads,curbs.Count,center,Max(width,depth)*.728f+4);
+  curbs.Add(new Obstacle(center,"paving",width*.5f,depth*.5f,heading));
+ }
+ bool Decked(V p,float margin){
+  if(!pads.TryGetValue(Cell(Tile(p.x),Tile(p.z)),out var indices))return false;
+  foreach(int k in indices)if(curbs[k].Separation(Flat(p),margin).sqrMagnitude>.0000001f)return true;
+  return false;
+ }
  // Project individual pavers onto the actual ground, including the kerb.
  void Driveway(V a,V b,float width,int material=streetTile,int shade=0xDBD2C2,float rise=.049f){
   V axis=Flat(b-a);
   if(axis.sqrMagnitude<.09f)return;
+  PavedPlot((a+b)*.5f,width,axis.magnitude,Q.LookRotation(axis).eulerAngles.y);
+#if !RR_BOT
   var mesh=Blocks(a);
   V side=V.Cross(V.up,axis.normalized)*width;
   int n=CeilToInt(axis.magnitude/1.127f),m=CeilToInt(width/1.75f);
@@ -27,8 +42,8 @@ public partial class Rivals{
     u=c;v=d;
    }
   }
- }
 #endif
+ }
  bool Fence(V a,V b,int style=0,float height=1.28f){
   V axis=Flat(b-a);float length=axis.magnitude;
   if(length<1.33f)return false;
@@ -125,9 +140,7 @@ public partial class Rivals{
    float depth=Clamp(Clearance(entry)-(UrbanRoad(entry.x,entry.z)>.5f?2.93f:.83f),1.4f,yard?24:home?16:12.4f);
    float w=home?2.377f:yard?a.width-.71f:a.sign>=0||a.kind==Form.Sky||a.kind==Form.Marble?a.width-.69f:3.25f;
    while(depth>1&&Min(Clearance(entry+f*depth+side*(w*.5f)),Clearance(entry+f*depth-side*(w*.5f)))<.693f)depth-=.912f;
-#if !RR_BOT
    if(depth>.89f)Driveway(entry,entry+f*depth,w,yard?parkFloor:streetTile,home?0xD9C6AF:0xDFD9CF);
-#endif
    if(yard)continue;
    if(home&&depth>4.16f){
     gardens++;

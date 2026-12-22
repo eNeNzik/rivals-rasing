@@ -185,6 +185,9 @@ public partial class Rivals {
   Channel(surface,"RoadTex","AsphaltWorn");Channel(surface,"RoadRelief","AsphaltNormal");
   Channel(surface,"RoadMicro","AsphaltORM");Channel(surface,"Second","OldTar");
   Channel(surface,"Walk","DeckConcrete");Channel(surface,"Gravel","TrailDirt");
+  Material runway=new Material(surface){name="San Carlo runway"};
+  runway.DisableKeyword("RR_PAVEMENT");runway.EnableKeyword("RR_AERODROME");
+  mats["FlightDeck"]=runway;
   var coverage=new List<int>[AcrossTiles*DownTiles];
   MarkSurfaceDetail(coverage);
   var arc=new float[edges.Count];
@@ -228,13 +231,14 @@ public partial class Rivals {
   }
   for(int tz=0;tz<DownTiles;tz++)for(int tx=0;tx<AcrossTiles;tx++){
    x0=OriginX+tx*400;z0=OriginZ+tz*400;
-   var ids=coverage[tx+AcrossTiles*tz];paved=ids!=null;
+   bool apronTile=x0<=5250&&x0+400>=4300&&z0<=1394&&z0+400>=953;
+   var ids=coverage[tx+AcrossTiles*tz];paved=ids!=null||apronTile;
    positions.Clear();tri.Clear();roadInfo.Clear();paintInfo.Clear();
    System.Array.Clear(indexAt,0,indexAt.Length);
    if(paved){
     var empty=new RoadSample{d=9,other=9,owner=-1};
     for(int i=0;i<samples.Length;i++)samples[i]=empty;
-    foreach(int k in ids)Stamp(samples,x0,z0,edges[k],arc[k]);
+    if(ids!=null)foreach(int k in ids)Stamp(samples,x0,z0,edges[k],arc[k]);
    }
    for(int j=0;j<Cells;j++)for(int i=0;i<Cells;i++){
     int a=tx*Cells+i,b=tz*Cells+j,n=Divisions(a,b),s=4/n;
@@ -269,7 +273,7 @@ public partial class Rivals {
    MarkRiverbank(mesh,positions,tx,tz);
    if(paved){mesh.SetUVs(0,roadInfo);mesh.SetUVs(1,paintInfo);}
    mesh.SetTriangles(tri,0);mesh.RecalculateNormals();mesh.UploadMeshData(true);
-   Surface(paved?"PavedGround":"OpenGround",mesh);
+   Surface(apronTile?"FlightDeck":paved?"PavedGround":"OpenGround",mesh);
   }
 #endif
   Swell();Watercourses();Flyovers();CoverPasses();
