@@ -2,7 +2,32 @@ using V=System.Numerics.Vector2;
 using static System.MathF;
 
 sealed partial class Host {
+ void TestMoulds(){
+  int tested=0;
+  foreach(var (name,mould) in debrisTemplates){
+   foreach(float yaw in new[]{0f,74f,137f,274f}){
+    float heading=yaw+47;
+    var outline=new DebrisOutline(mould,heading,yaw);
+    var part=new Loose{outline=outline,root=new V(3156,-5007),tip=Dir(yaw)};
+    foreach(float lean in new[]{0f,.411f,.963f,PI*.5f}){
+     // The local vertical maps onto the direction of fall at full lean.
+     outline.Project(part,lean);
+     float elevation=name switch{"lamp" or "citylamp"=>3.79f,"trafficlamp"=>2.57f,"marker"=>.543f,
+      "loungers"=>1.23f,"sign"=>1.23f,"bend"=>1.114f,"speed"=>1.673f,_=>.474f};
+     var pivot=part.root+part.tip*(Sin(lean)*elevation);
+     if(!BodyMeets(pivot,V.UnitY,.062f,.067f,part))throw new Exception("shaft "+name+" "+lean);
+     if(BodyMeets(part.centre+Right(part.tip)*(part.width+.216f),part.tip,.062f,.067f,part))
+      throw new Exception("wide margin "+name);
+     if(name=="sign"&&lean>1.57f&&BodyMeets(pivot+Right(part.tip)*.456f,part.tip,.02f,.028f,part))
+      throw new Exception("phantom sign shoulder");
+     tested++;
+    }
+   }
+  }
+  Console.WriteLine($"MOULD_PASS shapes={debrisTemplates.Count} projections={tested}");
+ }
  internal void TestParts(){
+  TestMoulds();
   RRPoint[] places=world.objects.Where(o=>!string.IsNullOrEmpty(o.kind)).ToArray();
   var car=new RRCar{kind=2,id=-999,model=0,speed=32};
   foreach(var o in places.GroupBy(o=>o.kind).SelectMany(group=>group.Take(40)))Topple(o,V.UnitY,30,car,0);
