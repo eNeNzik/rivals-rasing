@@ -127,7 +127,7 @@ sealed partial class Host:IDisposable {
  }
  public Host(Options settings=null){
   cfg=settings??Wire.Read("server.json",new Options());
-  if(cfg.difficulty is <0 or >2||cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
+  if(cfg.weather is <0 or >RRWeather.MaxMode||cfg.difficulty is <0 or >2||cfg.maxPlayers<0||cfg.maxPlayers==1||cfg.tickRate is <10 or >90||cfg.economy is not ("hybrid" or "dedicated" or "sandbox")||
     cfg.antiCheat is not ("off" or "relaxed" or "normal" or "strict")||cfg.civilians<0||cfg.racers<0)throw new InvalidDataException("server.json");
   world=JsonSerializer.Deserialize<RRWorld>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valdoria.json")),Wire.Json);
   if(world==null||world.version!=RRPacket.Map||world.garages?.Length!=RRWorld.Garages||

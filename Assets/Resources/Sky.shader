@@ -47,17 +47,18 @@ Shader "Valdoria/Sky" {
     float3 cool=lerp(_RRHorizon.rgb*.76,_RRZenith.rgb*1.30,.27);
     float3 lit=lerp(float3(1,.981,.95),float3(1,.658,.43),low);
     lit=lerp(lit,float3(.184,.214,.29),_RRClimate.x);
-    lit=lerp(lit,float3(.766,.806,.845),overcast);
+    float3 grey=lerp(float3(.766,.806,.845),float3(.757,.651,.589),low);
+    lit=lerp(lit,lerp(grey,float3(.131,.159,.225),_RRClimate.x),overcast);
     float height=saturate(.56+(density-selfShade)*3.14+(h-.3)*.39+(.58-density)*1.67);
     float3 cloudColor=lerp(cool,lit,height);
     cloudColor+=.21*_RRSolar.rgb*pow(a,7)*(1-smoothstep(.54,.72,density));
     float3 glare=day*float3(1,.92,.74)*(sun*1.45+min(.9,.0012/(edge+.0005)));
     if(_RRClimate.x>.005){
-     float2 stars=plane*260.0;
+     float2 stars=d.xz/(h+.142)*260.0;
      float spark=rrHash(floor(stars));
      float scale=rrHash(floor(stars)+4.37);
      float dotSize=(1-smoothstep(.015,.215+.1*scale,length(frac(stars)-.5)))*smoothstep(.996,.9996,spark);
-     tint+=_RRClimate.x*dotSize*smoothstep(.07,.53,h)*float3(.71,.78,1);
+     tint+=(1-overcast)*_RRClimate.x*dotSize*smoothstep(.07,.53,h)*float3(.71,.78,1);
      glare+=float3(.78,.86,1)*_RRClimate.x*(sun+.2*pow(a,650));
     }
     float3 result=lerp(tint+glare*(1-overcast),cloudColor,coverage);

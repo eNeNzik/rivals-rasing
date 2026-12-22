@@ -29,7 +29,7 @@ public partial class Rivals{
    b.charred=true;Record("burn_out",b.civil?b.body.name:Fleet[b.type].model);return;
   }
   if(!flame||(b.body.position-loc).sqrMagnitude>195*195)return;
-  float intensity=Clamp01(b.burn/3.45f)*Lerp(1,.78f,weather==3?1:0);
+  float intensity=Clamp01(b.burn/3.45f)*Lerp(1,.78f,RRWeather.Wet(weather)?1:0);
   V dir=Flat(b.body.rotation*V.forward).normalized;
   V p=b.body.position+V.up*.633f+dir*Fleet[b.type].axle*.68f;
   b.flare+=Min(.125f,dt)*(quality==0?56:quality==1?106:156)*intensity;

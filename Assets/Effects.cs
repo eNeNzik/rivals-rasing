@@ -116,7 +116,7 @@ public partial class Rivals {
   brakes.volume=testing||!live?0:MoveTowards(brakes.volume,brakeLevel*FX,Time.deltaTime*2.6f);
   brakes.pitch=.72f+Clamp01(actual/52)*.43f;
   if(!driving||!online&&(paused||settings||mapOpen))return;
-  if(weather==3&&insidePass<.61f){
+  if(RRWeather.Wet(weather)&&insidePass<.61f){
    V p=cam.transform.position+cam.transform.forward*8+V.up*8;
    for(int i=0;i<Min(160,CeilToInt(step*(quality==0?1260:quality==1?2530:3710)));i++){
     V q=p+new V(Fx(-15,15),Fx(-3f,5f),Fx(-15,15))+vel*.29f;

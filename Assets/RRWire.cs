@@ -92,6 +92,18 @@ public static class RRCrossing {
 // Optional and present only on physical hit packets. Unlike an impulse,
 // the resolved velocity can be applied twice without adding energy.
 [Serializable] public class RRVelocity { public float x,z; }
+// Combine four clocks and three skies while preserving the original six IDs.
+// A change to time of day alone must never change handling in rain.
+internal static class RRWeather {
+ public const int MaxMode=11;
+ static readonly int[] packed={0,2,3,1,6,7,4,8,9,5,10,11};
+ static readonly int[] daylight={0,1,0,0,2,3,1,1,2,2,3,3};
+ static readonly int[] sky={0,0,1,2,0,0,1,2,1,2,1,2};
+ public static int Hour(int code)=>code>=0&&code<=MaxMode?daylight[code]:0;
+ public static int Sky(int code)=>code>=0&&code<=MaxMode?sky[code]:0;
+ public static int Mode(int hour,int clouds)=>packed[hour*3+clouds];
+ public static bool Wet(int code)=>Sky(code)==2;
+}
 [Serializable] public class RRPacket {
  public RRVelocity after;
  public long mask;

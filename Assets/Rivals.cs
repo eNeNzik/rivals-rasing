@@ -102,7 +102,7 @@ public partial class Rivals : MonoBehaviour {
   civilLimit=Clamp(Read("civilians08",50),0,200);
   freeLimit=Clamp(Read("freeRivals08",20),0,100);
   bots=true;
-  completed=ReadProgress(Read("completed02",0),Read("completedHigh10",0));home=Clamp(Read("depot02",0),0,GarageCount-1);bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
+  completed=ReadProgress(Read("completed02",0),Read("completedHigh10",0));home=Clamp(Read("depot02",0),0,GarageCount-1);bank=Read("credits",0);weather=Clamp(Read("weather",0),0,RRWeather.MaxMode);
   difficulty=Clamp(Read("difficulty",1),0,2);quality=Clamp(Read("quality",1),0,2);range=Clamp(Read("range",1),0,3);
   for(int i=0;i<Fleet.Length;i++){tuning[i]=Read("tuning"+i,0);livery[i]=Read("livery"+i,0);extras[i]=Read("extras"+i,0);}
   if(testing)AudioListener.volume=0; QualitySettings.vSyncCount=0;Application.targetFrameRate=testing?60:100;

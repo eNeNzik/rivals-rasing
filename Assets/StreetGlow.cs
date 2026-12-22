@@ -105,6 +105,6 @@ public partial class Rivals {
   corona.SetTriangles(bloomIndex,0,false);
   corona.bounds=new Bounds(loc,V.one*(meterRange*2+40));
  }
- float RainGlow=>weather==3?.32f:weather==2?.54f:0;
+ float RainGlow=>RRWeather.Wet(weather)?.32f:RRWeather.Sky(weather)==1?.54f:0;
 #endif
 }

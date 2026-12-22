@@ -43,7 +43,15 @@ sealed partial class Host {
      case "players":return string.Join(", ",peers.Values.Select(p=>$"#{p.p.id} {p.p.name}"));
      case "status":return $"online {peers.Count} / bots {ai.Count} / events {games.Count} / {PopulationStatus()}";
      case "clear":Broadcast(new(){op="text",k=1});break;
-     case "weather":cfg.weather=Arg(1) switch{"rain"=>3,"fog"=>2,"sunset"=>1,"day"=>0,"night"=>4,"cycle"=>5,_=>Math.Clamp(id,0,5)};break;
+     case "weather":{
+      int hour=Arg(1).ToLowerInvariant() switch{"day"=>0,"sunset" or "dusk"=>1,"night"=>2,"cycle"=>3,_=>-1};
+      int sky=Arg(hour<0?1:2).ToLowerInvariant() switch{"" or "clear"=>0,"fog"=>1,"rain"=>2,_=>-1};
+      if(parts.Length==2&&id is >=0 and <=RRWeather.MaxMode)cfg.weather=id;
+      else if(hour>=0&&sky>=0&&parts.Length<=3)cfg.weather=RRWeather.Mode(hour,sky);
+      else if(parts.Length==2&&sky>=0)cfg.weather=RRWeather.Mode(0,sky);
+      else return "Use weather [day|sunset|night|cycle] [clear|fog|rain] or weather 0..11";
+      break;
+     }
      case "traffic":case "racers":
       if(id<0||parts.Length!=2)return "Use "+cmd+" <non-negative integer>";
       if(cmd=="traffic")cfg.civilians=id;else cfg.racers=id;

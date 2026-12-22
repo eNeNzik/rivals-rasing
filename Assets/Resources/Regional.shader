@@ -367,7 +367,9 @@ Shader "Valdoria/Regional terrain" {
      float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-socket.y+.7)*.62);
      result+=shine*float3(1,.052,.009)*socket.w*(.155+.403*rainfall+.092*_RRClimate.x);
     }
-    return float4(rrFog(rrTone(result),v,dist),1);
+    // Alpha is the complement of the film depth on an opaque receiver.
+    // The lens pass consumes it before compositing the HUD.
+    return float4(rrFog(rrTone(result),v,dist),1-saturate(water));
    }
    ENDCG
   }

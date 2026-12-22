@@ -62,6 +62,17 @@ static partial class NetChecks {
     Check((await Until(b,"text",m=>m.flag)).text=="OK","permitted command in admin channel");
     var got=await Until(b,"frame",m=>m.weather==3);
     Check(got.admin&&!(await Until(a,"frame",m=>m.weather==3)).admin,"weather synced; admin list private");
+    foreach(string hour in new[]{"day","sunset","night","cycle"})
+     foreach(string sky in new[]{"clear","fog","rain"}){
+      int hIndex=Array.IndexOf(new[]{"day","sunset","night","cycle"},hour);
+      int wIndex=Array.IndexOf(new[]{"clear","fog","rain"},sky);
+      int code=RRWeather.Mode(hIndex,wIndex);
+      if(h.Command("weather "+hour+" "+sky)!="OK"||RRWeather.Hour(code)!=hIndex||RRWeather.Sky(code)!=wIndex||
+         RRWeather.Wet(code)!=(sky=="rain"))throw new Exception("weather matrix");
+      await Until(b,"frame",m=>m.weather==code);
+     }
+    Check(h.Command("weather 12")!="OK"&&h.Command("weather night snow")!="OK"&&h.Command("weather 3")=="OK","12 sky combinations, validation and legacy ID");
+    await Until(a,"frame",m=>m.weather==3);
     h.Command("group dispatcher add chat.mute");h.Command($"user {two} add @dispatcher");
     h.Command($"user {two} remove world.weather");
     await Task.Delay(640);

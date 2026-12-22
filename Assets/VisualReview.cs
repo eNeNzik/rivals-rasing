@@ -103,7 +103,8 @@ public partial class Rivals {
   bots=traffic=false;freeLimit=civilLimit=0;quality=range=2;
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
-  if(ReviewOption("-rrnight"))yield return ReviewLamps();
+  if(ReviewOption("-rrwet"))yield return ReviewRain();
+  else if(ReviewOption("-rrnight"))yield return ReviewLamps();
   else if(ReviewOption("-rrpitshop"))yield return ReviewShop();
   else if(ReviewOption("-rrformation"))yield return ReviewFormations();
   else if(ReviewOption("-rrcircuit"))yield return RaceFilm();

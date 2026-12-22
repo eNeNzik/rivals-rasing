@@ -239,7 +239,7 @@ public partial class Rivals{
  V BobAt(double time,float x,float z,int m){
   float t=(float)(time%32768);
   float roll=m==cargo?.14f:m==passenger?.31f:m==skiff?1:.67f;
-  float wind=weather==3?1.325f:1;
+  float wind=RRWeather.Wet(weather)?1.325f:1;
   float waveA=x*.074f+z*.032f-.79f*t;
   float waveB=x*.121f-z*.053f-1.077f*t;
   float pitch=Sin(waveB)*1.317f+Sin(waveA)*1.745f;

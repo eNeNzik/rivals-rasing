@@ -66,7 +66,7 @@ internal struct TireMotion {
   spin=Lerp(spin,desired,1-Exp(-dt*(spinOut!=0?10:catchSlide?11:Lerp(7.7f,5.5f,slip))));
   if(turn==0&&steer==0&&spinOut==0)spin=MoveTowards(spin,0,dt*150);
   angle+=spin*dt;
-  float grip=brake?(dirt?10:7.4f):dirt?25:weather==3?27:32;
+  float grip=brake?(dirt?10:7.4f):dirt?25:RRWeather.Wet(weather)?27:32;
   grip+=(spinOut!=0?6:brake?2:8)*scrub+(catchSlide?9:0);
   lateral=MoveTowards(lateral,0,dt*grip*(1-.14f*rearWear));
   vel=f*longitudinal+r*lateral;

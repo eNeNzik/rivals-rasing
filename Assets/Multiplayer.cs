@@ -47,7 +47,7 @@ public partial class Rivals {
  }
  void RestoreSave(LocalSave s,bool full){
   if(s==null)return;
-  completed=s.mask&EventMask;home=HomeChoice(s.home);difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,CycleWeather);
+  completed=s.mask&EventMask;home=HomeChoice(s.home);difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,RRWeather.MaxMode);
   if(full){
    if(s.keys?.Length==defaults.Length)assigned=Array.ConvertAll(s.keys,x=>(KeyCode)x);
    if(s.mix?.Length==4)levels=Array.ConvertAll(s.mix,x=>Clamp(x,0,100));
@@ -135,7 +135,7 @@ public partial class Rivals {
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=ServerTitle(p.name);userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
-   completed=p.mask&EventMask;home=HomeChoice(p.home);weather=Clamp(p.weather,0,CycleWeather);difficulty=Clamp(p.level,0,2);
+   completed=p.mask&EventMask;home=HomeChoice(p.home);weather=Clamp(p.weather,0,RRWeather.MaxMode);difficulty=Clamp(p.level,0,2);
    if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}
    RememberServer();pickingGarage=localGarage&&!p.flag;SelectDeparture();pingAt=0;Record("online");return;
   }
@@ -147,7 +147,7 @@ public partial class Rivals {
     if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
     BufferTraffic(p);completed=p.mask&EventMask;netAdmin=p.admin;
-    if(weather!=p.weather){weather=Clamp(p.weather,0,CycleWeather);LightSetup();}
+    if(weather!=Clamp(p.weather,0,RRWeather.MaxMode)){weather=Clamp(p.weather,0,RRWeather.MaxMode);LightSetup();}
     if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
    case "prop":

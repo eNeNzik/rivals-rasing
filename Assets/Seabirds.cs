@@ -180,7 +180,7 @@ public partial class Rivals{
    int kind=entry.species;
    for(int id=0;id<entry.count;id++){
     entry.Pose(id,SceneryTime,out var p,out var q,out float flap,out float bend);
-    if(weather==3){
+    if(RRWeather.Wet(weather)){
      // Gusts lift the leading edge, curving primary feathers into the wind.
      float gust=Sin((float)(SceneryTime%97)*(2*PI/97)*18+p.x*.07f);
      flap+=gust*9.76f;bend-=4.79f*gust;

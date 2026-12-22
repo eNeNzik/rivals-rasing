@@ -74,17 +74,17 @@ public partial class Rivals {
   if(ActionButton(66,768,292,59,Gear,T("Налаштування","Settings"))){confirm=-1;settings=true;}
   if(ActionButton(368,768,164,59,Power,T("Вихід","Quit")))Application.Quit();
  }
- int Choice(float y,string[] text,int value){
-  float step=439f/text.Length;
+ int Choice(float y,string[] text,int value,float at=758,float width=439,bool change=true){
+  float step=width/text.Length;
   for(int j=0;j<text.Length;j++){
-   float x=758+step*j;var r=new Rect(x,y,step-6,52);
-   bool hot=r.Contains(pointer),chosen=j==value;
+   float x=at+step*j;var r=new Rect(x,y,step-6,52);
+   bool hot=change&&r.Contains(pointer),chosen=j==value;
    var c=chosen?White:Muted;
    float fadeIn=Hover(r);
    Slab(x,y+(hot&&down?2:0),step-6,52,chosen?C(0x254454):hot?Line:Slate,8);
    if(chosen||hot)Slab(x,y+48,(step-12)*(chosen?1:fadeIn),4,chosen?Ice:White,3);
-   Label(x+8,y,step-17,52,text[j],text.Length>=6?15:18,hot?White:c,chosen,M);
-   if(Hit(r))return j;
+   Label(x+6,y,step-14,52,text[j],step<92?16:18,hot?White:c,chosen,M);
+   if(change&&Hit(r))return j;
   }
   return value;
  }
@@ -97,7 +97,7 @@ public partial class Rivals {
   if(video){VideoPanel();if(video)CameraSlider();else Save();return;}
   if(audioPanel){MixerPanel();return;}
   if(bindings){BindingPanel();return;}
-  string[] captions={T("Мова","Language"),T("Звук і кнопки","Audio and input"),T("Умови поїздки","Driving conditions"),T("Авто на карті","Road traffic"),T("Профіль","Profile")};
+  string[] captions={T("Мова","Language"),T("Звук і кнопки","Audio and input"),online?T("На сервері","Server sky"):T("Час і погода","Time and sky"),T("Авто на карті","Road traffic"),T("Профіль","Profile")};
   int[] icons={Globe,AudioIcon,Peak,Person,Tiles};
   for(int i=0;i<5;i++){
    float y=185+i*88;Icon(icons[i],430,y+26,28,Ice);Label(466,y,272,54,captions[i],23,White,true);
@@ -107,8 +107,9 @@ public partial class Rivals {
     if(ActionButton(966,y,222,52,Gear,T("Керування","Controls")))bindings=true;
    }
    if(i==2){
-    int[] modes={0,1,NightWeather,CycleWeather,2,3};
-    int skyChoice=modes[Choice(y,new[]{T("День","Day"),T("Захід","Dusk"),T("Ніч","Night"),T("Цикл","Cycle"),T("Туман","Fog"),T("Дощ","Rain")},System.Array.IndexOf(modes,weather))];
+    int clock=Choice(y,new[]{T("День","Day"),T("Захід","Dusk"),T("Ніч","Night"),T("Цикл","Cycle")},RRWeather.Hour(weather),629,306,!online);
+    int clouds=Choice(y,new[]{T("Ясно","Clear"),T("Туман","Fog"),T("Дощ","Rain")},RRWeather.Sky(weather),950,247,!online);
+    int skyChoice=RRWeather.Mode(clock,clouds);
     if(!online&&skyChoice!=weather){weather=skyChoice;LightSetup();}
    }
    if(i==3){

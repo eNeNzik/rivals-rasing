@@ -91,12 +91,53 @@ public sealed class FilmPass:MonoBehaviour {
   t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;
   return t;
  }
+ public bool rainOnRoad;
+#if RR_VERIFY
+ public bool sampleFilm;
+ public int reflectionPixels;
+ void ReadFilm(RenderTexture rt){
+  RenderTexture saved=RenderTexture.active;
+  var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false,true);
+  try{
+   RenderTexture.active=rt;
+   tex.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0);
+   tex.Apply(false);reflectionPixels=0;
+   var values=tex.GetPixelData<Color32>(0);
+   foreach(var px in values)if(px.a>=7)reflectionPixels++;
+  }finally{RenderTexture.active=saved;Destroy(tex);sampleFilm=false;}
+ }
+#endif
+ void ReflectWet(RenderTexture src,RenderTexture mirror){
+  var cam=outputCamera;
+  var lens=cam.projectionMatrix;
+  Vector4 Axis(Vector3 axis,float origin){
+   var local=cam.transform.InverseTransformDirection(axis);
+   return new Vector4(local.x,local.y,local.z,origin);
+  }
+  var p=cam.transform.position;
+  filter.SetVector("_WetView",new Vector4(1/lens.m00,1/lens.m11,lens.m00*.5f,lens.m11*.5f));
+  filter.SetVector("_WetUp",Axis(Vector3.up,p.y));
+  filter.SetVector("_WetRight",Axis(Vector3.right,p.x));
+  filter.SetVector("_WetAhead",Axis(Vector3.forward,p.z));
+  Graphics.Blit(src,mirror,filter,5);
+  filter.SetTexture("_RoadMirror",mirror);
+#if RR_VERIFY
+  if(sampleFilm)ReadFilm(mirror);
+#endif
+ }
  void OnRenderImage(RenderTexture src,RenderTexture dst){
   if(!filter||quality<=0){Graphics.Blit(src,dst);return;}
   int w=src.width,h=src.height;
-  RenderTexture occ=null,glint=null,blur=null;
+  RenderTexture occ=null,glint=null,blur=null,mirror=null;
   try{
    int step=quality==2?2:3;
+   bool reflect=rainOnRoad&&!shop&&quality==2;
+   filter.SetFloat("_ShowWet",reflect?1:0);
+   if(reflect){
+    int width=Min(w/2,1152);
+    mirror=Temp(width,width*h/w,RenderTextureFormat.ARGB32);
+    ReflectWet(src,mirror);
+   }
    occ=Temp(w/step,h/step,RenderTextureFormat.ARGB32);
    glint=Temp(w/4,h/4,RenderTextureFormat.ARGB32);
    blur=Temp(w/4,h/4,RenderTextureFormat.ARGB32);
@@ -118,6 +159,7 @@ public sealed class FilmPass:MonoBehaviour {
    if(occ)RenderTexture.ReleaseTemporary(occ);
    if(glint)RenderTexture.ReleaseTemporary(glint);
    if(blur)RenderTexture.ReleaseTemporary(blur);
+   if(mirror){filter.SetTexture("_RoadMirror",null);RenderTexture.ReleaseTemporary(mirror);}
   }
  }
 }
