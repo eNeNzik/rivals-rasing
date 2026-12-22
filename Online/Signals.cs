@@ -141,6 +141,10 @@ sealed partial class Host {
   return distance;
  }
  void RetainExit(Crossing gate,Bot b){
+  // Clear() releases stopped departures. Re-registering the same
+  // stationary car here would block the whole fork every single tick.
+  // Static occupants are already tested against the swept exit above.
+  if(b.response.stopped>=1.4f)return;
   var j=b.trip;
   var output=j.bending?j.next:j.road;
   int side=j.bending?j.direction:b.sign;
@@ -282,7 +286,12 @@ sealed partial class Host {
      a.open=ClearExit(b,cars,from,end)||Detour(b,cars,from);
      a.scan=a.open?.16f:.29f;
     }
-    if(!a.open||a.retry>0||junctions[a.node].Blocking(b)!=null)continue;
+    if(!a.open||a.retry>0)continue;
+    // Once a driver has waited at the head, let them reserve the NEXT
+    // slot while a preceding car is still clearing the shared section.
+    // Without that gap a continuous stream of departures can starve this
+    // approach. The second pass still demands actual physical clearance.
+    if(junctions[a.node].Blocking(b)!=null&&(a.wait<4||a.toGate>a.line+1))continue;
    }
    // A vehicle can already be beyond the line on entry from a nearby
    // merge. If it cannot move, it must let the vehicle in front clear.
