@@ -73,7 +73,7 @@ public partial class Rivals {
    float dot=V.Dot(f,e.dir);int s=dot>=0?1:-1;
    float remain=s>0?Extent(routes[e.id])-routes[e.id].metres[e.node]-V.Dot(e.Nearest(point)-e.a,e.dir):
     routes[e.id].metres[e.node]+V.Dot(e.Nearest(point)-e.a,e.dir);
-   float score=Abs(dot)-.035f*d-(remain<1&&e.id!=0?2:0);
+   float score=Abs(dot)-.035f*d-(remain<12&&e.id!=0?2.5f:0);
    if(score<=best)continue;best=score;edge=e;sign=s;
   }
   if(best<=-100){edge=ClosestRoad(point,out _);sign=V.Dot(f,edge.dir)>0?1:-1;}

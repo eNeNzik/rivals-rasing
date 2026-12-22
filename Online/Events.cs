@@ -149,7 +149,14 @@ sealed partial class Host {
    var pt=start+span*Clamp(Vector2.Dot(p-start,span)/length,0,1);
    float distance=Vector2.DistanceSquared(pt,p);if(distance>=best)continue;
    float align=Vector2.Dot(Unit(span),forward);
-   float cost=distance+48*(1-Abs(align));
+   // The old sprint finishes coincide with the last sample of one
+   // street and the first sample of another. Prefer pavement ahead,
+   // otherwise SelectBranch can enter an arc already 12 m behind us.
+   var road=streets[r];
+   float at=road.distance[j-1]+Vector2.Distance(start,pt);
+   float left=align<0?at:road.length-at;
+   bool end=left<12&&Vector2.DistanceSquared(Point(r,0),Point(r,r.x.Length-1))>1;
+   float cost=distance+48*(1-Abs(align))+(end?80+(12-left)*2:0);
    if(cost>=best)continue;
    best=cost;b.road=r;b.sign=align<0?-1:1;b.index=align<0?j-1:j;
    b.lane=r.width*.49f;b.offset=Vector2.Dot(p-pt,Right(Unit(span)*b.sign));

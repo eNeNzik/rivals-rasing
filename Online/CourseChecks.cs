@@ -44,8 +44,17 @@ sealed partial class Host {
      break;
     }
    }
-   bool ok=next==road.gates.Length&&finish>0;
-   Console.WriteLine($"COURSE n={n} level={level} finish={finish:F1} gates={next-1}/{road.gates.Length-1} maxLane={worst:F2} nitro={bursts} hp={c.hp:F2} index={b.index} position={Pos(c)} speed={c.speed:F2} outcome={(ok?"passed":"failed")}");
+   V arrival=Pos(c);
+   float arrivalHP=c.hp;
+   float retreat=0;
+   if(finish>0)for(int k=1;k<=tick*4;k++){
+    Tick(1f/tick,finish+k/(double)tick);
+    retreat=Max(retreat,Abs(b.offset));
+   }
+   float runout=V.Distance(Pos(c),arrival);
+   bool ok=next==road.gates.Length&&finish>0&&c.race==0&&b.course==0&&c.hp>=arrivalHP&&runout>20;
+   if(!ok||retreat>8)Console.WriteLine($"RUNOUT course={n} level={level} lane={retreat:F2} advance={runout:F2} hp={arrivalHP:F2}/{c.hp:F2} road={b.trip.road?.id} speed={c.speed}");
+   Console.WriteLine($"COURSE n={n} level={level} finish={finish:F1} gates={next-1}/{road.gates.Length-1} maxLane={worst:F2} nitro={bursts} hp={c.hp:F2} index={b.index} position={arrival} roll={runout:F1} outcome={(ok?"passed":"failed")}");
    if(!ok)failed++;
    count++;ai.Clear();games.Clear();impacts.Clear();
   }
