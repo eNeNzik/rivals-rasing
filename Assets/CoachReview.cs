@@ -17,6 +17,25 @@ public partial class Rivals {
   Capture("-B",new V(-3.89f,1.32f,-6.47f),h*.482f,25);
   if(!v.civil&&!road)Capture("-L",new V(-7.75f,1.25f,.09f),h*.46f,24);
  }
+ IEnumerator Turntable(){
+  BeginFrameSet("Turn",1600,900,4);
+  owned=(1<<Fleet.Length)-1;
+  int capture=0;
+  foreach(int i in new[]{0,10,11}){
+   SelectCar(i);
+   yield return null;yield return null;
+   for(int j=0;j<128;j++){
+    float t=j/127f,u=SmoothStep(0,1,t);
+    float offset=i==0?-.16f:i==10?-.839f:-2.169f;
+    float angle=offset-u*1.503f;
+    V orbit=new V(Sin(angle),0,Cos(angle));
+    V pt=orbit*Lerp(7.62f,6.95f,u)+V.up*(1.183f+.877f*Sin(t*3.1416f));
+    car.Show(V.zero,Q.identity,0,11*Sin(angle),0);
+    FrameAt(pt,V.up*.677f,26);
+    ReviewCapture((capture++).ToString("D4"),true);yield return null;
+   }
+  }
+ }
  IEnumerator ReviewCars(){
   BeginFrameSet("Motor",1440,810,4);
   owned=(1<<Fleet.Length)-1;
@@ -30,6 +49,7 @@ public partial class Rivals {
    Debug.Log($"RR_COACH {name} eye={g.fit.eye} shellScale={g.panels.transform.localScale} shellSize={g.panels.bounds.size} rotation={g.panels.transform.localRotation.eulerAngles} radius={g.fit.radius}");
    Ensure(car.wheels.Count==4&&g.left&&g.right&&g.steering,"rig "+name);
    Ensure(Abs(g.fit.eye.x-g.steering.localPosition.x)<.002f,"steering side "+name);
+   Ensure(g.fit.eye.y>0&&g.fit.eye.y<car.roofHeight,"headroom "+name);
    Walkaround(car,name);
    if(i==0||i==11||i==10){
     V wheel=car.body.Find("WheelFL").position;

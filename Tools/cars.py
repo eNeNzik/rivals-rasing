@@ -306,7 +306,7 @@ class Coach:
         self.roadster=name=='Roadster'
         self.twoDoor=self.truck and name=='Utility' or name in ('Ranger','Roadster','Retro','Coupe','Metro') or not self.civil and self.id not in (0,2,3,5)
         self.base=.259 if self.tall and not self.van else (.182 if self.civil else .14)
-        self.R=self.r+(.058 if self.tall else .033)
+        self.R=self.r+(.061 if self.tall else .041)
         self.track=self.w-self.tw*.5-.019
         self.upper=self.h-self.base
         self.xwindow=.903 if not self.tall else .943
@@ -341,7 +341,8 @@ class Coach:
     def bulge(self,y):
         return exp(-((abs(y)-self.ax)/(.524 if y>0 else .486))**2)
     def width(self,y):
-        k=smooth((abs(y)-self.a+.571)/.736)
+        edge=max(.275,self.a-self.ax-self.R+.006)
+        k=smooth((abs(y)-self.a+edge)/(edge*1.273))
         tuck=.018 if self.tall else .053 if self.super or self.name=='Carrera' else .035
         return self.w*(1-self.taper*k*(.89 if y>0 else 1)-tuck*(1-self.bulge(y))*(1-k))
     def crest(self,y):
@@ -376,14 +377,14 @@ class Coach:
         # A small lower kick protects the approach and departure angles.
         side=1 if y>=0 else -1
         e=abs(y)-self.a
-        fade=smooth((e+.656)/.656)
+        limit=max(.275,self.a-self.ax-self.R-.009)
+        fade=smooth((e+limit)/limit)
         depth=self.bc if y>0 else self.fc
         w=self.width(y)
         u=min(1.04,abs(x/w))
         h=sat((z-self.base)/(self.crown(y)-self.base+.002))
         low=sat((.32-h)/.32)
         top=sat((h-.65)/.35)
-        shoulder=lerp(.034,.066,top)
         recede=depth*(.34*u*u+.66*u**6)
         recede+=.023*top+.017*top**3+.033*low**2
         # Recess the centre of the licence tray and follow the lamp pockets.
@@ -496,7 +497,6 @@ class Coach:
                     if self.surf(k,t,1).x<pt.x:lo=t
                     else:hi=t
                 btm=self.surf(k,(lo+hi)*.5,1)
-                upper=pt-Y*k*(.017 if k==1 else .025)
                 base.append([btm,lerp(btm,pt,.45)+k*Y*.004,pt])
             m.grid(BODY,base,k*Y)
     def topline(self):
@@ -729,11 +729,11 @@ class Coach:
                         m.sweep(EDGE,[self.S(k,y,.253+t*.202,.036) for y in [.555+.182*t,.894]],.007,4)
         if self.name in ('Civic','WRX','Z370','GR86','Charger','Huracan','Mazda','Mustang','M4') or self.hatch and not self.van:
             wing=self.name in ('Civic','WRX')
-            sy=self.rear-.007 if self.hatch else self.a-.119
+            sy=self.rear-.007 if self.hatch else self.a-.169
             center=self.D(sy,0)
             high=.218 if wing else .044
             if self.hatch:high=.012
-            elif not wing:high=.022
+            elif not wing:high=.011
             y=center.y+(.117 if self.hatch else 0)
             z=center.z+high
             p=self.part('Airfoil',(0,y,z))
@@ -741,7 +741,10 @@ class Coach:
                 if wing:
                     p.box(CARBON,(k*.596,y-.024,z-.114),(.026,.105,.253),.007,Q(X,-.29))
                     p.box(AERO,(k*.77,y,z),(.023,.285,.115),.01)
-            span=self.w*(.766 if self.hatch else .824)
+            span=self.w*(.751 if self.hatch else .788)
+            if not wing and not self.hatch:
+                for k in sides:
+                    p.box(CARBON,(k*.446,y-.019,z-.021),(.057,.086,.059),.008)
             p.grid(CARBON if self.name in ('M4','Civic','Huracan') else BODY,[[V((x*span,y+t+.042*(1-x*x),z-abs(x)**2*.043+h)) for t,h in [(-.116,-.031),(-.109,-.012),(.043,.006),(.104,.023),(.109,.003),(-.041,-.018)]] for x in lin(-1,1,n(22,9,4))],loop=True,flip=True)
         if self.name in ('WRX','Charger','Mustang','Civic','Huracan') and not self.far:
             for k in (sides if self.name in ('Mustang','Huracan') else [0]):
@@ -959,7 +962,7 @@ class Coach:
                         m.spindle(GRILL,p,axis,[(-.045,.056),(.015,.06)],22,close=True)
                         m.spindle(CHROME,p,axis,[(.013,.051),(.022,.054),(.024,.045)],22)
                         m.ellipse(LAMP,p+axis*.019,(.076,.077,.064),15,6)
-                if self.hi:m.sweep(AMBER,[cap(.945,t,.008) for t in [.217,.301]],.0046,4)
+                if self.hi:m.sweep(AMBER,[cap(.878,t,.011) for t in [.267,.293]],.0037,4)
                 continue
             paths={
                 'eye':[(.461,.953),(.963,1.031),(.93,.654),(.803,.603),(.512,.596)],
@@ -1086,7 +1089,13 @@ class Coach:
                 length=min(.494,self.a-self.ax-.098)
                 dmax=min(length,.338 if s<0 else .375)
                 if self.hi:
-                    m.sweep(LINE,[side(t,lower+.061*smooth(t/length)) for t in lin(0,length,23) if self.under(s*(self.a-t))<lerp(self.base,self.crown(s*(self.a-t)),lower)],.0026,4)
+                    sideLine=[]
+                    for t in lin(0,length,23):
+                        h=lower+.061*smooth(t/length)
+                        y=s*(self.a-t)
+                        if self.under(y)>=lerp(self.base,self.crown(y),h):break
+                        sideLine.append(side(t,h))
+                    if len(sideLine)>1:m.sweep(LINE,sideLine,.0024,4)
                 if s<0 and self.light not in ('eye','truck','gti','van','round','hook','claw'):
                     if self.hi:m.sweep(AMBER,[side(t,.649+.23*t,.009) for t in lin(.154,.274,11)],.007,5)
                     continue
@@ -1094,12 +1103,15 @@ class Coach:
                 hi=.899 if s<0 else .925
                 # Blend into the wrapped face. Keep the leading tip below the rolled edge.
                 rows=[]
+                dmax*=1.17 if s>0 and self.name not in ('Pickup','Limo','Ranger') else .91
                 for t in lin(0,1,n(17,6,3)):
                     f=1-t**1.84
                     l=lerp(.909,low,f)
                     u=lerp(.923,hi,f)
-                    rows.append([side(t*dmax,lerp(l,u,z),.004) for z in unit(4)])
-                m.grid(LENS if s>0 else TINT,rows,k*X)
+                    rows.append([side(t*dmax,lerp(l,u,z),.006)+k*X*.003 for z in unit(4)])
+                lineKey=LENS if s>0 else TINT
+                m.grid(lineKey,rows,k*X)
+                m.grid(lineKey,[[self.surf(s,k*v,lerp(low,hi,z),.018) for z in unit(4)] for v in lin(.894,1,6)]+[rows[0]],k*X+s*Y)
                 lamp=TAIL if s>0 else AMBER
                 m.sweep(lamp,[row[2]+X*(k*.003) for row in rows[:-1]],.008 if s>0 else .006,n(5,4,3))
                 if self.hi:m.sweep(EDGE,[row[0] for row in rows],.004,4)
@@ -1137,7 +1149,6 @@ class Coach:
     def exhaust(self,s):
         m=self.shell;n=self.count
         for x,h,rad in self.pipes():
-            k=.053 if self.civil else .067
             depth=self.bc*(.41*x*x+.59*x**5)
             p=V((s*x,self.a+.002-depth*.64,max(h,self.base+.043)))
             m.spindle(TREAD,p,Y,[(-.176,rad),(-.007,rad*1.04),(.009,rad*.938)],n(21,10,6),close=True)
@@ -1249,7 +1260,7 @@ class Coach:
         # Stunt driver. Helmet, shoulder straps and suit form one removable
         # assembly. The articulated links run along -Y (+Z after export).
         seat=min(self.peak+.029,self.start+.614)+.55
-        eyes=V((self.w*.386,seat,self.roof-.205))
+        eyes=V((self.w*.386,seat,min(self.roof-.205,self.h+.154)))
         c=eyes+V((0,.044,-.369))
         actor=self.part('Occupant',eyes)
         cloth=DENIM if self.civil else SUIT
@@ -1304,6 +1315,7 @@ class Coach:
         def p(x,f,d):return V((x,y0+f,d))
         # Dash, stitched coaming and a double shelf above the foot wells.
         dash=h-.076
+        handLift=max(0,min(.025,(self.roof-self.h-.36)*.33))
         wy=min(self.peak+.029,y0+.614)
         seat=wy+.584
         # +X in Blender becomes the driver side after FBX axis conversion.
@@ -1317,6 +1329,8 @@ class Coach:
                 if self.roadster and a!=self.start:continue
                 m.grid(LEATHER,[[self.D(y,k*f)-Z*.015-X*k*.012 for f in (.903,.951,1)] for y in lin(a,z,17)],-Z)
             m.sweep(CAB,[self.pane(k,y,.015,-.016) for y in lin(self.start,self.end,32)],.022,7)
+            m.grid(LEATHER,[[self.pane(k,y,t,-.036)-Z*.004 for t in unit(5)] for y in lin(self.start,self.start+.126,8)],-k*X)
+            m.sweep(CAB,[self.pane(k,y,0,-.057)-Z*.026 for y in lin(self.start,self.end,24)],(.044,.054),8)
         for k in sides:
             m.sweep(SATIN,[p(k*u,.601,dash-.165+.014*cos(7*u)) for u in lin(.043,cw*.804,17)],.0075,6)
             m.box(VENTS,p(k*cw*.675,.601,dash-.122),(.178,.039,.074),.015)
@@ -1326,7 +1340,7 @@ class Coach:
         m.ellipse(CAB,p(-sx,.479,dash-.012),(.487,.291,.163),18,7)
         m.box(TINT,p(-sx,.611,dash-.022),(.381,.061,.154),.022,Q(X,.11))
         m.screen(CLUSTER,p(-sx,.645,dash-.021),.341,.129,Q(X,.11))
-        self.handsAt=V((-sx,wy+.137,dash-.069))
+        self.handsAt=V((-sx,wy+.137,dash-.069+handLift))
         self.pilot()
         if self.name not in ('Retro','Ranger'):
             q=Q(X,.103)
@@ -1334,7 +1348,7 @@ class Coach:
             m.screen(TABLET,p(0,.642,dash-.04),.272,.146,q)
             for k in sides:m.spindle(STEEL,p(.116*k,.634,dash-.189),Y,[(0,.024),(.031,.026)],16,close=True)
         # Wheel pivot uses the same local frame on both sides of FBX import.
-        sw=p(-sx,wy-y0+.137,dash-.069)
+        sw=self.handsAt
         steering=self.part('Handwheel',sw)
         tilt=Q(X,-.305)
         def circle(t,r):return sw+tilt@V((r*sin(t),0,r*max(-.903,cos(t))))
@@ -1452,7 +1466,7 @@ def export_fit(names):
     for name in names:
         c=Coach(name)
         seat=min(c.peak+.029,c.start+.614)+.55
-        eye=(c.w*.386,c.roof-.205,-seat)
+        eye=(c.w*.386,min(c.roof-.205,c.h+.154),-seat)
         ports=c.pipes()
         # The FBX importer flips X. The runtime puts the eye in the LH seat.
         wiper=-math.degrees(atan2(c.roof-c.h-.019,c.peak-c.start))
