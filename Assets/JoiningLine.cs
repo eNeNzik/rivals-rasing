@@ -52,22 +52,25 @@ public partial class Rivals {
    // opposite arms turn into their respective lanes around the player.
    int sign=m.legs!=null?m.legs[0].sign:active==1?(b.lane>0?-1:1):active==5?-1:1;
    float side=Sign(b.lane)*2.96f;
+   // Tramonto branches diagonally. The outer pair must finish turning
+   // before reaching the stationary car in the middle of the fork.
+   bool outer=active==5&&side<0;
    V Incoming(float d,out V dir){
     if(active==0){var p=Along(d,side,out var q);dir=Flat(q*V.forward).normalized;return p;}
     var center=StreetAt(before,origin+d*sign,sign,out dir,out _);
-    return center+V.Cross(V.up,dir)*(active==1?.31f:side);
+    return center+V.Cross(V.up,dir)*(active==1?.31f:outer?-5.26f:side);
    }
    bool junction=active==1||active==5;
    float reach=30+7.5f*(3-i);
-   float start=junction?-11:-3.5f,finish=junction?6.3f:2;
+   float start=outer?-16:junction?-11:-3.5f,finish=outer?0:junction?6.3f:2;
    line.Start(Incoming(-reach,out _));
    for(float d=.47f-reach;d<start;d+=.47f)line.Append(Incoming(d,out _));
    V a=Incoming(start,out var f);
    line.Append(a);
    V z=EventPoint(finish,side,out var qEnd,true);
    V g=Flat(qEnd*V.forward).normalized;
-   V a1=a+f*(active==1?4.08f:-start*.65f);
-   V z1=z-g*(active==1?3.23f:finish*.65f);
+   V a1=a+f*(outer?9.15f:active==1?4.08f:-start*.65f);
+   V z1=z-g*(outer?7.8f:active==1?3.23f:finish*.65f);
    for(int j=1;j<=35;j++){
     float u=j/35f,t=1-u;
     line.Append(a*t*t*t+3*a1*t*t*u+3*z1*t*u*u+z*u*u*u);
@@ -75,7 +78,7 @@ public partial class Rivals {
    int count=CeilToInt((b.travel-finish)/.39f);
    for(int j=1;j<=count;j++){
     float u=(float)j/count;
-    float offset=Lerp(side,b.lane,SmoothStep(0,1,u));
+    float offset=Lerp(side,b.lane,SmoothStep(0,1,outer?(u*b.travel-3.1f)/(b.travel-3.1f):u));
     line.Append(EventPoint(Lerp(finish,b.travel,u),offset,out line.pose,true));
    }
    line.endForward=Flat(line.pose*V.forward).normalized;

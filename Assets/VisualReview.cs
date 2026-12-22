@@ -104,6 +104,7 @@ public partial class Rivals {
   ApplyGraphics();UnityEngine.Random.InitState(6429);
   Ensure(!motor.isPlaying&&!tune.isPlaying&&AudioListener.volume==0,"muted review");
   if(ReviewOption("-rrformation"))yield return ReviewFormations();
+  else if(ReviewOption("-rrcircuit"))yield return RaceFilm();
   else if(ReviewOption("-rrsplits"))yield return ReviewRace();
   else if(ReviewOption("-rrdepots"))yield return ReviewDepots();
   else if(ReviewOption("-rratlas"))yield return ReviewAtlas();

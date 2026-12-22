@@ -63,7 +63,54 @@ public partial class Rivals {
    CancelRace();EmptyStreet();yield return null;
   }
   Debug.Log($"FORMATION_CHECK count={count} overlaps={overlaps} hits={worldCopy} shift={change:F4} turn={turn:F2} speed={speed:F2} edge={margin:F3} lens={view}");
-  Ensure(count==31&&overlaps==0&&worldCopy==0&&turn<6&&speed<39&&margin<=0,"intro reach");
+  Ensure(count==31&&view==0&&overlaps==0&&worldCopy==0&&turn<6&&speed<39&&margin<=0,"intro reach");
+ }
+ // An unmodified race. Record only the opening, the first split, the bends
+ // and the finish. Simulate every intervening physics step with the same input.
+ IEnumerator RaceFilm(){
+  const float dt=1/30f;
+  BeginFrameSet("Circuit",1600,900,4);
+  Time.captureFramerate=30;
+  owned=(1<<Fleet.Length)-1;
+  SelectCar(8);Drive();EmptyStreet();completed=EventMask & ~Bit(30) & ~Bit(33);
+  difficulty=0;weather=1;LightSetup();
+  bots=true;Begin(30);Grid(true);
+  Ensure(racing&&rivals.Count==4,"film race start");
+  int frameNo=0;
+  void RecordFrame(){
+   ReviewCapture((frameNo++).ToString("D4"),true,true);
+  }
+  for(int i=0;i<8;i++)yield return null;
+  while(arrivalTime>0){PullUp(dt);yield return null;RecordFrame();}
+  while(countdown>0){
+   countdown=Max(0,countdown-dt);
+   if(countdown==0)goFlash=1.12f;
+   yield return null;RecordFrame();
+  }
+  int cursor=0,old=checkpoint;
+  float after=0;
+  for(int i=0;i<17600&&racing&&!wrecked;i++){
+   ChoosePace(ref cursor,out float gas,out float yaw,out _);
+   AdvanceLoose(dt);DriveFrame(dt,gas,yaw,false,false);
+   goFlash=Max(0,goFlash-dt);
+   if(checkpoint>old){
+    if(old==1||old==12)after=1.37f;
+    Debug.Log($"FILM_CROSS {old} speed={actual*3.6f:F1} hp={1-damage:F3} time={elapsed:F3}");
+    old=checkpoint;
+   }
+   float left=Flat(Goal-loc).magnitude;
+   bool visible=elapsed<=4||after>0||((checkpoint==1||checkpoint==12)&&left<61)||checkpoint>=Current.gates&&left<89||finished;
+   if(visible||i%8==0){yield return null;if(visible)RecordFrame();}
+   after=Max(0,after-dt);
+  }
+  Ensure(finished&&passed&&checkpoint>Current.gates,"live race finish "+checkpoint);
+  for(int i=0;i<116;i++){
+   resultTime-=dt;FindSites();AdvanceLoose(dt);
+   DriveFrame(dt,actual>2?-1:0,0,false,false);
+   yield return null;RecordFrame();
+  }
+  Time.captureFramerate=0;
+  Debug.Log($"CIRCUIT_PASS frames={frameNo} reward={award} rank={rank} hp={1-damage:F3} time={finishTime:F3}");
  }
  IEnumerator ReviewRace(){
   BeginFrameSet("Stages",1600,900,4);

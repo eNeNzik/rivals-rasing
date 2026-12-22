@@ -1,9 +1,29 @@
-#if RR_BOT
+#if RR_BOT || RR_VERIFY
 using UnityEngine;
 using FormattableString=System.FormattableString;
 using V=UnityEngine.Vector3;
 using static UnityEngine.Mathf;
 public partial class Rivals {
+ // The simulator and the filmed lap exercise identical inputs.
+ void ChoosePace(ref int cursor,out float gas,out float turn,out float across){
+  var road=Current;
+  var path=road.path;
+  while(cursor<path.Length-2&&Flat(loc-path[cursor+1]).sqrMagnitude<Flat(loc-path[cursor]).sqrMagnitude)cursor++;
+  V f=Flat(path[cursor+1]-path[cursor]).normalized;
+  float s=road.distance[cursor]+V.Dot(loc-path[cursor],f);
+  across=V.Dot(loc-path[cursor],V.Cross(V.up,f));
+  V nose=Quaternion.Euler(0,angle,0)*V.forward;
+  float look=Clamp(3.9f+actual*.46f,5,19);
+  var target=EventPoint(s+look,0,out _);
+  if(s+look>road.Length)target+=f*(s+look-road.Length);
+  float aim=V.SignedAngle(nose,Flat(target-loc),V.up);
+  turn=Clamp((aim-spin*.098f)*.083f,-1,1);
+  float v=Min(34.5f,road.CornerSpeed(s+2)*.89f);
+  if(Abs(across)>3.9f)v=Min(v,12);
+  if(Abs(aim)>35)v=Min(v,7.2f);
+  gas=actual>v+.82f?-1:actual>v?0:1;
+ }
+#if RR_BOT
  // Only pedals and steering. No snapping to the course, setting velocity,
  // skipping rings or bypassing world contacts. Track the actual trace.
  bool FollowStage(int id){
@@ -13,22 +33,8 @@ public partial class Rivals {
   float err=0,still=0,maximum=0,speed=0;
   int steps=0;
   for(int tick=0;tick<Max(18000,road.Length*6)&&racing;tick++){
-   var path=road.path;
-   while(cursor<path.Length-2&&Flat(loc-path[cursor+1]).sqrMagnitude<Flat(loc-path[cursor]).sqrMagnitude)cursor++;
-   V f=Flat(path[cursor+1]-path[cursor]).normalized;
-   float s=road.distance[cursor]+V.Dot(loc-path[cursor],f);
-   float across=V.Dot(loc-path[cursor],V.Cross(V.up,f));
+   ChoosePace(ref cursor,out float gas,out float turn,out float across);
    maximum=Max(maximum,Abs(across));
-   V nose=Quaternion.Euler(0,angle,0)*V.forward;
-   float look=Clamp(3.9f+actual*.46f,5,19);
-   var target=EventPoint(s+look,0,out _);
-   if(s+look>road.Length)target+=f*(s+look-road.Length);
-   float aim=V.SignedAngle(nose,Flat(target-loc),V.up);
-   float turn=Clamp((aim-spin*.098f)*.083f,-1,1);
-   float v=Min(34.5f,road.CornerSpeed(s+2)*.89f);
-   if(Abs(across)>3.9f)v=Min(v,12);
-   if(Abs(aim)>35)v=Min(v,7.2f);
-   float gas=actual>v+.82f?-1:actual>v?0:1;
    Fall(.02f);Sim(.02f,gas,turn,false,false);
    speed+=actual;steps++;
    err=across;
@@ -63,5 +69,6 @@ public partial class Rivals {
   Debug.Log($"CAMPAIGN_PASS model={model} first={first} last={last}");
   Application.Quit(0);
  }
+#endif
 }
 #endif
