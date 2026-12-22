@@ -91,10 +91,10 @@ public sealed class FilmPass:MonoBehaviour {
   t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;
   return t;
  }
- public bool rainOnRoad;
+ [System.NonSerialized] public bool rainOnRoad;
 #if RR_VERIFY
- public bool sampleFilm;
- public int reflectionPixels;
+ [System.NonSerialized] public bool sampleFilm;
+ [System.NonSerialized] public int reflectionPixels;
  void ReadFilm(RenderTexture rt){
   RenderTexture saved=RenderTexture.active;
   var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false,true);
