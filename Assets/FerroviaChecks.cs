@@ -68,6 +68,24 @@ public partial class Rivals {
    }
    total+=queue.Count;stuck+=queue.Count-passed.Count;
    Debug.Log($"FERROVIA_RUN trial={trial} crossed={passed.Count}/{queue.Count} t={elapsedSteps*.04f} worst_loss={loss} step={maxStep}");
+   var front=queue.Find(v=>!passed.Contains(v.driverId));
+   if(front!=null){
+    GatherStops(front);
+    string reason="";float u=front.turnU;
+    if(front.cornering)for(int k=1;k<=120;k++){
+     var t=Lerp(u,1,k/120f);var p=front.bend.Point(t);var f=front.bend.Tangent(t).normalized;
+     if(Occupied(front,p,f)){reason="occupied "+p;break;}
+     if(front.bend.Curvature(t)>.36f){reason="curvature "+t+" "+front.bend.Curvature(t);break;}
+     if(Clearance(p)>-.92f){reason="shoulder";break;}
+    }
+    Debug.Log($"FERROVIA_ROOT {trial} #{front.driverId} u={u} dodge={front.bypass} shift={front.bend.bow} reason={reason}");
+    for(int k=0;k<seenCount;k++){
+     var o=seen[k];var dif=o.p-Flat(front.position);
+     float ahead=V.Dot(dif,front.trackDir);
+     if(ahead>0&&ahead<20&&Abs(V.Dot(V.Cross(V.up,front.trackDir),dif))<6)
+      Debug.Log($"FERROVIA_NEAR {trial} #{o.who.driverId} r={o.who.roam} delta={dif} heading={o.heading} v={o.v} hp={o.who.hp} extent={o.half}/{o.width}");
+    }
+   }
    int left=0;
    foreach(var b in queue)if(!passed.Contains(b.driverId)&&left++<14)
     Debug.Log($"FERROVIA_WAIT {trial} #{b.driverId} R{b.roam}({b.sign})->{b.junction.route} {Flat(b.position-centre)} v={b.roadSpeed:F1} gate={b.gate?.first?.driverId} at={b.toGate:F1}/{b.stopLine:F1} pass={b.passing} off={b.offset:F1} allowed={b.admitted} exit={!b.exitBlocked} turn={b.cornering} limit={b.speedLimit:F1} hp={b.hp:F2}");

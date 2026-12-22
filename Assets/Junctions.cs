@@ -126,7 +126,7 @@ public partial class Rivals {
   return false;
  }
  bool ArcOpen(Vehicle b,Bend path,float from){
-  int n=Max(3,CeilToInt((1-from)*20));
+  int n=Max(3,CeilToInt((1-from)*(path.bow.sqrMagnitude>0?64:20)));
   for(int k=1;k<=n;k++){
    float u=Lerp(from,1,k/(float)n);
    V p=path.Point(u),dir=path.Tangent(u).normalized;
