@@ -1,0 +1,80 @@
+#if RR_VERIFY
+using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
+using V=UnityEngine.Vector3;
+using static UnityEngine.Mathf;
+public partial class Rivals {
+ IEnumerator CheckFerrovia(){
+  BeginFrameSet("Ferrovia",1536,864,2); SelectCar(0);Drive();
+  EmptyStreet();
+  var centre=suburbs[4];var station=centre+XZ(-20.12f,19.58f);
+  yield return SetScene(station,Quaternion.Euler(0,294.9f,0)*V.forward,0);
+  var queue=new List<Vehicle>();
+  int total=0,stuck=0,hits=0;
+  float loss=0,maxStep=0;
+  foreach(int trial in new[]{0,1,2,3,4,5}){
+   EmptyStreet();queue.Clear();
+   PutCar(Ground(station,.04f),Quaternion.Euler(0,294.9f,0)*V.forward);
+   void File(int path,int sign,float at,int n,bool staticCar=false){
+    var r=routes[path];
+    float s=r.choices.Find(c=>(c.gate.center-centre).sqrMagnitude<4).enter;
+    for(int j=0;j<n;j++){
+     float distance=at+j*7.94f,along=s-sign*distance;
+     V p=StreetAt(r,along,sign,out var dir,out int node);
+     int type=queue.Count%civilTypes.Length;
+     bool civil=staticCar||(queue.Count+trial)%3!=1;
+     var b=civil?Make(civilTypes[type],j%4,civilianNames[type]):Make((queue.Count+trial)%9,3);
+     node-=sign>0?1:0;
+     var e=new Edge(r.path[node],r.path[node+1],r.id,r.width){node=node};
+     float lane=r.width*.49f;b.pace=civil?12:18;
+     Place(b,e,sign,lane,Ground(p+V.Cross(V.up,dir)*lane,.04f),dir);
+     b.roadSpeed=0;b.itinerary=4321*queue.Count+14;ChooseTurn(b);
+     if(staticCar){
+      b.hp=0;b.heading=dir;b.drift=V.zero;
+      salvage.Add(b);
+     }else{
+      queue.Add(b);(civil?commuters:rivals).Add(b);
+     }
+    }
+   }
+   float obstacle=new[]{14.5f,17,12,25,21.5f,10}[trial];
+   File(97,-1,obstacle,1,true);File(97,-1,obstacle+7.68f,10);
+   File(trial%2==0?98:41,trial%2==0?-1:1,15,6);
+   if(trial>0)File(97,1,15.7f,4);
+   if(trial>1)File(98,1,15.3f,4);
+   var passed=new HashSet<int>();
+   int elapsedSteps=0;
+   var old=new V[queue.Count];
+   for(int k=0;k<2000;k++){
+    for(int j=0;j<queue.Count;j++)old[j]=queue[j].position;
+    TrafficFixtureStep(.04f);
+    elapsedSteps++;
+    for(int j=0;j<queue.Count;j++){
+     var b=queue[j];if(passed.Contains(b.driverId))continue;
+     maxStep=Max(maxStep,Flat(b.position-old[j]).magnitude);
+     loss=Max(loss,1-b.hp);
+     if(V.Dot(Flat(b.position-centre),b.trackDir)>22){
+      passed.Add(b.driverId);
+      if(b.hp<.999f)hits++;
+     }
+    }
+    if(trial==0&&(k==0||k==170||k==420||k==865||k==1450)){
+     FrameAt(Ground(centre+XZ(-16,19),15),Ground(centre+XZ(8,-1),1),67);
+     ReviewCapture("flows"+k);
+    }
+    if(k%200==0)yield return null;
+    if(passed.Count==queue.Count)break;
+   }
+   total+=queue.Count;stuck+=queue.Count-passed.Count;
+   Debug.Log($"FERROVIA_RUN trial={trial} crossed={passed.Count}/{queue.Count} t={elapsedSteps*.04f} worst_loss={loss} step={maxStep}");
+   int left=0;
+   foreach(var b in queue)if(!passed.Contains(b.driverId)&&left++<14)
+    Debug.Log($"FERROVIA_WAIT {trial} #{b.driverId} R{b.roam}({b.sign})->{b.junction.route} {Flat(b.position-centre)} v={b.roadSpeed:F1} gate={b.gate?.first?.driverId} at={b.toGate:F1}/{b.stopLine:F1} pass={b.passing} off={b.offset:F1} allowed={b.admitted} exit={!b.exitBlocked} turn={b.cornering} limit={b.speedLimit:F1} hp={b.hp:F2}");
+  }
+  Ensure(stuck==0&&loss<.001f&&maxStep<1.3f,"Ferrovia crossing stuck "+stuck+" loss "+loss+" step "+maxStep);
+  Debug.Log($"FERROVIA_PASS crossed={total} speedSteps={maxStep} hits={hits}");
+  EmptyStreet();
+ }
+}
+#endif
