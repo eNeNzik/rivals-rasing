@@ -6,6 +6,7 @@ using Q=UnityEngine.Quaternion;
 
 public partial class Rivals {
  void CheckRide(){
+  CheckSprings();
   int oldHome=home;bool oldBots=bots,oldTraffic=traffic;
   bots=traffic=false;ClearRivals();ClearTraffic();
   Ensure(DragRate(1,.02f)>0&&DragRate(-1,.02f)<0&&DragRate(0,.02f)==0,"mouse direction");

@@ -63,7 +63,10 @@ public partial class Rivals {
   public Transform frame;
   public readonly V[] rest=new V[4];
   public SpringRig dynamics;
-  public float thrust;
+  public float thrust,surfaceTimer,spray,visibleSoil;
+  public bool looseGround;
+  public int nozzle;
+  public V lastWake;
   public bool networkBoost;
   public readonly V[] shift=new V[4];
   public bool raised;
@@ -208,8 +211,9 @@ public partial class Rivals {
  }
  static void Polish(Vehicle v){
   if(v.rig==null)return;
-  var g=v.rig;g.soil=g.wear=g.burn=0;g.hit=g.hit1=g.hit2=Vector4.zero;
+  var g=v.rig;g.soil=g.visibleSoil=g.wear=g.burn=g.spray=0;g.hit=g.hit1=g.hit2=Vector4.zero;
   foreach(var joint in g.mounts)joint?.Reset();
   System.Array.Clear(g.shift,0,g.shift.Length);g.distorted=null;g.Sync();
+  foreach(var r in g.finishes)if(r)r.SetPropertyBlock(g.tint);
  }
 }

@@ -53,10 +53,6 @@ public partial class Rivals{
   if(Abs(b.driftYaw)>4){
    if(!b.sliding)Record("bot_drift",Fleet[b.type].model);
    b.sliding=true;
-   if(smoke&&Random.value<dt*32&&(loc-b.body.position).sqrMagnitude<110*110){
-    var tail=b.body.rotation*Q.Inverse(b.correction);
-    for(int s=-1;s<=1;s+=2)Dust(smoke,b.body.position+tail*new V(.8f*s,.18f,-1.26f),V.up*.46f,.56f,C(0xAEB4BD,.39f));
-   }
   }else b.sliding=false;
   return speed+b.extraSpeed;
  }

@@ -25,14 +25,14 @@ public partial class Rivals {
   ramp.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});
   fade.color=ramp;
   var render=sys.GetComponent<ParticleSystemRenderer>();render.sharedMaterial=plume;
-  int kind=name switch{"Flame"=>1,"Soot"=>2,"Steam"=>3,"Road spray"=>4,"Rain"=>5,"Glass powder"=>4,_=>0};
+  int kind=name switch{"Flame"=>1,"Soot"=>2,"Steam"=>3,"Road spray"=>4,"Rain"=>5,"Glass powder"=>4,"Water spray"=>4,"Tyre dust"=>3,"Road grit"=>6,"Droplets"=>5,_=>0};
   if(kind>0){var mat=new Material(plume);mat.SetFloat("_Kind",kind);render.sharedMaterial=mat;}
   render.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;render.receiveShadows=false;
   sys.Play();return sys;
  }
  void CreateEffects(){
   plume=new Material(Resources.Load<Shader>("Plume"));
-  CreateFire();SetupShards();
+  CreateFire();SetupShards();TyreClouds();
   mud=Emitter("Road spray",C(0x724A2B),.64f,.17f,1.26f,470);
   smoke=Emitter("Steam",C(0x9FA4A5,.34f),1.4f,1,0,74);
   var grow=smoke.sizeOverLifetime;grow.enabled=true;grow.size=new ParticleSystem.MinMaxCurve(1.9f,AnimationCurve.Linear(0,.15f,1,1));
@@ -65,12 +65,14 @@ public partial class Rivals {
  V TrackPoint(V point,bool dirt)=>new V(point.x,SurfaceHeight(point)+.026f,point.z);
  void Stripe(V a,V b,V ar,V br,bool dirt,float start,float end){
   int j=(streakCount++%Segments)*4;
-  float half=dirt?.177f:.117f;
+  float half=dirt?.155f:.12f;
+  var rut=SurfaceRut(a,dirt);
+  float run=V.Distance(a,b)*(dirt?2.772f:.534f);
   trace[j]=TrackPoint(a-ar*half,dirt);trace[j+1]=TrackPoint(a+ar*half,dirt);
   trace[j+2]=TrackPoint(b-br*half,dirt);trace[j+3]=TrackPoint(b+br*half,dirt);
   for(int m=0;m<4;m++){
-   tread[j+m]=new U(m%2,m/2*(dirt?.85f:.083f));
-   float alpha=m<2?start:end;tint[j+m]=dirt?C(0x502D11,.92f*alpha):C(0x101115,.77f*alpha);
+   tread[j+m]=new U(m%2,m/2*run);
+   float alpha=m<2?start:end;tint[j+m]=SkidColor(rut,alpha);
   }
  }
  void TireEffects(float dt,bool hand,float gas,bool dirt,V f,V r){
@@ -78,15 +80,9 @@ public partial class Rivals {
   float speed=vel.magnitude;bool braking=(gas<0&&V.Dot(vel,f)>3)||hand;
   brakeLevel=braking?InverseLerp(3,22,speed)*(hand?.31f:.17f):0;
   V rear=loc-f*CarSpec.axle;
-  if(speed>4&&(dirt||weather==3)){
-   int count=CeilToInt(dt*Min(110,speed*3));
-   for(int i=0;i<count;i++)for(int s=-1;s<=1;s+=2){
-    V p=rear+r*(CarSpec.width*.91f*s)+V.up*.13f;
-    V spray=-f*Random.Range(1f,5f)+V.up*Random.Range(1.1f,4.4f)+r*Random.Range(-1.7f,1.7f);
-    Dust(mud,p,spray,Random.Range(.054f,.3f),dirt?C(0x6A4024,.93f):C(0xC7DAE3,.46f));
-   }
-  }
   float power=Max(hand?InverseLerp(7,14,speed):0,Max(slip,InverseLerp(2,6,Abs(slide)))*InverseLerp(4,10,speed));
+  if(car.rig.dynamics.rise>.092f){tracking=false;trailPower=0;return;}
+  Wake(car,dt,SurfaceRut(loc,dirt),speed,power,f,r);
   power=Max(power,trailPower-dt*1.65f);
   if((power<=0&&trailPower<=0)||speed<.5f){tracking=false;trailPower=0;return;}
   V front=loc+f*CarSpec.axle;
@@ -94,7 +90,7 @@ public partial class Rivals {
   if(tracking&&dirt==lastDirt&&len<5){
    if(len<.015f)return;
    for(int s=-1;s<=1;s+=2){
-    float off=s*CarSpec.width*.912f;
+    float off=s*trackHalf;
     Stripe(lastAxle+lastRight*off,rear+r*off,lastRight,r,dirt,trailPower,power);
     Stripe(lastFront+lastRight*off,front+r*off,lastRight,r,dirt,trailPower,power);
    }
@@ -104,6 +100,11 @@ public partial class Rivals {
  void Effects(){
   if(!brakes)return;
   MoveFragments(Time.deltaTime);
+  float step=ChaseStep(Time.deltaTime,Time.unscaledDeltaTime);
+  if(driving&&step>0){
+   foreach(var b in rivals)FleetWake(b,step);
+   foreach(var b in commuters)FleetWake(b,step);
+  }
   // One upload per rendered frame, even if several cars slid in this tick.
   if(streakCount!=uploadedStreaks){
    streaks.vertices=trace;streaks.uv=tread;streaks.colors32=tint;streaks.RecalculateBounds();
@@ -117,12 +118,12 @@ public partial class Rivals {
   if(!driving||!online&&(paused||settings||mapOpen))return;
   if(weather==3){
    V p=cam.transform.position+cam.transform.forward*8+V.up*8;
-   for(int i=0;i<Min(160,CeilToInt(Time.deltaTime*3300));i++){
-    V q=p+new V(Random.Range(-15,15),Random.Range(-3f,5f),Random.Range(-15,15))+vel*.29f;
+   for(int i=0;i<Min(160,CeilToInt(step*(quality==0?1260:quality==1?2530:3710)));i++){
+    V q=p+new V(Fx(-15,15),Fx(-3f,5f),Fx(-15,15))+vel*.29f;
     Dust(rain,q,new V(-2,-22,1),.025f,C(0xD8EBFF,.51f));
    }
   }else if(rain.particleCount>0)rain.Clear();
-  if(damage>.54f&&Random.value<Time.deltaTime*28)
+  if(damage>.54f&&Fx(0,1)<step*28)
    Dust(smoke,loc+Quaternion.Euler(0,angle,0)*V.forward*CarSpec.axle+V.up*.92f,V.up*1.8f+Vector3.left*.38f,.95f,damage>.83f?C(0x363339,.68f):C(0xBCB9B4,.44f));
  }
 }

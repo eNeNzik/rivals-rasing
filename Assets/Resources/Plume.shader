@@ -34,13 +34,15 @@ Shader "Valdoria/Plume" {
    float3 torch=rrNoise(flow*float2(6,2)-_Time.y*float2(.03,4.7)).rgb;
    float3 flame=rrNoise(flow*float2(15,7)-_Time.y*float2(.63,5.9)).rgb;
    float rumble=dot(torch,float3(.427,.328,.245));
-   float2 at=float2(p.x+(rumble-.5)*.395,p.y*.885);
+   float2 at=float2((p.x+(rumble-.5)*.51)*(1.29+.46*p.y),p.y*.89);
    float f=1-dot(at,at);
-   alpha=smoothstep(.017,.49,f+rumble*.74+flame.b*.354-.514)*saturate(1.494-abs(p.y)*1.49);
+   float torn=flame.b*.53+rumble*.74+.32*torch.g-.88;
+   float tongues=smoothstep(.017,.32,f+torn);
+   alpha=tongues*saturate(1.434-abs(p.y)*1.425)*saturate((1-abs(p.x))*6.47);
    float heat=saturate((f*.71+flame.g*.267+.26*rumble)*i.color.a);
    c=lerp(float3(1,.116,.008),float3(1,.693,.112),heat);
    c=lerp(c,float3(1,.962,.709),smoothstep(.738,.959,heat));
-   c.r*=1.116;
+   c.r*=1.143;c.g*=.82+.27*flame.r;
   }else if(_Kind==2||_Kind==3||_Kind==4){
    float2 origin=float2(i.world.x+.37*i.world.z,i.world.y+i.world.z*.32);
    float3 eddy=rrNoise(origin*4-_Time.y*float2(.206,1.25)).rgb;
@@ -52,6 +54,8 @@ Shader "Valdoria/Plume" {
    if(_Kind==2)c*=lerp(.832,1.677,n)*skylight;
    else c*=lerp(.648,1.19,n)*skylight;
    if(_Kind==4)alpha*=.467+.653*wisp.r;
+  }else if(_Kind==6){
+   alpha=1;c*=.461+.643*_RRSkyLight.rgb;
   }else if(_Kind==5){
    alpha*=.438+.562*smoothstep(0,.17,abs(p.x));
    c=lerp(c,c*.67,saturate(_RRClimate.x));
