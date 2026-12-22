@@ -63,7 +63,18 @@ sealed partial class Host {
   var q=other.response;
   bool mutual=q.leader==c.id;
   bool intrusion=b.offset<-.4f||b.trip.bending&&r.frustration>4;
-  if(!mutual&&!intrusion)return;
+  if(!mutual&&!intrusion){
+   // Two former grid neighbours can reach a stop line side by side.
+   // If each blocks the other's clearance scan, the car farther from
+   // the junction yields by one car length. Keep the nearer exit clear.
+   var approach=b.approach;var ahead=other.approach;
+   if(approach.node<0||ahead.node!=approach.node||approach.inside||ahead.inside||
+      b.road!=other.road||b.sign!=other.sign||approach.blockId!=other.car.id||
+      ahead.blockId!=c.id||approach.toGate<=ahead.toGate+.2f||q.stopped<1||
+      other.backUp>0||!OrderReverse(b,cars,4.6f))return;
+   b.passing=false;b.clear=0;r.reservation.Release();b.planIn=0;
+   approach.scan=ahead.scan=0;return;
+  }
   // The coordinated pull-out owns the reverse decision for intersecting
   // road guides. Do not cancel that manoeuvre in the same planning tick.
   if(other.road!=b.road&&V.Dot(Dir(c.yaw),Dir(other.car.yaw))<-.55f)return;
