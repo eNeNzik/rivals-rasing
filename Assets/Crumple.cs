@@ -70,8 +70,12 @@ public partial class Rivals {
   foreach(var a in g.mounts){
    if(a==null||a.loose)continue;
    V push=stamp.Push(a.seat);
-   float range=Vector3.Distance(a.seat,stamp.at);
    bool mirror=Abs(a.seat.x)>.21f;
+   // Rear wings transmit the impact through the mounts and hatch below.
+   // Measure from the base of this structure, not the top of the blade.
+   V foot=a.seat;
+   if(!mirror)foot.y=Min(.897f,foot.y);
+   float range=V.Distance(foot,stamp.at);
    float proximity=Clamp01(1-(range-.4f)/(mirror?1.09f:1.02f));
    if(proximity<=.01f&&push.sqrMagnitude<.000001f)continue;
    a.strain+=proximity*force;

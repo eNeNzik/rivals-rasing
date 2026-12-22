@@ -55,7 +55,8 @@ public partial class Rivals {
   V point=loc+look*V.up*.671f;
   car.rig.VisibleDriver(true,false);
   Dent(car,ref panel,ref undamaged,f,f,-CarSpec.axle,.996f,.8f);
-  Ensure(car.rig.mounts[2].loose&&fragmentHead>3,"wing debris");
+  Ensure(car.rig.mounts[2].loose,"wing release "+car.rig.mounts[2].seat+" strain="+car.rig.mounts[2].strain);
+  Ensure(fragmentHead>3,"rear debris "+fragmentHead);
   for(int j=0;j<5;j++){
    yield return null;
    if(j==3){
