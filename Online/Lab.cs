@@ -125,7 +125,10 @@ static partial class NetChecks {
      double time=timer.Elapsed.TotalSeconds;
      double delivery=time+(delay+random.Next(jitter+1))*.001;
      if(loss>0&&random.Next(100)<loss)delivery+=Max(.08f,delay*.002f);
-     if(index==5&&time%45>12&&time%45<17)delivery=MaxTime(delivery,time-time%45+17);
+     // Apply the five-second network stall after the late peer has
+     // reconnected. A reconnect clears the old socket's receive queue.
+     if(index==5&&time%45>12+RRGrid.Duration&&time%45<17+RRGrid.Duration)
+      delivery=MaxTime(delivery,time-time%45+17+RRGrid.Duration);
      if(index==4&&time%45>22&&time%45<22.5)delivery=MaxTime(delivery,time-time%45+22.5);
      due=MaxTime(due,delivery);
      if(mail.Count>800)throw new Exception("Lab consumer backlog");
