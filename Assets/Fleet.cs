@@ -26,7 +26,13 @@ public partial class Rivals {
  int owned=3,lastOwned,confirm=-1;
  Spec CarSpec=>Fleet[selected];
  bool Owned(int i)=>(owned&(1<<i))!=0;
- void Browse(int dir)=>SelectCar((selected+dir+Fleet.Length)%Fleet.Length);
+ void Browse(int dir){
+#if !RR_BOT
+  grading.Browse(dir);
+#endif
+  idleView=0;orbitSpeed*=.46f;
+  SelectCar((selected+dir+Fleet.Length)%Fleet.Length);
+ }
  void AcceptCar(){
   if(Owned(selected)){pickingGarage=true;SelectDeparture();garageDrag=false;return;}
   if(bank<CarSpec.price)return;

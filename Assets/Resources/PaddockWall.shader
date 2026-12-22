@@ -49,7 +49,14 @@ Shader "Valdoria/Officina" {
     float overhead=exp2(-.46*rrSq(p.y-4.025))*saturate(.8-.46*n.y);
     float warm=saturate(.18-p.z*.067);
     diffuse+=lerp(float3(.169,.271,.32),float3(.517,.308,.167),warm)*(.468*bounce+1.05*overhead);
-    float edge=smoothstep(10.36,12.78,max(abs(p.x),abs(p.z)));
+    float side=abs(p.x)>abs(p.z)?p.z:p.x;
+    float wall=abs(frac(side/4.393)-.5);
+    float spotlight=exp2(-wall*wall*18)*exp2(-.242*rrSq(p.y-3.062));
+    float aperture=exp2(-rrSq((p.y-2.301)*.64));
+    diffuse*=.67+.078*baked;
+    diffuse+=float3(.42,.368,.252)*spotlight;
+    diffuse+=float3(.097,.138,.186)*aperture*exp2(-.241*abs(side));
+    diffuse*=.743+.257*smoothstep(0,.182,abs(frac(side/4.393)-.01));
     diffuse*=.77+.23*smoothstep(.02,.747,p.y);
     float glow=0;
     if(key>=24){
@@ -87,7 +94,8 @@ Shader "Valdoria/Officina" {
      float d=length(frac(q*16)-.5);
      c*=lerp(.31,1,smoothstep(.111,.163+fwidth(q.x)*7,d));
     }
-    float3 outCol=rrSquare(c)*(diffuse*lerp(.116,1,ao)*(.78+.22*ao)+glow);
+    if(key==5)c=lerp(c,float3(.61,.127,.074),.26);
+    float3 outCol=rrSquare(c)*(diffuse*lerp(.073,1,ao)*(.39+.61*ao)+glow);
     if(key==1||key==2||key==3||key==4||key==5||key==22||key==20||key==15){
      float metal=key==4||key==3||key==22;
      float r=metal>.5?.23:key==5?.283:.428;

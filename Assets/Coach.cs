@@ -196,7 +196,7 @@ public partial class Rivals {
   bool first=driving&&cameraMode==1&&exitTimer<=0&&arrivalTime<=0;
   car.rig.VisibleDriver(driving,first);
   CabinTick(first);
-  if(!driving)return;
+  if(!driving){FitPreview();return;}
   float dt=Min(.075f,Time.deltaTime);
   var g=car.rig;
   float lit=MoveTowards(g.stop,brakeLevel>.001f?1:0,dt*12);

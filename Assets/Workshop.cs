@@ -29,16 +29,56 @@ public partial class Rivals {
  int[] costs={0,550,380,310,680};
  int Variant(int i,int k)=>livery[i]>>(k*4)&15;
  string Finish(int i,int k,string stock){
-  int v=Variant(i,k);return v==0?stock:shades[k][v];
+  int v=Variant(i,k);return v==0||v>=shades[k].Length?stock:shades[k][v];
  }
  int Price(int k,int v)=>v==0||k==0||(extras[selected]&(1<<(5*k+v)))!=0?0:costs[k];
  bool StyleCar(int k,int v){
   int c=Price(k,v);if(bank<c||!Owned(selected))return false;
   if(online&&!localGarage){SendShop("style",k,v);return true;}
   bank-=c;if(k>0&&v>0)extras[selected]|=1<<(5*k+v);
-  livery[selected]=(livery[selected]&~(15<<(k*4)))|(v<<(k*4));SelectCar(selected);Record("paint",k+" "+v+" cost="+c);return true;
+  livery[selected]=(livery[selected]&~(15<<(k*4)))|(v<<(k*4));FitPreview();Save();Record("paint",k+" "+v+" cost="+c);return true;
  }
  int[] options=new int[5];
+ // Paint chips are a local fitting. Only the confirmation path spends
+ // credits or changes the livery packed into a save or a network packet.
+ Vehicle swatchCar;
+ int shownCoat=-1;
+ int DraftCoat(){
+  if(!workshop||!appearance||driving)return livery[selected];
+  int mask=0;
+  for(int i=0;i<5;i++)mask|=options[i]<<(i*4);
+  return mask;
+ }
+ static readonly string[] finishKeys={"_Basecoat","_Alloy","_Rubber","_LED","_Bodykit"};
+ static readonly string[] stockColors={"","9EA6AE","212328","ECF6FF","232833"};
+ void FitPreview(){
+#if !RR_BOT
+  int preset=DraftCoat();
+  if(car==null||car.rig==null||swatchCar==car&&shownCoat==preset)return;
+  swatchCar=car;shownCoat=preset;
+  var rig=car.rig;
+  for(int k=0;k<5;k++){
+   int code=(preset>>(k*4))&15;
+   string hex=code>0&&code<shades[k].Length?shades[k][code]:k==0?CarSpec.color:stockColors[k];
+   FixColour(rig.tint,finishKeys[k],hex);
+  }
+  foreach(var part in rig.finishes)if(part)part.SetPropertyBlock(rig.tint);
+  lastStudioDraw=-1;
+#endif
+ }
+ void SwatchLine(){
+  if(!appearance||DraftCoat()==livery[selected])return;
+  int price=0;
+  for(int i=0;i<5;i++)if(options[i]!=Variant(selected,i))price+=Price(i,options[i]);
+  Slab(960,47,569,54,Ink,10);
+  Icon(Auto,995,74,26,Gold);
+  Label(1025,49,307,49,T("ПОПЕРЕДНІЙ ОГЛЯД","COLOUR PREVIEW"),20,White,true);
+  Label(1340,49,160,49,price==0?T("Безкоштовно","Free"):price+" CR",21,Gold,true,Rt);
+  if(ActionButton(1264,766,262,58,Retry,T("Скинути огляд","Reset preview"))){
+   for(int j=0;j<5;j++)options[j]=Variant(selected,j);
+   FitPreview();
+  }
+ }
  void Workshop(){
   Fill(-1600,-1000,2200,3200,Alpha(Deep,.97f));Fill(600,-1000,190,3200,Alpha(Deep,.97f),fade);
   Logo(52,60);Label(120,42,419,45,CarSpec.model.ToUpperInvariant(),24,White,true);
@@ -62,12 +102,16 @@ public partial class Rivals {
      var box=new Rect(55+j*34,y+37,31,29);ColorUtility.TryParseHtmlString("#"+(j==0?"526382":shades[k][j]),out var c);
      Fill(box.x,box.y,31,29,j==options[k]?White:j==Variant(selected,k)?Mint:Line);
      Fill(box.x+3,box.y+3,25,23,c);if(j==0)Icon(Retry,box.x+15,box.y+14,18,White);
-     if(Hit(box))options[k]=j;
+     if(Hit(box)){options[k]=j;FitPreview();}
+     if(j==options[k]){
+      Fill(box.x,box.y+32,31,2,j==Variant(selected,k)?Mint:Gold);
+     }
     }
     int v=options[k],p=Price(k,v);bool equipped=v==Variant(selected,k);
     if(ActionButton(380,y+7,198,56,equipped?Tick:p==0?Auto:Cash,equipped?T("Обрано","Fitted"):p==0?T("Надіти","Apply"):p+" CR",false,null,false,!equipped&&p<=bank))StyleCar(k,v);
    }
   }
+  SwatchLine();
   if(ActionButton(54,770,264,65,Back,T("Назад","Back"),false,"ESC"))workshop=false;
   Label(341,762,245,81,appearance?T("Фарба безкоштовна","Free body paint"):T("5 рівнів для авто","5 levels per car"),18,Muted,true,M);
  }

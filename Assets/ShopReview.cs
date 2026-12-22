@@ -38,7 +38,40 @@ public partial class Rivals {
   for(int k=0;k<5;k++)options[k]=Variant(selected,k);
   yield return null;yield return null;
   ReviewCapture("livery",false,true);
-  appearance=false;ReviewCapture("hardware",false,true);
+  int initial=livery[selected],funds=RoundToInt(bank),prior=extras[selected];
+  options[0]=6;options[1]=2;options[2]=1;options[3]=1;options[4]=3;
+  FitPreview();
+  var live=car.body;
+  int simulated=DraftCoat();
+  Ensure(shownCoat==simulated&&simulated!=initial&&livery[selected]==initial&&bank==funds&&prior==extras[selected],"preview has no cost");
+  yield return null;yield return null;ReviewCapture("draft",false,true);
+  appearance=false;yield return null;yield return null;
+  Ensure(shownCoat==initial&&livery[selected]==initial&&bank==funds,"return to installed kit");
+  appearance=true;
+  Ensure(StyleCar(0,6)&&StyleCar(1,2)&&bank==funds-costs[1]&&Price(1,2)==0&&Price(4,3)>0&&live==car.body,"purchase visible colours");
+  int confirmed=livery[selected];
+  Ensure(confirmed!=simulated&&confirmed!=initial,"commit per category");
+  workshop=false;
+  yield return null;yield return null;
+  Ensure(shownCoat==confirmed,"display only fitted slots");
+  ReviewCapture("confirm",false,true);
+  viewHeight=1.425f;viewDistance=7.951f;previewAngle=142;
+  Time.captureFramerate=60;
+  for(int i=0;i<3;i++)yield return null;
+  ReviewCapture("before");
+  Browse(1);
+  Ensure(grading.Mix>0,"apply transition");
+  for(int i=0;i<21;i++){
+   yield return null;
+   ReviewCapture("sweep"+i,true);
+  }
+  Ensure(grading.Mix==0&&selected==0,"browse wrap");
+  Time.captureFramerate=0;
+  foreach(int a in new[]{0,90,180,270}){
+   previewAngle=a;viewDistance=5.95f;viewHeight=1.6f;
+   yield return null;yield return null;ReviewCapture("close"+a,false,true);
+  }
+  workshop=true;appearance=false;ReviewCapture("hardware",false,true);
   workshop=false;
   Drive();yield return null;yield return null;Ensure(!floorTexture,"release mirror on departure");
   Debug.Log($"OFFICINA_PASS fans floor paint steps={studioDraws}");

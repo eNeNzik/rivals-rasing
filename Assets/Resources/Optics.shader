@@ -9,6 +9,8 @@ Shader "Hidden/Valdoria/Lens" {
   sampler2D _MainTex,_Contact,_Halation;
   float4 _MainTex_TexelSize,_Contact_TexelSize,_RRClimate;
   float _Full,_Studio;
+  sampler2D _Archive;
+  float4 _Swap;
   float depthEye(float2 uv) {
    return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv));
   }
@@ -117,6 +119,16 @@ Shader "Hidden/Valdoria/Lens" {
    UNITY_BRANCH if(_HotCount>0)uv+=heatOffset(uv);
    float4 frame=tex2D(_MainTex,uv);
    float3 c=frame.rgb;
+   float oldFrame=0;
+   float3 sweep=0;
+   UNITY_BRANCH if(_Swap.x>0){
+    float t=smoothstep(0,1,1-_Swap.x);
+    float line=lerp(-.13,1.10,t);
+    float at=(_Swap.y>0?uv.x:1-uv.x)-.116*(uv.y-.5);
+    oldFrame=smoothstep(-.05,.05,at-line);
+    c=lerp(c,tex2D(_Archive,uv).rgb,oldFrame);
+    sweep=float3(.544,.765,.941)*exp2(-2859*(at-line)*(at-line))*.125;
+   }
    float2 sampleAO=tex2D(_Contact,uv).rg;
    float eye=depthEye(depthUV(uv));
    UNITY_BRANCH if(_SpinCount>0)c=expose(uv,c,eye);
@@ -125,7 +137,7 @@ Shader "Hidden/Valdoria/Lens" {
    float ao=(1-sampleAO.x)*confidence;
    float3 light=tex2D(_Halation,uv).rgb;
    float val=dot(c,float3(.229,.685,.086));
-   c*=1.0-.68*ao;
+   c*=1.0-.68*ao*(1-oldFrame);
    float saturation=lerp(.961,.925,_RRClimate.z);
    c=lerp(dot(c,float3(.26,.68,.06)),c,saturation+.074*_Studio);
    c=c*c*(.139-.12*c)+.956*c;
@@ -133,7 +145,7 @@ Shader "Hidden/Valdoria/Lens" {
    c+=light*(.156+.28*_RRClimate.x+.049*_RRClimate.z)*(1-c*.74);
    float2 ndc=uv*2-1;
    c*=1.0-min(.155,.047*dot(ndc,ndc)*dot(ndc,ndc));
-   return float4(saturate(c),frame.a);
+   return float4(saturate(c+sweep),frame.a);
   }
   ENDCG
   Pass {

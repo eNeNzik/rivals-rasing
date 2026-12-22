@@ -40,6 +40,10 @@ public partial class Rivals {
   var renderer=slab.GetComponent<MeshRenderer>();
   renderer.shadowCastingMode=ShadowCastingMode.Off;
   renderer.sharedMaterial=paving=new Material(Resources.Load<Shader>("Burnished"));
+  var ao=new Texture2D(384,384,TextureFormat.R8,true,true){
+   name="Officina • roof visibility",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+  ao.LoadRawTextureData(Resources.Load<TextAsset>("PlinthLight").bytes);ao.Apply(true,true);
+  paving.SetTexture("_Shadow",ao);
   paving.SetTexture("_Stone",Resources.Load<Texture2D>("DeckConcrete"));
   paving.SetTexture("_Floor",Resources.Load<Texture2D>("CrackedYard"));
  }
@@ -51,6 +55,7 @@ public partial class Rivals {
  }
  void StudioLights(){
   if(!paving)return;
+  grading.Gallery(!driving);
   if(driving){ReleaseFloor();return;}
   float dt=Min(.084f,Time.unscaledDeltaTime);
   fanL.Rotate(V.up,dt*37.08f,Space.World);fanR.Rotate(V.up,dt*31.6f,Space.World);

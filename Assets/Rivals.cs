@@ -138,7 +138,9 @@ public partial class Rivals : MonoBehaviour {
 #endif
  }
  void SelectCar(int n){
-  if(panel){Destroy(panel);panel=null;} if(car!=null){Destroy(car.body.gameObject);}
+  if(panel){Destroy(panel);panel=null;}
+  if(car!=null){car.body.gameObject.SetActive(false);Destroy(car.body.gameObject);}
+  swatchCar=null;
   selected=n;SetMotor(n);confirm=-1;if(Owned(n))lastOwned=n;car=Make(n,-1);MeasureChassis();car.Show(V.zero,Q.identity,0,0);Save();
  }
  void ToGarage(){pickingGarage=false;ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();jetLevel=0;resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
@@ -153,6 +155,7 @@ public partial class Rivals : MonoBehaviour {
  void Drive(){
   tracking=false;brakeLevel=0;workshop=false;
   if(!Owned(selected))return;
+  FitPreview();
   studio.gameObject.SetActive(false);world.gameObject.SetActive(true);driving=true;
   FromHome();nitro=1;multi=1;unbanked=0;cameraMode=0;tipTime=0;
   LightSetup();if(!online)RefreshBots(false);if(!testing||online)ExitGarage();Record("leave",depots[home]);
@@ -328,8 +331,13 @@ public partial class Rivals : MonoBehaviour {
   if(!driving){
 
    float a=previewAngle*Deg2Rad;
-   t.position=new V(viewDistance*Sin(a),viewHeight+.19f*Sin(a*2),viewDistance*Cos(a));
-   t.LookAt(V.up*.76f);t.Rotate(0,-9,0,Space.Self);cam.fieldOfView=36;return;
+   t.position=new V(viewDistance*Sin(a),viewHeight+.124f*Sin(a*2),viewDistance*Cos(a));
+   t.LookAt(V.up*(.723f+.061f*InverseLerp(5.95f,8,viewDistance)));
+   float yawShift=workshop?12.2f:10.1f;
+   float close=1-SmoothStep(0,1,(viewDistance-5.95f)/1.82f);
+   float side=Abs(Sin(a));
+   cam.fieldOfView=36+close*side*4.21f;
+   t.Rotate(0,-yawShift+close*side*2.11f,0,Space.Self);return;
   }
   if(exitTimer>0){ExitCamera(Min(.075f,Time.deltaTime));return;}
   if(arrivalTime>0){ArrivalCamera();return;}

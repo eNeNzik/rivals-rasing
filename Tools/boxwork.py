@@ -173,7 +173,7 @@ def walls():
             for i in range(3):drum(6.63+i*.768,12.43)
             air_reel(6.49,11.2)
             for j in range(3):tyre(-8-j*.299,11.1,j*.002)
-            framed(7,7.008,13.13,2.594,2.866,1.537)
+            framed(7,7.279,12.169,2.639,2.259,1.323)
         elif side==1:
             # Raised observation office, return stairs and handrail.
             B(0,2.63,12.231,3.134,15.022,2.55,.216)
@@ -232,8 +232,8 @@ def walls():
             framed(1,0,12.394,3.651,3.061,1.327)
             framed(4,7.336,13.114,3.126,2.63,1.581)
             for j in range(3):drawer(6.59+1.388*j,12.311,1.37,.9,4,20)
-            for i in range(3):loose_rim(6.54+i*1.221,12.615,1.757)
-            for i in range(5):tyre(-6.911,11.87,.264*i)
+            for i in range(3):loose_rim(6.54+i*1.221,12.275,1.461)
+            for i in range(4):tyre(-6.911,11.87,.264*i)
             for i in range(4):tyre(-7.76,12.217,.264*i)
             for i in range(8):B(1,-9.213+i*.386,12.465,2.57,.331,1.312,1.773,.016)
             for i in (0,1):drum(-9.155+i*.756,11.129)
@@ -339,6 +339,97 @@ def roof():
             m.box(2,p,(2.093,.377,.067),.018,q@Q(X,.104))
             p+=q@V((.861,0,0))
             m.box(6,p,(.092,.382,.072),0,q@Q(X,.104))
+def deck_light(scene,rays):
+    size=384
+    light=bytearray()
+    # Inverse of the FBX import mapping. Light at ground level is stored
+    # in road coordinates and is independent from the car above the floor.
+    for row in range(size):
+        y=13.5-27*(row+.5)/size
+        for col in range(size):
+            x=13.5-27*(col+.5)/size
+            if max(abs(x),abs(y))<8.31:
+                light.append(255)
+                continue
+            p=V((x,y,.048))
+            t=0
+            for d in rays:
+                hit=scene.ray_cast(p,d,4.61)[3]
+                t+=1 if hit is None else min(1,hit/4.61)
+            a=0
+            for panel in [(0,0),(3.0,3.0),(-3,3),(-3,-3),(3,-3),(0,4),(0,-5)]:
+                f=V((x*.56+panel[0],y*.56+panel[1],5.416))-p
+                a+=scene.ray_cast(p,f,f.length)[0] is None
+            light.append(int(255*(.496*t/len(rays)+.504*a/7)))
+    (out/'PlinthLight.bytes').write_bytes(light)
+def equipment():
+    for side in range(4):
+        part('Utilities'+str(side),side)
+        for k in range(4):
+            rod(0,(-12.93,12.811,4.588+.088*k),(12.93,12.811,4.588+.088*k),.031,7)
+        for k in range(10):
+            B(3,-11.712+2.598*k,12.72,4.721,.046,.281,.422,.009)
+        for x in (-11.88,11.88):
+            B(1,x,13.117,1.95,.98,.319,2.54,.035)
+            B(2,x,12.93,2.12,.85,.051,2.014,.024)
+            for k in range(6):
+                B(0,x,12.896,1.372+k*.045,.69,.035,.021)
+            for k in range(3):
+                B([7,10,21][k],x-.14+.137*k,12.879,2.75,.061,.028,.055,.009)
+            for d in (-.3,-.213,.204,.29):
+                rod(3,(x+d,13.124,3.15),(x+d,13.124,4.711),.029,8)
+        if side==1:
+            for x in (-7.5,0,7.46):
+                for k in range(3):rod(1,(x,12.891,3.42+k*.216),(x+.324,12.891,3.42+k*.216),.076)
+            for s in (-1,1):
+                B(1,s*9.46,10.966,2.176,.159,.193,4.077,.019)
+        # Extinguishers and wall brackets beside each service position.
+        x=[-5.98,9.947,5.936,-9.046][side]
+        y=12.651 if side!=1 else 11.384
+        if side!=1:
+            rod(2,(x,y+.131,.025),(x,y+.131,1.548),.029)
+            B(0,x,y+.132,1.389,.342,.05,.35,.013)
+            B(5,x,y+.095,1.389,.301,.043,.306)
+            B(16,x,y+.067,1.36,.094,.023,.154)
+            B(16,x+.034,y+.067,1.471,.14,.021,.043)
+            spin(5,(x,y,.014),Z,[(0,.123),(.036,.133),(.633,.133),(.712,.117),(.76,.056)],24)
+            rod(4,(x,y,.753),(x,y,.814),.037)
+            B(7,x,y-.134,.429,.16,.018,.284,.007)
+            B(0,x+.057,y,.825,.168,.074,.047,.008)
+            hose(0,[(x-.022,y,.789),(x-.128,y,.785),(x-.198,y,.729),(x-.175,y,.394)],.015)
+        if side==0:
+            for x in (-4.557,4.557):
+                B(1,x,12.359,.639,2.781,.877,1.175,.024)
+                B(4,x,12.246,1.265,2.834,1.09,.072,.016)
+                for j in range(4):
+                    a=x+(j-1.5)*.667
+                    B(2,a,11.896,.651,.639,.066,1.059,.026)
+                    B(4,a-.231,11.849,.839,.039,.034,.341,.006)
+            for x in (-3.81,3.796):loose_rim(x,12.114,1.649)
+            for k in range(4):
+                fluids(4.631+.256*k,12.161,1.304,k)
+            for k in range(2):B(0,-5.01,12.107,1.406+k*.214,1.013,.557,.197,.042)
+            for k in range(3):B(3,-5.312+k*.331,11.82,1.512,.131,.03,.263,.006)
+            for x in (6.62,7.93):rod(1,(x,13.39,2.61),(x,12.236,2.61),.063)
+            B(1,9.241,12.472,1.643,1.531,.801,3.24,.032)
+            for k in (-1,1):
+                B(20,9.241+k*.361,12.039,1.634,.687,.089,3.156,.024)
+                B(3,9.241+k*.109,11.97,1.63,.067,.069,.27,.022)
+                for j in range(4):B(0,9.241+k*.361,11.988,2.667+j*.081,.475,.038,.037)
+        if side==2:
+            B(1,-7.931,12.281,1.671,3.297,1.318,.104)
+            for x in (-9.541,-6.323):
+                B(1,x,12.601,.823,.096,.821,1.646)
+            for j in range(3):
+                for s in (-1,1):
+                    x=6.54+j*1.221+s*.184
+                    B(0,x,12.44,1.162,.075,.524,.169,.02)
+        if side==3:
+            framed(5,0,13.07,2.369,2.55,1.274)
+            for k in (-1,1):
+                B(2,k*1.74,12.91,2.413,.164,.294,1.937)
+                B(9,k*1.74,12.748,2.42,.06,.026,1.821)
+            for x in [5.07,5.9,6.73]:tyre(x,11.686,.023)
 def visibility(objs):
     # Bake a low-frequency ambient term and soft roof-light visibility.
     # BVH is built before vertex splitting for the FBX exporter.
@@ -352,6 +443,7 @@ def visibility(objs):
     scene=BVHTree.FromPolygons(vs,fs)
     rays=[V((sin(i*2.399963)*sqrt((i+.5)/16),cos(i*2.399963)*sqrt((i+.5)/16),sqrt(1-(i+.5)/16))) for i in range(16)]
     panels=[V((x,y,5.54)) for x in (-9.3,-4.1,0,4.1,9.3) for y in (-8.9,-3.84,0,3.84,8.9)]
+    deck_light(scene,rays)
     for o in objs:
         mesh=o.data
         stream=array.array('f')
@@ -380,7 +472,7 @@ def visibility(objs):
         uv.data.foreach_set('uv',stream)
         print('LIGHT',o.name,len(seen),flush=True)
 def export():
-    walls();roof()
+    walls();equipment();roof()
     materials=[]
     for i,(name,c) in enumerate(palette):
         mat=b.data.materials.new(name)

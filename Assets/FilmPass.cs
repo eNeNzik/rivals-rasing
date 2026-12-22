@@ -44,7 +44,48 @@ public sealed class FilmPass:MonoBehaviour {
   }else target.depthTextureMode&=~DepthTextureMode.Depth;
   enabled=preset>0;
  }
- void OnDestroy(){if(filter)Destroy(filter);}
+ // The cached scene is copied before the UI. It never contains menu text.
+ RenderTexture archive;
+ bool shop;
+ float transition;
+ int swipe;
+ public float Mix=>transition;
+ public void Browse(int direction){
+  if(!archive||!shop||!enabled)return;
+  swipe=direction;
+  transition=1;
+ }
+ public void Gallery(bool active){
+  shop=active;
+  if(!shop||!enabled)DiscardPreview();
+ }
+ void DiscardPreview(){
+  transition=0;
+  if(!archive)return;
+  if(filter)filter.SetTexture("_Archive",null);
+  archive.Release();Destroy(archive);archive=null;
+ }
+ void Preview(RenderTexture src,int w,int h){
+  float use=0;
+  if(shop){
+   int width=Min(w,quality==2?1440:960),height=Max(1,h*width/w);
+   if(!archive||archive.width!=width||archive.height!=height){
+    DiscardPreview();
+    archive=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32){
+     name="Selection • pre-overlay",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+   }
+   if(transition<=0){
+    filter.SetTexture("_Archive",null);
+    Graphics.Blit(src,archive);
+   }else{
+    use=transition;
+    filter.SetTexture("_Archive",archive);
+    transition=Max(0,transition-Time.unscaledDeltaTime/.285f);
+   }
+  }
+  filter.SetVector("_Swap",new Vector4(use,swipe,0,0));
+ }
+ void OnDestroy(){DiscardPreview();if(filter)Destroy(filter);}
  static RenderTexture Temp(int width,int height,RenderTextureFormat format){
   var t=RenderTexture.GetTemporary(Max(2,width),Max(2,height),0,format,RenderTextureReadWrite.Linear,1);
   t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;
@@ -66,6 +107,7 @@ public sealed class FilmPass:MonoBehaviour {
    filter.SetTexture(Occlusion,occ);
    filter.SetTexture(Halation,glint);
    ProjectHeat();BeforeGrade?.Invoke(outputCamera,filter);
+   Preview(src,w,h);
    Graphics.Blit(src,dst,filter,4);
    // Drawing over the completed scene prevents geometry depth from
    // imprinting contact shadows on the map, lettering and buttons.

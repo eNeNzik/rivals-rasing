@@ -119,6 +119,14 @@ Shader "Valdoria/Coachwork" {
     float nv=saturate(dot(n,v));
     float fres=rr5(1-nv);
     float3 localLight=rrPavementLight(i.world,n)+rrNearLight(i.world,n)+rrSquare(rrHeadlights(i.world,n));
+    if(_Studio>.5){
+     float lobe=saturate(dot(n,normalize(float3(1,.92,.43))));
+     float soft=saturate(dot(n,normalize(float3(-.88,.65,.87))));
+     float back=saturate(dot(n,normalize(float3(.43,.54,-1))));
+     sky=float3(.099,.118,.147)*(.863+.426*n.y)
+        +float3(.814,.852,.966)*lobe+float3(.839,.67,.514)*soft+float3(.495,.555,.642)*back;
+     sky*=.618+.382*smoothstep(-.185,1.12,i.world.y);
+    }
     float3 light=sky+localLight;
     float2 st=abs(n.y)>.7?p.xz:(abs(p.x)<abs(p.z)*.535?p.xy:p.zy);
     float cabin=(id==6||id==17||id==33||id==32);
@@ -185,6 +193,16 @@ Shader "Valdoria/Coachwork" {
      float3 f0=lerp(.031,c*.818+.074,metallic);
      float3 ray=reflect(-v,n);
      float3 reflection=shellReflection(ray,rough);
+     if(_Studio>.5){
+      // Box projection gives the windows and roof lights parallax across
+      // the much wider span of a bonnet, roof or rear deck.
+      float3 toEdge=(lerp(float3(-13.26,0,-13.26),float3(13.26,5.741,13.26),step(0,ray))-i.world);
+      float3 d=abs(toEdge)/max(.0001,abs(ray));
+      float3 parallax=normalize(i.world-float3(0,1.36,0)+ray*min(d.x,min(d.y,d.z)));
+      reflection=shellReflection(parallax,max(.194,rough));
+      float belt=exp2(-rrSq((abs(parallax.y)-.347)*13.2));
+      reflection+=float3(.162,.206,.267)*belt*step(.0,parallax.y);
+     }
      if(indoor>.01){
       float side=abs(dot(ray.xz,float2(_RRBore.w,-_RRBore.z)));
       float row=(1-smoothstep(.03,.078+rough*.47,abs(ray.y-.83*side)))*saturate(ray.y*6);
@@ -196,6 +214,11 @@ Shader "Valdoria/Coachwork" {
       float3 pearl=base*(.64+.391*nv)*lerp(.766,1.02,n.y*.5+.5);
       float3 sheen=rrSquare(reflection)*(F*1.155+c*.068);
       float3 spec=rrSpec(n,v,l,.4,c*.16+.009)*rrSquare(_RRSolar.rgb)*shadow;
+      if(_Studio>.5){
+       float stripe=exp2(-rrSq((n.y-.294)*7.4));
+       pearl*=.88+.205*stripe;
+       sheen*=1.69;sun*=.35;
+      }
       color=pearl*(1-F)+(spec+sheen+sun)*(1-.719*saturate(dirt+scuff+burnt))*1.1;
      }else if(glazing>.5){
       float strength=id==21||id==36?.856:id==35?.22:.105;
