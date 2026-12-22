@@ -324,8 +324,9 @@ sealed partial class Host {
   var entry=b.approach;
   // A closed gate must limit *movement*, but never prevent planning.
   // Otherwise the wreck blocks entry and entry forbids a lane change.
-  bool bypass=!racing&&leader?.hp<=0&&entry.node>=0&&!entry.inside&&!entry.red&&
-   !b.trip.bending&&gap<17&&r.stopped>.37f&&entry.toGate<entry.line+23;
+  bool beforeGate=!racing&&entry.node>=0&&!entry.inside&&!b.trip.bending&&entry.toGate<entry.line+27;
+  bool bypass=beforeGate&&leader?.hp<=0&&!entry.red&&gap<19&&
+   (r.stopped>.27f||c.speed<6&&r.react>.48f);
   if(bypass&&entry.turning){
    // The front axle cannot reach the turn-in point. Only abandon this
    // turn if there is an actual through street past the junction.
@@ -367,12 +368,15 @@ sealed partial class Host {
   void Try(float candidate){
    float shift=Abs(candidate-b.offset);
    if(Abs(candidate-line)<(racing?2.05f:2.76f))return;
+   // A car could turn out from behind the shelter of the crossroads.
+   // Keep to the near side of a wide approach when passing the wreck.
+   if(beforeGate&&!blockedFace&&b.lane>3.02f&&candidate<-.58f)return;
    float cost=shift+.28f*Abs(candidate-b.lane)+(candidate*b.lane<0?2:0);
    if(cost>=best||!OpenLine(b,candidate,length,seconds,gap))return;
    best=cost;choice=candidate;
   }
   foreach(int side in (ReadOnlySpan<int>)[-1,1]){
-   if(bypass)Try(Math.Clamp(line+side*3.18f,-edge,edge));
+   if(beforeGate){Try(Math.Clamp(line+side*3.14f,-edge,edge));Try(Math.Clamp(line+side*3.72f,-edge,edge));}
    Try(Math.Clamp(line+side*3.65f,-edge,edge));
    Try(side*edge);
    Try(side*b.Breadth*.49f);

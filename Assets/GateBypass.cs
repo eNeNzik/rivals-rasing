@@ -31,6 +31,14 @@ public partial class Rivals {
   float left=b.sign>0?Extent(road)-end:end;
   if(left<13)return false;
   V p=Flat(b.position),f=b.trackDir;
+  // Do not take the junction away from a driver still returning to the
+  // lane in front. The gate owner can be moving and absent from localStops.
+  for(int i=1;i<seenCount;i++){
+   var other=seen[i].who;
+   if(other==b||other.hp<=0||other.roam!=b.roam||other.sign!=b.sign)continue;
+   float ahead=V.Dot(seen[i].p-p,f);
+   if(ahead>0&&ahead<length+6&&Abs(Cross2(seen[i].p-p,f))<5)return false;
+  }
   V finish=StreetAt(road,end,b.sign,out V leave,out _)+V.Cross(V.up,leave)*road.width*.49f;
   if(V.Dot(f,leave)<.91f)return false;
   float reach=length*.39f;
