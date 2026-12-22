@@ -68,6 +68,12 @@ sealed partial class Host {
    }
   }
  }
+ public string GridStatus(int id){
+  lock(gate){
+   var a=peers[id];var c=a.car;
+   return FormattableString.Invariant($"#{id} race={c.race} epoch={a.epoch} speed={c.speed:F2} hp={c.hp:F2} parked={c.parked} pose={c.x:F2},{c.z:F2}");
+  }
+ }
  public bool ActiveMatch(int id){lock(gate)return games.ContainsKey(id);}
  public bool InWorld(int id){lock(gate)return peers.ContainsKey(id);}
  public int BurnCount(){lock(gate)return ai.Count(b=>b.car.kind==3&&b.car.hp<=0)+StoredCars().Count(c=>c.kind==3);}
@@ -86,7 +92,7 @@ static partial class NetChecks {
   public int race;
   public bool parked;
   public long batches;
-  public string jump="";
+  public string jump="",lastNotice="";
   public readonly Dictionary<int,int> parts=new();
   public readonly HashSet<int> inbound=new();
   public readonly List<string> events=new();
@@ -162,7 +168,7 @@ static partial class NetChecks {
     else if(m.op=="revoke")inbound.Remove(m.n);
     else if(m.op=="grid"){race=m.n;grids++;inbound.Clear();}
     else if(m.op is "finish" or "cancel")race=0;
-    else if(m.op=="text"&&events.Count<25)events.Add(m.text);
+    else if(m.op=="text"){lastNotice=m.text;if(events.Count<25)events.Add(m.text);}
     else if(m.op=="error")throw new Exception("Server rejected test action "+m.text);
    }
    if(count>1)batches++;
@@ -236,7 +242,7 @@ static partial class NetChecks {
      ping=time+2.3;
     }
     if(At(0,.05)){
-     foreach(var k in pilots)host.ResetTestField(k.id);
+     foreach(var k in pilots){host.ResetTestField(k.id);k.lastNotice="";}
      host.Stage(a.id,1);host.Stage(b.id,1);host.Stage(c.id,2);host.Stage(d.id,2);
      if(cycle==0)host.LoadQueues(watcher.id,cycle);
      else host.StageLane(watcher.id,-820+(cycle%3)*80,-3.5f);
@@ -245,7 +251,11 @@ static partial class NetChecks {
     }
     if(At(1,.6)){await a.Send("create",1);await c.Send("create",2);}
     if(At(2,1.55)){
-     if(!b.inbound.Contains(1)||!d.inbound.Contains(2))throw new Exception("Invitation was not delivered");
+     if(!b.inbound.Contains(1)||!d.inbound.Contains(2)){
+      foreach(var k in pilots.Take(4))
+       Console.WriteLine($"INVITE_DIAGNOSTIC cycle={cycle} {host.GridStatus(k.id)} received={k.epoch} invites={string.Join(",",k.inbound)} message={k.lastNotice}");
+      throw new Exception("Invitation was not delivered");
+     }
      await b.Send("inviteStart",1);await d.Send("inviteStart",2);
     }
     if(At(3,5.15)){await b.Send("join",1);await d.Send("join",2);}
