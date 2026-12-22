@@ -191,9 +191,14 @@ sealed partial class Host {
   if(!racing&&speed>.35f&&r.react<.85f&&leader!=null&&V.Dot(Dir(leader.yaw),along)>.55f)return;
   bool blockedFace=facing&&leader.speed<.4f&&cross.backUp<=0&&gap<15&&r.react>.23f&&c.speed<4;
   if(blockedFace){
-   var other=cross.approach;
-   bool wait=b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4;
-   bool theyWait=other.node>=0&&!other.inside&&other.speedLimit<4;
+   // Give a car already leaving the shared pavement room to get out.
+   // A driver on the approach cannot pass through an occupied junction.
+   bool MustWait(Bot car){
+    var a=car.approach;
+    return a.node>=0&&!a.inside&&(a.speedLimit<4||junctions[a.node].Blocking(car)!=null||
+      !a.admitted&&a.toGate<a.line+gap+12);
+   }
+   bool wait=MustWait(b),theyWait=MustWait(cross);
    bool yield=wait!=theyWait?wait:b.trip.bending!=cross.trip.bending?b.trip.bending:c.id<leader.id;
    if(yield){b.limit=0;return;}
    if(gap<8.75f&&OrderReverse(b,cars,10.5f-gap))return;
