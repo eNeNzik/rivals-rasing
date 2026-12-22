@@ -65,9 +65,14 @@ sealed partial class Host {
    V spawn=Pos(world.garages[p.home]),f=Unit(Pos(world.exits[p.home])-spawn);
    Jump(a,spawn.X,spawn.Y,Yaw(f),"drive");return;
   }
+  // Contact acknowledgement advances the physics epoch while a command
+  // is in flight. A withdrawal belongs to this grid, not to a pose.
+  if(m.op=="cancel"){
+   if(a.car.race!=0&&m.epoch>=a.entryEpoch&&m.epoch<=a.epoch)Cancel(a,true);
+   return;
+  }
   if(m.epoch!=a.epoch)return;
   if(m.op=="move"){Move(a,m);return;}
-  if(m.op=="cancel"){Cancel(a,true);return;}
   if(m.op=="wreck"){Hurt(a,1);return;}
   if(a.shield>Now||Waiting(a)){
    if(m.op=="depot")a.Send(new(){op="depotDenied"});

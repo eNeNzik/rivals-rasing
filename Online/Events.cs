@@ -38,7 +38,7 @@ sealed partial class Host {
   if(!Allowed(a,pt))return;
   a.car.race=n;a.inviteHold=-1;a.invited.Clear();a.gate=1;g.players.Add(a.p.id);
   if(g.rules.repairOnJoin){a.p.hp=a.car.hp=1;a.car.wear=a.p.wear=null;}
-  Jump(a,pt.X,pt.Y,yaw,"grid");
+  Jump(a,pt.X,pt.Y,yaw,"grid");a.entryEpoch=a.epoch;
   a.Send(new(){op="grid",n=n,rank=g.players.Count,sec=(float)(g.start-Now),flag=g.rules.allowNitro});
  }
  void Cancel(Peer a,bool notify,bool finished=false){

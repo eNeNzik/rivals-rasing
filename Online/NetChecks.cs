@@ -2,6 +2,12 @@ using System.Net;
 using System.Text.Json;
 using System.Numerics;
 sealed partial class Host {
+ internal void ContactWhileCancelling(int id){
+  lock(gate){
+   var a=peers[id];
+   ResolveDriver(a,Vector2.UnitY,2.5f,3f,Now);
+  }
+ }
  public void Stage(int id,int course){
   lock(gate){
    var a=peers[id];a.shield=0;var q=Point(world.courses[course-1],0)+Vector2.UnitX*((id-1)%2*12);
@@ -393,7 +399,18 @@ static partial class NetChecks {
    var grid=await Until(driver,"jump");await Until(driver,"grid");await Until(watcher,"invite");
    Dictionary<int,Vector2> field=started?host.StartField(1):[];
    if(started){Check(field.Count>0,"grid populated");driver.Dispose();}
-   else await driver.Write(new(){op="cancel",epoch=grid.epoch});
+   else{
+    await driver.Write(new(){op="cancel",epoch=here.epoch});
+    await driver.Write(new(){op="ping",seq=77});
+    await Until(driver,"pong",m=>m.seq==77);
+    Check(host.ActiveMatch(1),"pre-grid command cannot cancel a new race");
+    host.ContactWhileCancelling(login.id);
+    var touch=await Until(driver,"hit");
+    Check(touch.epoch>grid.epoch,"intervening impact invalidates old position");
+    await driver.Write(new(){op="cancel",epoch=grid.epoch});
+    await Until(driver,"cancel");
+    Check(!host.ActiveMatch(1),"withdrawal in flight survives impact");
+   }
    await Until(watcher,"revoke",m=>m.n==1);
    // Staggered rows can wait for the car ahead before pulling out.
    for(int k=0;k<55&&!host.Released(1,field);k++)await Task.Delay(100);
