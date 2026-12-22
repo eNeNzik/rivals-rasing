@@ -1,5 +1,6 @@
 #if RR_BOT
 using UnityEngine;
+using System.Collections.Generic;
 using static UnityEngine.Mathf;
 using V=UnityEngine.Vector3;
 
@@ -10,16 +11,27 @@ public partial class Rivals {
   public Vehicle obstruction;
   public float waited,side,started,cooldown;
  }
+ // Snapshot the current participants. The solver's scratch array is empty
+ // for a single vehicle and may still refer to the previous event at start.
+ readonly List<TrafficBox> sensedCars=new List<TrafficBox>(32);
+ void InspectRoad(List<Vehicle> cars){
+  V here=Flat(loc);
+  foreach(var car in cars){
+   V position=Flat(car.position);
+   if((position-here).sqrMagnitude>32*32)continue;
+   var box=new TrafficBox{at=position,car=car};
+   box.Orient();
+   sensedCars.Add(box);
+  }
+ }
  bool PassingSpace(V at,V forward,V right,float lane){
   for(int d=2;d<=16;d+=2){
    var here=at+forward*d+right*lane;
    var probe=new TrafficBox{at=Flat(here)};
    probe.Align(forward,CarSpec);probe.width+=.12f;
    if(WorldContact(probe,false,out _))return false;
-   for(int j=0;j<boxesUsed;j++){
-    ref var other=ref trafficBoxes[j];
+   foreach(var other in sensedCars){
     if((other.at-probe.at).sqrMagnitude>49)continue;
-    other.Orient();
     if(TrafficOverlap(in probe,in other,false,out _,out _))return false;
    }
   }
@@ -32,12 +44,12 @@ public partial class Rivals {
   float across=V.Dot(loc-middle,r);
   if(plan.obstruction==null){
    Vehicle blocker=null;float nearest=15;
-   for(int j=0;j<boxesUsed;j++){
-    ref var occupied=ref trafficBoxes[j];
+   sensedCars.Clear();
+   InspectRoad(rivals);InspectRoad(commuters);InspectRoad(salvage);
+   foreach(var occupied in sensedCars){
     if(occupied.car.hp>0)continue;
     V delta=occupied.at-Flat(loc);float front=V.Dot(delta,f);
     if(front<1||front>=nearest)continue;
-    occupied.Orient();
     if(Abs(V.Dot(delta,r))>=CarSpec.width+occupied.Reach(r)+.16f)continue;
     blocker=occupied.car;nearest=front;
    }
@@ -139,6 +151,8 @@ public partial class Rivals {
    ToGarage();
   }
   traffic=false;Record("traffic_summary","finished="+finishes+"/12");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-strictTraffic")>=0)
+   Ensure(finishes==12,"Traffic regression seed="+seed+" finished="+finishes+"/12");
   // This scenario keeps finishers in free roam. The zero-limit departure
   // and the race override have separate checks in CheckPopulation.
   freeLimit=4;Drive();Begin(1);countdown=0;
