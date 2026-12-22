@@ -28,6 +28,7 @@ public partial class Rivals {
     }
    }
    var g=new GameObject("Tide",typeof(MeshFilter),typeof(MeshRenderer));g.transform.SetParent(world,false);
+   g.layer=12;
    g.GetComponent<MeshFilter>().sharedMesh=new Mesh{vertices=v,uv=uv,triangles=tri};
    g.GetComponent<MeshRenderer>().sharedMaterial=water;
    g.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;

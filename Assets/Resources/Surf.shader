@@ -1,48 +1,131 @@
 Shader "Valdoria/Breakers" {
-Properties {_MainTex ("Ripple",2D)="gray"{}}
-SubShader{
- Tags {"Queue"="Transparent-20" "RenderType"="Transparent"}
- Blend SrcAlpha OneMinusSrcAlpha Cull Off ZWrite Off
- Pass {
- CGPROGRAM
- #pragma vertex vert
- #pragma fragment frag
- #include "UnityCG.cginc"
- sampler2D _MainTex;
- float4 _SunDir;
- struct Out { float4 pos:SV_POSITION;float3 w:TEXCOORD0;float distance:TEXCOORD1; };
- Out vert(appdata_base v){
-  Out o;float3 p=v.vertex.xyz;
-  float t=_Time.y;
-  float d=v.texcoord.x;
-  p.y+=.073*sin(p.x*.75+p.z*.091-t*1.7)+.041*cos(p.z*.41-t*1.5)+.11*sin(.24*p.x-t*.83)*saturate(d/40);
-  o.pos=UnityObjectToClipPos(float4(p,1));o.w=p;o.distance=d;return o;
+ Properties{_MainTex("Capillary ripple",2D)="gray"{}}
+ SubShader{
+  Tags {"Queue"="Transparent-20" "RenderType"="Transparent"}
+  Blend SrcAlpha OneMinusSrcAlpha Cull Off ZWrite Off
+  Pass{
+   Tags {"LightMode"="ForwardBase"}
+   CGPROGRAM
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma target 3.5
+   #pragma multi_compile_fwdbase nolightmap nodynlightmap novertexlight
+   #include "UnityCG.cginc"
+   #include "AutoLight.cginc"
+   #include "../ValdoriaLight.cginc"
+   sampler2D _MainTex,_RRTide;
+   float4x4 _RRSeaVP;
+   float _RRSeaShine,_RRFoamTime;
+   int _RRSailing;
+   float4 _RRBow[12],_RRWash[12];
+   struct Out{
+    float4 pos:SV_POSITION;
+    float3 w:TEXCOORD0;
+    float distance:TEXCOORD1;
+    float2 slope:TEXCOORD2;
+    SHADOW_COORDS(3)
+   };
+   float rrWave(inout float2 slope,float2 pos,float2 k,float phase,float amplitude){
+    float a=dot(pos,k)-phase;
+    float s=sin(a),c=cos(a);
+    slope+=amplitude*c*k*(1+.38*s);
+    return amplitude*(s+.19*s*s-.092);
+   }
+   Out vert(appdata_base v){
+    Out o;
+    float3 p=v.vertex.xyz;
+    float t=_RRFoamTime;
+    float d=v.texcoord.x;
+    float2 slope=0;
+    float height=0;
+    float tide=smoothstep(7,90,d);
+    float storm=_Rain*.38+_RRClimate.w*.11;
+    height+=rrWave(slope,p.xz,float2(.462,.046),1.58*t,.095+.081*storm);
+    height+=rrWave(slope,p.xz,float2(.166,-.109),1.067*t,(.113+.13*storm)*saturate(d*.086));
+    height+=rrWave(slope,p.xz,float2(.074,.032),.79*t,tide*(.268+.17*storm));
+    height+=rrWave(slope,p.xz,float2(.121,-.053),1.077*t,tide*.162);
+    height+=rrWave(slope,p.xz,float2(.762,.276),2.146*t,.027);
+    p.y+=height*lerp(1,.23,smoothstep(128,478,d));
+    o.pos=UnityObjectToClipPos(float4(p,1));o.w=p;o.distance=d;o.slope=slope;
+    TRANSFER_SHADOW(o);return o;
+   }
+   float wash(float2 p,float waves){
+    float foam=0;
+    [loop] for(int j=0;j<_RRSailing;j++){
+     float4 bow=_RRBow[j],trail=_RRWash[j];
+     float2 v=p-bow.xy;
+     float back=-dot(v,trail.xy)+bow.z;
+     float side=abs(dot(v,float2(trail.y,-trail.x)));
+     float fall=1-smoothstep(bow.z,trail.z,back);
+     float width=back*.214+bow.w;
+     float cone=smoothstep(-.4,bow.z*.89,back);
+     float flare=side-width-waves*(1+back*.019);
+     float stripe=exp2(-abs(flare)/(1.42+abs(back)*.016));
+     float churn=(1-smoothstep(max(.03,width*.36),max(.05,width*1.09),max(.1,side)))*.47;
+     float crest=cos(abs(side-width)*2.7+back*.153+waves*4.27-_RRFoamTime*3);
+     foam=max(foam,(stripe+churn*(.9+crest*.36))*fall*cone*trail.w);
+    }
+    return saturate(foam);
+   }
+   float4 frag(Out i):SV_Target{
+    float2 p=i.w.xz;
+    float t=_RRFoamTime,d=i.distance;
+    float3 ray=_WorldSpaceCameraPos-i.w;
+    float dist=length(ray);
+    float3 v=ray/max(dist,.012);
+    float nearWeight=1-smoothstep(11,223,dist);
+    float exposure=SHADOW_ATTENUATION(i);
+    float4 ripple=rrNoise(p*.631+float2(-.666,.362)*t);
+    float4 eddy=rrNoise(p*.218+float2(-.194,-.106)*t);
+    float2 uv=p*float2(.078,.034);
+    float2 w=tex2D(_MainTex,uv-float2(t*.044,t*.012)+ripple.rg*.028).rg;
+    float2 b=tex2D(_MainTex,uv.yx*1.81+float2(.016,-.023)*t).gr;
+    float2 grain=w+b-1;
+    float2 slope=i.slope+(grain*.146+(ripple.ba-.5)*.037+(.5-eddy.gr)*.033)*(.58+.55*nearWeight+.32*_Rain);
+    if(_RRQuality>.5){
+     float2 st=(p*float2(.348,.173)+float2(t*.031,-t*.043));
+     slope+=(tex2D(_MainTex,st+grain*.017).gr-.5)*(.132+.097*_Rain)*nearWeight;
+    }
+    float3 n=normalize(float3(-slope.x,1,-slope.y));
+    float3 r=reflect(-v,n);
+    float facing=saturate(dot(n,v));
+    float edge=rr5(1-facing);
+    float3 reflectLight=rrSky(max(.021,r.y));
+    if(_RRSeaShine>.002&&_RRQuality>1.5){
+     float4 at=mul(_RRSeaVP,float4(i.w,1));
+     float2 uv=at.xy/max(.05,at.w)*.5+.5;
+     uv+=slope*float2(.054,.132)*(.57+nearWeight*.38);
+     float blend=saturate((.498-max(abs(uv.x-.5),abs(uv.y-.5)))*13);
+     float3 captured=tex2Dlod(_RRTide,float4(uv,0,1.22+.65*_Rain-nearWeight*.688)).rgb;
+     reflectLight=lerp(reflectLight,captured,_RRSeaShine*blend*(1-smoothstep(330,952,dist)));
+    }
+    float shallow=1-smoothstep(.35,26,d+eddy.g*2.168);
+    float3 color=lerp(float3(.021,.207,.295),float3(.103,.635,.594),shallow);
+    float clarity=1-smoothstep(9,113,d);
+    color=lerp(float3(.016,.138,.207),color,.34+clarity*.66);
+    color*=.86+.15*ripple.b+.17*eddy.a;
+    float3 light=rrGamma(rrIrradiance(n,_SunDir.xyz,exposure));
+    color*=light;
+    float shore=d+.79*sin(t*1.4+p.y*.134)+grain.y*1.42+.33*sin(1.72*p.y);
+    float crest=saturate(.5+.5*cos(shore*.869+t*1.58));
+    float streak=rr5(crest);
+    float backwash=1-smoothstep(.026,1.56,abs(shore-1.06));
+    float swirls=rrNoise(p*float2(3.56,2.87)+eddy.rg-float2(t*.61,0)).a;
+    float bubbles=smoothstep(.33,.716,(ripple.y*.49+eddy.x*.238+swirls*.327));
+    float foam=saturate(backwash*1.68+streak*exp2(-abs(d)*.061)*1.34);
+    foam*=.51+.47*bubbles;
+    if(_RRQuality>.5&&dist<490&&d>15)foam=max(foam,wash(p,grain.r+.67*ripple.g-.24)*(.53+.52*bubbles));
+    float fresnel=saturate(.083+edge*.803+.237*rrSq(1-facing));
+    color=lerp(color,reflectLight,fresnel);
+    float glint=pow(saturate(dot(_SunDir.xyz,r)),512-_Rain*231)*exposure;
+    color+=_RRSolar.rgb*glint*1.941;
+    float3 sparkle=rrHeadlights(i.w,n)*.34+rrPavementLight(i.w,n)*.674;
+    color+=sparkle;
+    color=lerp(color,float3(.961,.991,.988)*light,saturate(foam));
+    float opacity=smoothstep(-1.477,3.044,shore)*.43+smoothstep(1.88,24,d)*.639+foam*.877+glint+edge*.189;
+    return float4(rrFog(rrTone(color),v,dist),saturate(opacity));
+   }
+   ENDCG
+  }
  }
- fixed4 frag(Out i):SV_Target{
-  float2 p=i.w.xz;float t=_Time.y;float d=i.distance;
-  float2 uv=p*float2(.081,.036);
-  float2 w=tex2D(_MainTex,uv-float2(t*.044,t*.012)).rg;
-  float2 b=tex2D(_MainTex,uv.yx*1.81+float2(.016,-.023)*t).gr;
-  float2 ripple=w+b-1;
-  float3 v=normalize(_WorldSpaceCameraPos-i.w);
-  float rough=saturate(1-length(_WorldSpaceCameraPos-i.w)/275);
-  float3 n=normalize(float3(.054*sin(p.x*.75+p.y*.091-t*1.7+ripple.y*3)*rough+ripple.x*.37,1,.047*cos(p.y*.41-t*1.5+p.x*.181+ripple.x*3)*rough+ripple.y*.32));
-  float3 r=reflect(-v,n);
-  float edge=pow(1-saturate(dot(v,n)),4);
-  float deep=smoothstep(2,65,d);
-  float3 c=lerp(float3(.055,.69,.655),float3(.022,.235,.326),deep);
-  c+=.067*sin(d*.64+ripple.x*5+t*1.5)*exp(-abs(d)*.078)+.064*ripple.y;
-  c=lerp(c,unity_FogColor.rgb*.87,.46*edge);
-  float sparkle=pow(saturate(dot(normalize(_SunDir.xyz),r)),280);
-  c+=sparkle*float3(1,.84,.63);
-  float swash=d+1.02*sin(t*1.4+p.y*.134)+ripple.y*1.92+.33*sin(1.7*p.y);
-  float streak=pow(saturate(.5+.5*cos(swash*.99+t*1.9)),7);
-  float foam=saturate((1-smoothstep(.02,1.53,abs(swash-.41)))+streak*exp(-abs(d)*.13)*.54);
-  c=lerp(c,float3(.95,.985,.963),foam*saturate(.83+ripple.x*1.2));
-  c=lerp(c,unity_FogColor.rgb,smoothstep(310,1570,length(_WorldSpaceCameraPos-i.w)));
-  return float4(c,saturate(smoothstep(-1.25,2.8,swash)*.36+smoothstep(1,23,d)*.73+foam*.72+sparkle));
- }
- ENDCG
- }
-}
 }

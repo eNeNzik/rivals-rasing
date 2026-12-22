@@ -240,6 +240,10 @@ public partial class Rivals {
  int treesInView;
  void DrawWildland(Camera lens,bool panoramic=false){
   if(!driving||!world.gameObject.activeSelf||!lens||greenery==null)return;
+  if(lens==cam){
+   Shader.SetGlobalFloat("_RRFoamTime",(float)(SceneryTime%32768));
+   SeaGlass(lens);
+  }
   Shader.SetGlobalFloat("_RRCyclePhase",(float)(TrafficTime%16));
   var t=lens.transform;
   V eye=t.position;
@@ -249,7 +253,7 @@ public partial class Rivals {
   float reach=quality==0?62:quality==1?108:162;
   Shader.SetGlobalVector("_RRTreeRange",new Vector4(near,middle,far,reach));
   GeometryUtility.CalculateFrustumPlanes(lens,clipping);
-  DrawBuildings(lens,panoramic);DrawTurbines(lens);DrawAirTraffic(lens);
+  DrawBuildings(lens,panoramic);DrawTurbines(lens);DrawAirTraffic(lens);DrawSailing(lens);
   for(int i=0;i<greenery.Length;i++)if(greenery[i]!=null)
    greenery[i].shadow=i/3>=14||i%3==2||quality==0&&i%3>0?ShadowCastingMode.Off:ShadowCastingMode.On;
   V look=t.forward;

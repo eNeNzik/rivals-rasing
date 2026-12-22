@@ -1,0 +1,61 @@
+#if RR_VERIFY
+using UnityEngine;
+using static UnityEngine.Mathf;
+using V=UnityEngine.Vector3;
+using System.Collections;
+public partial class Rivals{
+ IEnumerator ReviewShore(){
+  BeginFrameSet("Maritime",1600,900,2);
+  SelectCar(1);Drive();EmptyStreet();
+  int count=0;
+  var track=new Keel[48];
+  for(int m=0;m<180;m++){
+   for(int i=0;i<track.Length;i++){
+    double time=m*31.073f;
+    var ship=track[i]=Shipping(i,time);
+    V p=ship.point;
+    if(Abs(p.z)>10300)continue;
+    var after=Shipping(i,time+.04);
+    Ensure((after.point-p).magnitude<.73f,"boat position jump");
+    Ensure(Shore(p.z)-p.x>40,"ship on coast");
+    for(int j=0;j<i;j++){
+     V delta=Flat(track[j].point-p);
+     if(Abs(delta.x)<(track[j].beam+ship.beam)*.54f&&Abs(delta.z)<(track[j].length+ship.length)*.56f)
+      Ensure(false,"ship lane intrusion "+i+" and "+j);
+    }
+    count++;
+   }
+  }
+  Debug.Log($"SAILING tracks={count}");
+  for(int qualityLevel=0;qualityLevel<3;qualityLevel++){
+   quality=range=qualityLevel;ApplyGraphics();
+   int start=coastRenders;
+   for(int k=0;k<4;k++){
+    int mode=k==0?0:k==1?1:k==2?3:4;
+    yield return SetScene(XZ(Shore(52)+10,52),new V(-1,0,.1f),mode,22);
+    scenicClock=10;
+    var eye=AtPaving(XZ(Shore(51)+15,51),2.67f);
+    FrameAt(eye,new V(Shore(51)-13,1.373f,53),59);
+    ReviewCapture("sea"+qualityLevel+"-"+k);
+    FrameAt(new V(Shore(22)-8,2.35f,24),new V(Shore(18)+9,1.35f,11),58);
+    ReviewCapture("shore"+qualityLevel+"-"+k);
+   }
+   Ensure(quality==2?coastRenders>=start+7:coastRenders==start,"reflection preset "+quality);
+  }
+  for(int index=0;index<5;index++){
+   int patrol=0;
+   for(int j=16;j<29;j++)if(Shipping(j,0).model==index){patrol=j;break;}
+   V q=Shipping(patrol,0).point;
+   yield return SetScene(XZ(Shore(q.z)+7,q.z),V.left,0,11);
+   scenicClock=0;
+   var boat=Shipping(patrol,0);
+   V cross=V.Cross(V.up,boat.forward);
+   FrameAt(q+(cross*.92f+boat.forward*1.18f+V.up*.397f)*boat.length,q+V.up*(boat.length*(index==1?.572f:.177f)),index==1?55:39);
+   ReviewCapture("craft"+index);
+   FrameAt(q+(-cross*.92f-boat.forward*1.56f+V.up*.337f)*boat.length,q+V.up*(boat.length*(index==1?.432f:.124f)),46);
+   ReviewCapture("astern"+index);
+  }
+  Debug.Log($"SEA_PASS fleet={floating} reflected={coastRenders}");
+ }
+}
+#endif
