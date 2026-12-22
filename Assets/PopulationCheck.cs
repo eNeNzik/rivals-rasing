@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public partial class Rivals{
  void CheckPopulation(){
   bool oldBots=bots,oldTraffic=traffic;
-  int saved=completed,oldC=civilLimit,oldF=freeLimit;
+  long saved=completed;int oldC=civilLimit,oldF=freeLimit;
   bots=true;traffic=true;completed=63;ClearRivals();ClearTraffic();ResetAt(120);
   freeLimit=100;civilLimit=200;
   for(int tries=0;tries<400&&rivals.Count<100;tries++)SpawnFree();

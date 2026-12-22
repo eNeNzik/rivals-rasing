@@ -132,10 +132,11 @@ public partial class Rivals{
    }
   }else b.opponent=null;
   v*=Lerp(.54f,1,b.hp)*(1-.58f*Clamp01(b.stagger));
-  float limit=b.roam>=0?routes[b.roam].width-1.35f:competition&&active!=0?routes[Current.route].width-1.35f:6.3f;
+  float roadWidth=b.roam>=0?routes[b.roam].width:Current.WidthAt(b.travel);
+  float limit=b.roam>=0||competition&&active!=0?roadWidth-1.35f:6.3f;
   float predict=difficulty==2?Clamp(V.Dot(vel,across)*.24f,-1.7f,1.7f):0;
   float target=b.attack>0?b.offset+side+predict:b.opponent!=null?b.offset+duelOffset:b.lane+Sin(b.travel*.012f)*.45f-b.driftYaw*.083f;
-  float roadWidth=b.roam>=0?routes[b.roam].width:routes[Current.route].width;
+  if(competition&&Current.pace!=null)v=Min(v,Current.CornerSpeed(b.travel));
   PlanTraffic(b,dt,roadWidth,ref target,ref v,competing);
   if(b.escapeTime>0||b.roam>=0&&target>limit)limit=Max(limit,Abs(target));
   if(competing)limit=Max(roadWidth-Fleet[b.type].width-.09f,Abs(target));

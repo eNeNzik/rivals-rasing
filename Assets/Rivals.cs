@@ -101,7 +101,7 @@ public partial class Rivals : MonoBehaviour {
   civilLimit=Clamp(Read("civilians08",50),0,200);
   freeLimit=Clamp(Read("freeRivals08",20),0,100);
   bots=true;
-  completed=Read("completed02",0);home=Clamp(Read("depot02",0),0,3);capacity=10;bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
+  completed=ReadProgress(Read("completed02",0),Read("completedHigh10",0));home=Clamp(Read("depot02",0),0,3);capacity=10;bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
   difficulty=Clamp(Read("difficulty",1),0,2);quality=Clamp(Read("quality",1),0,2);range=Clamp(Read("range",1),0,3);
   for(int i=0;i<Fleet.Length;i++){tuning[i]=Read("tuning"+i,0);livery[i]=Read("livery"+i,0);extras[i]=Read("extras"+i,0);}
   if(testing)AudioListener.volume=0; QualitySettings.vSyncCount=0;Application.targetFrameRate=testing?60:100;
@@ -123,7 +123,7 @@ public partial class Rivals : MonoBehaviour {
  void Save(){
   if(online){if(localGarage&&!driving)PersistHybrid();return;}
 #if !RR_VERIFY && !RR_BOT
-  PlayerPrefs.SetInt("completed02",completed);PlayerPrefs.SetInt("depot02",home);PlayerPrefs.SetInt("credits",RoundToInt(bank));PlayerPrefs.SetInt("car",lastOwned);PlayerPrefs.SetInt("owned05",owned);
+  PlayerPrefs.SetInt("completed02",unchecked((int)completed));PlayerPrefs.SetInt("completedHigh10",(int)(completed>>32));PlayerPrefs.SetInt("depot02",home);PlayerPrefs.SetInt("credits",RoundToInt(bank));PlayerPrefs.SetInt("car",lastOwned);PlayerPrefs.SetInt("owned05",owned);
   PlayerPrefs.SetInt("cameraFollow08",cameraFollow);
   PlayerPrefs.SetInt("freeRivals08",freeLimit);PlayerPrefs.SetInt("civilians08",civilLimit);
   PlayerPrefs.SetInt("lang",english?1:0);PlayerPrefs.SetInt("playlist07",music);PlayerPrefs.SetInt("lastPlaylist",remember);

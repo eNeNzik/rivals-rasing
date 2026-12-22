@@ -37,7 +37,7 @@ public partial class Rivals {
  }
  int Prize(int id,int place,bool success){
   if(!success)return 0;
-  int purse=2400+id*550;
+  int purse=meets[id].purse;
   if(meets[id].seconds>0)return purse;
   return RoundToInt(purse*(place==1?1:place==2?.70f:place==3?.45f:.12f));
  }

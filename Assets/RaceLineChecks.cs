@@ -42,7 +42,7 @@ public partial class Rivals {
   return b;
  }
  void CheckRaceDebris(){
-  int prev=active,done=completed,level=difficulty;
+  int prev=active,level=difficulty;long done=completed;
   bool hadBots=bots;
   Ensure(!racing,"race debris fixture outside race");
   EmptyStreet();Repair();

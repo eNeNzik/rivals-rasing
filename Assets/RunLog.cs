@@ -14,7 +14,8 @@ public partial class Rivals {
 #endif
  [Serializable] class DriveEntry {
   public string evt,detail,car,stage,mode;
-  public int ms,simMs,gate,place,body,credits,earned,completedMask,opponents,civilians,level,weather,camera;
+  public long completedMask;
+  public int ms,simMs,gate,place,body,credits,earned,opponents,civilians,level,weather,camera;
   public float x,y,z,yaw,kmh,slip,turn,gas,boostLeft,seconds,frameMs;
   public bool brake,boost;
  }

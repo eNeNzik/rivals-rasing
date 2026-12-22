@@ -36,7 +36,10 @@ public static class RRCrossing {
  public float[] x,y,z;
  public int[] gates;
  public string title;
- public int need;
+ public long need;
+ public int prize,laps;
+ public float[] breadth,pace;
+ public float Breadth(int node)=>breadth!=null&&(uint)node<(uint)breadth.Length?breadth[node]:width;
 }
 [Serializable] public class RRPoint {
  public float x,z,yaw,w,h;
@@ -90,9 +93,10 @@ public static class RRCrossing {
 [Serializable] public class RRVelocity { public float x,z; }
 [Serializable] public class RRPacket {
  public RRVelocity after;
- public const int Protocol=4,Map=3,Content=2;
+ public long mask;
+ public const int Protocol=5,Map=4,Content=3;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
- public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather,tier;
+ public int protocol,map,content,id,n,k,v,seq,epoch,gate,rank,home,race,level,weather,tier;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;
  public bool flag,shared,savePosition,friends,admin,listed,boost,braking,reverse;
  public double stamp;

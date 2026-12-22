@@ -42,14 +42,17 @@ sealed partial class Host {
    if(b.trip.bending){LeaveCorner(b);return;}
    if(b.car.race!=0){
     if(games.TryGetValue(b.car.race,out var game))game.finished++;
-    b.car.race=0;
+    // A race can finish midway down a public road. Transfer by actual
+    // position and heading so a loop cannot silently repeat forever.
+    FreeDrive(b);
+    return;
    }
    if(outlets.TryGetValue((road,b.sign),out var outlet)){
     b.road=outlet.path;b.index=outlet.index;b.sign=outlet.sign;
    }else{
     b.sign=-b.sign;b.index+=b.sign;
    }
-   b.lane=b.road.width*.49f;b.passing=false;b.planIn=0;
+   b.lane=b.Breadth*.49f;b.passing=false;b.planIn=0;
    if(road==b.road&&b.trip.road!=null){b.trip.metres=b.trip.road.Project(b.index,b.sign,p);SelectBranch(b);}
    return;
   }
@@ -123,16 +126,22 @@ sealed partial class Host {
   float bend=Abs(Turn(Yaw(tangent),Yaw(along)))*PI/180;
   if(bend>.025f)wanted=Min(wanted,Max(4,Sqrt(lead*(racing?15:civil?6.5f:8.4f)/bend)));
   V axis=Unit(Ahead(b,p,j.bending?.8f:2+c.speed*.18f,out _)-centre);
+  if(racing&&b.road.pace is {Length:>0} limits){
+   int k=System.Math.Clamp(b.index,1,limits.Length-1);
+   float t0=j.road.distance[k-1],t1=j.road.distance[k];
+   float mix=Math.Clamp((j.metres-t0)/Max(.001f,t1-t0),0,1);
+   wanted=Min(wanted,limits[k-1]+(limits[k]-limits[k-1])*mix);
+  }
   float error=Turn(Yaw(axis),c.yaw);
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
   c.braking=wanted<c.speed-.6f;
   float yaw;V next;
   bool unsealed=b.road.gravel||b.road.loose!=null&&b.index>=0&&b.index<b.road.loose.Length&&b.road.loose[b.index]!=0;
-  if(racing&&(Abs(lateral)>b.road.width+.45f||unsealed)){
+  if(racing&&(Abs(lateral)>b.Breadth+.45f||unsealed)){
    next=DirtStep(b,p,dt,goal,wanted,out yaw);
   }else{
    b.skill.dirt=false;
-   if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
+   if(Abs(lateral)>b.Breadth)wanted=Min(wanted,b.speed*.58f);
    if(unsealed)wanted=Min(wanted,b.speed*.79f);
    c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt*(unsealed?.78f:1)*(wanted>c.speed?1-.18f*wear:1));
 

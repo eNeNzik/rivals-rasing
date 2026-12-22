@@ -17,7 +17,7 @@ sealed partial class Host {
    }
    if(r.now<r.alert)return;
    float line=Max(o.side+o.radius+.5f,b.offset+2.8f);
-   if(line>b.road.width+2.35f)return;
+   if(line>b.Breadth+2.35f)return;
    float length=Math.Clamp(c.speed*1.55f,15,39);
    NearbyReservations(b,Pos(c));
    if(!Corridor(b,line,length,1.65f,10,false))return;

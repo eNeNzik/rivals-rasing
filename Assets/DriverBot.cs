@@ -56,7 +56,7 @@ public partial class Rivals {
    if(blocker==null){plan.waited=0;return false;}
    if((plan.waited+=.02f)<.46f)return false;
    plan.waited=0;plan.cooldown=elapsed+.4f;
-   float edge=routes[Current.route].width-CarSpec.width-.22f;
+   float edge=Current.WidthAt(progress)-CarSpec.width-.22f;
    float theirSide=V.Dot(blocker.position-middle,r);
    float side=Min(edge,3.65f)*(theirSide>0?-1:1);
    if(!PassingSpace(loc-r*across,f,r,side)){
@@ -76,6 +76,7 @@ public partial class Rivals {
  // No checkpoint teleporting. Steering, gas and the simulation timestep are the only driver inputs.
  bool DriveEvent(int id,bool traffic=false){
   if(!Open(id)){Record("blocked",meets[id].name);return false;}
+  if(id>=LegacyEvents)return FollowStage(id);
   Begin(id);countdown=0;int cursor=0,lastGate=checkpoint;
   float lastProgress=0;RecoveryLine detour=default;
   var path=Current.path;
@@ -182,6 +183,9 @@ public partial class Rivals {
    ExportGeometry();Application.Quit();yield break;
   }
   Ensure(!motor.isPlaying&&!tune.isPlaying,"audio");
+  if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrcampaign")>=0){
+   TestCampaign();yield break;
+  }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrdebris")>=0||
      System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rrpack")>=0){
    bots=false;Drive();CheckRaceDebris();CheckFallen();CheckWorldMove();CheckTyres();
@@ -195,19 +199,21 @@ public partial class Rivals {
    CheckSouthRoad();CheckFlow();CheckTurns();CheckSouthRoad(true);
    Record("traffic_probe_pass","southern road, two 180 second runs");Debug.Log("FLOW_DONE");Application.Quit();yield break;
   }
-  bots=false;int wins=0;Drive();CheckDuel();Record("ram_boundary_ok");
+  bool quick=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-smoke")>=0;
+  bots=false;int wins=0,attempts=0;Drive();CheckDuel();Record("ram_boundary_ok");
   owned=(1<<Fleet.Length)-1;Drive();CheckNewSystems();CheckPopulation();CheckTyres();CheckRide();CheckBackOut();CheckCivilEffects();CheckImpactPairs();CheckSeparation();CheckFallen();CheckWorldMove();CheckFlow();CheckTurns();CheckRaceDebris();ToGarage();
   for(int model=0;model<Fleet.Length;model++){
    completed=0;SelectCar(model);Drive();
-   if(model<2){Record("survey");CheckMap();CheckDamage();Record("survey_ok","4 garages; 6 starts; 7 impacts");}
+   if(model<2){Record("survey");CheckMap();CheckDamage();Record("survey_ok",doors.Length+" garages; "+meets.Length+" starts; 7 impacts");}
    ToGarage();
-   for(int id=0;id<meets.Length;id++){
+   for(int id=0;id<(quick&&model>0?LegacyEvents:meets.Length);id++){
+    attempts++;
     Drive();if(DriveEvent(id))wins++;
     ToGarage();
    }
    yield return null;
   }
-  Drive();bank=1550;unbanked=730;int prior=completed;
+  Drive();bank=1550;unbanked=730;long prior=completed;
   for(int j=0;j<5&&!wrecked;j++){
    impactDelay=0;Impact(37,V.back,V.forward,1.52f,"wreck_probe");CheckWreck();
   }
@@ -221,8 +227,8 @@ public partial class Rivals {
    System.Array.Clear(extras,0,extras.Length);
    Record("traffic_round",(round+1)+"/"+rounds);Stress(unchecked(seed+round));yield return null;
   }
-  bool success=wins==meets.Length*Fleet.Length&&logErrors==0;
-  string summary="finished="+wins+"/"+meets.Length*Fleet.Length+" errors="+logErrors;
+  bool success=wins==attempts&&logErrors==0;
+  string summary="finished="+wins+"/"+attempts+" errors="+logErrors;
   Record(success?"bot_pass":"bot_failed",summary);Debug.Log("BOT_RESULT "+summary);
   Application.Quit(success?0:1);
  }

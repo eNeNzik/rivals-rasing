@@ -115,7 +115,7 @@ public partial class Rivals {
   var args=System.Environment.GetCommandLineArgs();
   int ix=System.Array.IndexOf(args,"-rrnet");if(ix<0)yield break;
   holding=true;
-  float before=bank;int solo=completed;
+  float before=bank;long solo=completed;
   netHistoryTest=true;history=new ServerList();
   hostAddress="127.0.0.1:"+int.Parse(args[ix+1]);netPage=2;LaunchLink("connect");
   float end=Time.realtimeSinceStartup+15;

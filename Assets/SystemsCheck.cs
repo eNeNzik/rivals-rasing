@@ -11,7 +11,7 @@ public partial class Rivals {
   }
  }
  void CheckNewSystems(){
-  bool saved=bots; int prior=completed;
+  bool saved=bots; long prior=completed;
   bots=false;ClearRivals();racing=finished=false;completed=0;
   Ensure(!Accessible(1),"first zone");completed=1;Ensure(Accessible(1)&&!Accessible(2),"north unlocked");
   completed=7;Ensure(Accessible(2),"east unlocked");

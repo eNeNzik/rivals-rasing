@@ -45,7 +45,8 @@ public partial class Rivals {
     return road;
    }).ToArray(),
    courses=meets.Select(m=>{
-    var r=Road(m.path,routes[m.route].width);
+    var r=Road(m.path,m.width.Min());
+    r.breadth=m.width;r.pace=m.pace;r.prize=m.purse;r.laps=m.laps;
     r.loose=m.path.Select(p=>LooseRoad(p)?1:0).ToArray();
     r.title=m.name;r.need=m.need;r.deadline=m.seconds;
     r.gates=Enumerable.Range(0,m.gates+1).Select(m.Gate).ToArray();return r;
@@ -56,9 +57,9 @@ public partial class Rivals {
     kind=loose.ContainsKey(i)?o.kind:null,id=i,level=o.level}).ToArray(),
    speed=Fleet.Select(c=>c.speed).ToArray(),price=Fleet.Select(c=>c.price).ToArray()
   };
-  Ensure(data.roads.Length>100&&data.objects.Length>10000&&data.courses.Length==6,"online geometry");
+  Ensure(data.roads.Length>100&&data.objects.Length>10000&&data.courses.Length==EventCount,"online geometry");
   System.IO.File.WriteAllText("Valdoria.json",JsonUtility.ToJson(data));
-  Debug.Log("WORLD_EXPORT_PASS "+data.roads.Length+" roads "+data.objects.Length+" solids "+forest.Count/3+" trees "+data.traffic.Length+" civilian models "+junctions.Count+" crossings");
+  Debug.Log("WORLD_EXPORT_PASS "+data.courses.Length+" courses "+data.roads.Length+" roads "+data.objects.Length+" solids "+forest.Count/3+" trees "+data.traffic.Length+" civilian models "+junctions.Count+" crossings");
  }
 }
 #endif

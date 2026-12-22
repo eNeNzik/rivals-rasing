@@ -34,7 +34,7 @@ sealed partial class Host {
     if(delta.LengthSquared()>=best)continue;
     best=delta.LengthSquared();direction=Unit(segment);dist=4*(j+u);lane=V.Dot(delta,Right(direction));
    }
-   if(best>Pow(b.road.width+7,2))continue;
+   if(best>Pow(b.Breadth+7,2))continue;
    if(dist>23&&OutsideView(p,d,dist))continue;
    V other=Dir(o.yaw),v=other*(o.reverse?-o.speed:o.speed);
    if(o.id>0&&peers.TryGetValue(o.id,out var a)&&a.heading.LengthSquared()>.5f)v=a.heading*o.speed;
@@ -161,7 +161,7 @@ sealed partial class Host {
   // Wait for cars already in it to clear the front corners. Following a
   // lead car at its full speed is unsafe until aligned behind it.
   if(!racing&&!b.passing&&!b.trip.bending&&r.pullOutUntil<=r.now&&c.speed<2.5f&&
-     Abs(b.offset)>b.road.width&&Abs(b.offset-line)>spec.width+1.1f){
+     Abs(b.offset)>b.Breadth&&Abs(b.offset-line)>spec.width+1.1f){
    foreach(var o in traffic){
     if(o.wreck||Abs(o.side-line)>.1f+o.radius||Abs(o.side-line)+.5f>Abs(b.offset-line)||
        Abs(b.offset-o.side)>o.radius+4)continue;
@@ -294,7 +294,7 @@ sealed partial class Host {
   // footprint. Make room for the steering arc first, then plan again
   // with current sightlines. Only back up once, with rear clearance.
   if(leader?.hp<=0&&gap<reach+1.4f&&r.stopped>1.9f+r.cautious&&r.attempts==0&&
-     !b.trip.bending&&Abs(b.offset)<b.road.width+.3f&&c.speed<.25f){
+     !b.trip.bending&&Abs(b.offset)<b.Breadth+.3f&&c.speed<.25f){
    float projection=V.Dot(along,Dir(c.yaw));
    if(projection>.54f&&OrderReverse(b,cars,Math.Clamp((reach+3.3f-gap)/projection,1.3f,5.2f))){
     r.pullOutUntil=r.now+9.5;
@@ -328,7 +328,7 @@ sealed partial class Host {
      botsById.TryGetValue(leader.id,out var lineHead)&&lineHead.approach.node==b.approach.node&&
      b.approach.toGate<b.approach.line+length+5)return;
   float seconds=TrafficPhysics.PassingTime(civil,c.speed,length,b.speed);
-  float edge=b.road.width-spec.width-.28f;
+  float edge=b.Breadth-spec.width-.28f;
   if(blockedFace&&b.trip.bending)edge=Max(edge,3.6f);
   NearbyReservations(b,p);
   float choice=0,best=float.MaxValue;
@@ -342,13 +342,13 @@ sealed partial class Host {
   foreach(int side in (ReadOnlySpan<int>)[-1,1]){
    Try(Math.Clamp(line+side*3.65f,-edge,edge));
    Try(side*edge);
-   Try(side*b.road.width*.49f);
+   Try(side*b.Breadth*.49f);
    if(blockedFace){Try(Math.Clamp(line+side*3.1f,-edge,edge));Try(side*1.4f);}
    if(racing){Try(Math.Clamp(line+side*2.55f,-edge,edge));Try(side*.2f);}
   }
   if(best==float.MaxValue&&racing){
-   Try(b.road.width+1.6f);Try(-b.road.width-1.6f);
-   Try(b.road.width+3.6f);Try(-b.road.width-3.6f);
+   Try(b.Breadth+1.6f);Try(-b.Breadth-1.6f);
+   Try(b.Breadth+3.6f);Try(-b.Breadth-3.6f);
   }
   if(best==float.MaxValue){
    // Right of way cannot help a driver whose own escape is blocked.

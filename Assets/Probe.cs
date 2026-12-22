@@ -224,7 +224,7 @@ public partial class Rivals{
   Ensure(Jetty(harbour,out _)&&!Jetty(XZ(Shore(154)-10,154),out _),"port and open water");
   PutCar(Ground(XZ(Shore(154)-9.43f,154)),Vector3.left);vel=Vector3.left*37;Sim(.02f,0,0,false,false);
   Ensure(drowned&&wrecked,"sea");yield return Shot("drowned");WreckTimer(5);Drive();holding=false;
-  int before=completed;float savings=bank;
+  long before=completed;float savings=bank;
   Begin(0);countdown=0;unbanked=735;
   for(int hit=0;hit<6&&!wrecked;hit++){impactDelay=0;Impact(37,-Vector3.forward,Vector3.forward,1.52f);CheckWreck();}
   Ensure(wrecked&&!racing&&unbanked==0&&lost==735&&bank==savings&&before==completed,"wreck loss");

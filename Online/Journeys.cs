@@ -164,7 +164,7 @@ sealed partial class Host {
   var j=b.trip;
   var dest=j.next;
   b.index=dest.Segment(j.exit,j.direction);b.sign=j.direction;b.road=dest.path;
-  b.lane=b.road.width*.49f;b.planIn=0;b.passing=false;
+  b.lane=b.Breadth*.49f;b.planIn=0;b.passing=false;
   j.next=null;j.count++;
  }
 }

@@ -56,7 +56,7 @@ sealed partial class Host {
   var delta=Pos(opponent)-p;
   float side=V.Dot(delta,Right(along)),gap=V.Dot(delta,along);
   float predict=match.rules.botDifficulty==2?Math.Clamp(V.Dot(Velocity(opponent),Right(along))*.24f,-1.7f,1.7f):0;
-  float limit=b.road.width-Specs(c).width-.15f;
+  float limit=b.Breadth-Specs(c).width-.15f;
   goal=Math.Clamp(b.offset+side+predict,-limit,limit);
   if(wanted>=b.speed-.01f){
    float close=gap>4.1f?Math.Clamp((gap-3.1f)/Max(.24f,(Abs(side)-1.45f)/7.7f),4,13):gap< -2?-3.2f:2.7f;

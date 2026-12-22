@@ -175,20 +175,23 @@ sealed partial class Host {
       car=entrant});
     }
    }
-   if(now>g.start+(route.deadline>0?route.deadline:900)||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);
+   if(now>g.start+(route.deadline>0?route.deadline:Max(900,streets[route].length/12))||g.players.Count==0&&!ai.Any(b=>b.car.race==g.id&&b.car.hp>0))End(g.id);
   }
  }
  void CheckGate(Peer a,Vector2 before,Vector2 after){
   var g=games[a.car.race];var r=world.courses[g.id-1];
-  var point=Point(r,r.gates[a.gate]);
+  int node=r.gates[a.gate];
+  var point=Point(r,node);
+  var delta=point-Point(r,node-1);
+  if(RRGrade.Different(a.car.level,RRGrade.Floor(point.X,point.Y,delta.X,delta.Y)))return;
   Vector2 d=after-before;
-  if(d.LengthSquared()<.00001f||Vector2.Distance(point,before+d*Clamp(Vector2.Dot(d,point-before)/d.LengthSquared(),0,1))>r.width+1.35f)return;
+  if(d.LengthSquared()<.00001f||Vector2.Distance(point,before+d*Clamp(Vector2.Dot(d,point-before)/d.LengthSquared(),0,1))>r.Breadth(node)+1.35f)return;
   if(++a.gate<r.gates.Length)return;
   int rank=++g.finished;
-  int award=(int)Round((2400+(g.id-1)*550)*(r.deadline>0||rank==1?1:rank==2?.7:rank==3?.45:.12)*(Local?1:g.rules.rewardMultiplier));
+  int award=(int)Round(r.prize*(r.deadline>0||rank==1?1:rank==2?.7:rank==3?.45:.12)*(Local?1:g.rules.rewardMultiplier));
   a.p.cash+=award;
   Log($"race finish route={g.id} player=#{a.p.id} rank={rank} earned={award}");
-  if(cfg.sharedMap)store.mask|=1<<(g.id-1);else a.p.mask|=1<<(g.id-1);
+  if(cfg.sharedMap)store.mask|=1L<<(g.id-1);else a.p.mask|=1L<<(g.id-1);
   Cancel(a,false,true);Persist(a);
   a.Send(new(){op="finish",n=g.id,rank=rank,amount=award,mask=Mask(a),sec=(float)(Now-g.start)});
  }

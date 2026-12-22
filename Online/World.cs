@@ -10,6 +10,7 @@ sealed partial class Host {
   public RRCar car=new();
   public RRPath road;
   public int index,sign=1,course,origin;
+  public float Breadth=>road.Breadth(index);
   public float lane,speed,offset,avoid,stuck;
   public bool passing;
   public float laneAngle,planIn,limit,clear,backUp;

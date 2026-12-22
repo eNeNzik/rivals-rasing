@@ -18,7 +18,7 @@ public partial class Rivals {
   startingGrid.SetActive(true);
   var p=EventPoint(lineMetres>0?lineMetres:rivals.Count>0?22:4,0,out Q q);
   startingGrid.transform.SetPositionAndRotation(p,q);
-  startingGrid.transform.localScale=new V(routes[Current.route].width/6,1,1);
+  startingGrid.transform.localScale=new V(Current.width[0]/6,1,1);
   cameraMode=0;boost=false;resetHold=0;
   if(!cinematic||rivals.Count==0)return;
   arrivalTime=Arrival;countdown=0;PullUp(0);

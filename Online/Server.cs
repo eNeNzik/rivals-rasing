@@ -41,7 +41,8 @@ sealed class Permissions {
  }
 }
 sealed class Profile {
- public int id,mask,home,car,paint,level;
+ public long mask;
+ public int id,home,car,paint,level;
  public string key,name,recoveryHash,wear;
  public float x,z,yaw,hp=1,cash,nos=1;
  public long cooldown;
@@ -52,7 +53,7 @@ sealed class Profile {
 sealed class Store:IDisposable {
  readonly SqliteConnection db;
  public Dictionary<int,Profile> users=new();
- public int mask;
+ public long mask;
  public Store(){
   Directory.CreateDirectory("data");Directory.CreateDirectory("backups");Directory.CreateDirectory("logs");
   db=new("Data Source=data/players.db;Pooling=False");db.Open();
@@ -61,7 +62,7 @@ sealed class Store:IDisposable {
   using var r=q.ExecuteReader();
   while(r.Read()){
    int id=r.GetInt32(0);
-   if(id==0)mask=int.Parse(r.GetString(1));else users.Add(id,JsonSerializer.Deserialize<Profile>(r.GetString(1),Wire.Json));
+   if(id==0)mask=long.Parse(r.GetString(1));else users.Add(id,JsonSerializer.Deserialize<Profile>(r.GetString(1),Wire.Json));
   }
  }
  public void Flush(IEnumerable<Profile> rows){
@@ -132,7 +133,7 @@ sealed partial class Host:IDisposable {
   LoadMoulds();
   rules=Wire.Read("races.json",world.courses.ToDictionary(m=>m.title,m=>new RaceRules{botDifficulty=cfg.difficulty}));
   foreach(var m in world.courses){
-   if(!rules.TryGetValue(m.title,out var r))rules[m.title]=r=new();
+   if(!rules.TryGetValue(m.title,out var r))rules[m.title]=r=new(){botDifficulty=cfg.difficulty};
    if(r.botDifficulty is <0 or >2||r.minPlayers<1||r.maxPlayers<r.minPlayers||r.maxParticipants<r.minPlayers||r.maxBots<0||r.invitationTime<3||r.startCountdown<1||r.rewardMultiplier is <0 or >100)throw new InvalidDataException("races.json "+m.title);
   }
   perms=Wire.Read("permissions.json",new Permissions());
@@ -160,7 +161,7 @@ sealed partial class Host:IDisposable {
    }catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.Error.WriteLine("Log write failed: "+e.Message);}
   }
  }
- int Mask(Peer a)=>cfg.sharedMap?store.mask:a.p.mask;
+ long Mask(Peer a)=>cfg.sharedMap?store.mask:a.p.mask;
  bool Local=>cfg.economy=="hybrid";
  bool RoadOnly=>Local&&!cfg.savePosition;
  void EndTrip(Peer a,string reason){

@@ -84,7 +84,7 @@ sealed class FrameBatch {
   w.WriteEndObject();w.Flush();
   rows.Add((c,start,cars.WrittenCount-start));
  }
- public Outbox.Item Build(Peer peer,double stamp,int mask,float cool,int weather,bool admin,bool friends){
+ public Outbox.Item Build(Peer peer,double stamp,long mask,float cool,int weather,bool admin,bool friends){
   output.ResetWrittenCount();w.Reset(output);
   w.WriteStartObject();w.WriteString("op","frame");w.WriteNumber("stamp",stamp);
   w.WriteNumber("mask",mask);w.WriteNumber("cool",cool);w.WriteNumber("weather",weather);

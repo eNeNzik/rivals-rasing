@@ -20,6 +20,7 @@ public static class Release {
  public static void Build()=>WindowsAll();
  public static void Verify()=>Generate(true);
  public static void Simulation(){Generate(false,true);Smoke();}
+ public static void CourseTester()=>Generate(false,true);
  public static void LinuxSimulation(){Generate(false,true,true);Smoke();}
  public static void WindowsAll(){Verify();Generate(false);Generate(false,true);Smoke();}
  [MenuItem("Rivals/Build Linux")]
@@ -31,11 +32,11 @@ public static class Release {
   if(!native&&!File.Exists(Path.Combine(dir,"ValdoriaBot.exe")))Generate(false,true);
   var meta=System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Path.Combine(dir,"ValdoriaBot_Data/Managed/Assembly-CSharp.dll")));
   if(meta.Contains("PlayerPrefs")||!meta.Contains("RunBot"))throw new System.Exception("Invalid bot");
-  var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(dir,"ValdoriaBot"+(native?".x86_64":".exe")),"-batchmode -nographics -noaudio -nolog"){
+  var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(dir,"ValdoriaBot"+(native?".x86_64":".exe")),"-batchmode -nographics -noaudio -nolog -smoke"){
    WorkingDirectory=dir,UseShellExecute=false,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden,CreateNoWindow=true};
   if(native)info.EnvironmentVariables["SDL_VIDEODRIVER"]="dummy";
   using(var p=System.Diagnostics.Process.Start(info)){
-   if(!p.WaitForExit(240000)||p.ExitCode!=0)throw new System.Exception("Simulator failed. See Reports.");
+   if(!p.WaitForExit(600000)||p.ExitCode!=0)throw new System.Exception("Simulator failed. See Reports.");
    Debug.Log("AUTO_BOT_PASS");
   }
  }

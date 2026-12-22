@@ -27,7 +27,7 @@ public partial class Rivals {
  Pipe netPipe;
  [Serializable] class LocalSave{
   public RRGarage garage;
-  public int home,mask,difficulty,weather,quality,range,civil,free,camera,music;
+  public long mask;public int home,difficulty,weather,quality,range,civil,free,camera,music;
   public bool english,hints,radar,all;
   public string nick,history;
   public int[] keys,mix;
@@ -47,7 +47,7 @@ public partial class Rivals {
  }
  void RestoreSave(LocalSave s,bool full){
   if(s==null)return;
-  home=Clamp(s.home,0,3);completed=s.mask&63;difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,CycleWeather);
+  home=Clamp(s.home,0,3);completed=s.mask&EventMask;difficulty=Clamp(s.difficulty,0,2);weather=Clamp(s.weather,0,CycleWeather);
   if(full){
    if(s.keys?.Length==defaults.Length)assigned=Array.ConvertAll(s.keys,x=>(KeyCode)x);
    if(s.mix?.Length==4)levels=Array.ConvertAll(s.mix,x=>Clamp(x,0,100));
@@ -135,7 +135,7 @@ public partial class Rivals {
    netPin=p.pin;canResume=p.savePosition;cashWrite=0;validCash=0;
    offline=CaptureSave();online=true;netPage=0;netStatus="";netTitle=ServerTitle(p.name);userId=p.id;netCapacity=p.k;
    netFriends=p.friends;netAdmin=p.admin;netMap=p.listed;localGarage=p.shared;serialNet=epoch=sequence=0;
-   completed=p.mask&63;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,CycleWeather);difficulty=Clamp(p.level,0,2);
+   completed=p.mask&EventMask;home=Clamp(p.home,0,3);weather=Clamp(p.weather,0,CycleWeather);difficulty=Clamp(p.level,0,2);
    if(!SetGarage(localGarage?CaptureSave().garage:p.garage)){Disconnect("GARAGE");return;}
    RememberServer();pickingGarage=localGarage&&!p.flag;departure=home;pingAt=0;Record("online");return;
   }
@@ -146,7 +146,7 @@ public partial class Rivals {
     if(p.k==1){messages.Clear();break;}
     if(!mutedIds.Contains(p.n))AddMessage(p.flag,p.text);break;
    case "frame":
-    BufferTraffic(p);completed=p.mask&63;netAdmin=p.admin;
+    BufferTraffic(p);completed=p.mask&EventMask;netAdmin=p.admin;
     if(weather!=p.weather){weather=Clamp(p.weather,0,CycleWeather);LightSetup();}
     if(driving&&!wrecked){unbanked=Clamp(p.amount,0,localGarage?validCash:10000000);resetCool=Clamp(p.cool,0,5);}
     break;
@@ -216,8 +216,8 @@ public partial class Rivals {
    case "repaired":if(driving&&!wrecked&&p.epoch>epoch){epoch=p.epoch;Repair();Notify(T("Авто відремонтовано","Repaired"));}break;
    case "reset":resetCool=Clamp(p.cool,0,5);resetAgain=now+Max(.08f,p.sec);if(p.sec==0){netHold=false;resetHold=0;}break;
    case "revoke":if(invitation?.n==p.n){invitation=null;inviteHold=0;}break;
-   case "invite":if(p.n>=1&&p.n<=6&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
-   case "grid":if(p.n<1||p.n>6)return;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
+   case "invite":if(p.n>=1&&p.n<=meets.Length&&!racing){invitation=p;inviteEnd=now+Clamp(p.sec,1,180);inviteHold=0;}break;
+   case "grid":if(p.n<1||p.n>meets.Length)return;active=p.n-1;rank=p.rank;marked=-1;checkpoint=1;finished=false;passed=false;elapsed=0;break;
    case "race":
     if(p.n!=active+1)break;
     netWait=Max(0,p.amount);netWaiting=p.sec<0;noBoost=!p.flag;
@@ -227,7 +227,7 @@ public partial class Rivals {
    case "cancel":ExitOnlineRace();break;
    case "finish":
     if(!racing||p.n!=active+1)break;
-    completed=p.mask&63;ExitOnlineRace();rank=Max(1,p.rank);finishTime=p.sec;
+    completed=p.mask&EventMask;ExitOnlineRace();rank=Max(1,p.rank);finishTime=p.sec;
     award=Clamp(RoundToInt(p.amount),0,localGarage?Prize(active,rank,true):1000000);
     validCash+=award;SaveClaim();finished=passed=true;resultNote="";resultTime=6;Cue(rank==1?3:4);break;
   }
@@ -251,7 +251,7 @@ public partial class Rivals {
  void PersistHybrid(){
   if(!online||!localGarage||testing)return;
   offline.garage=CaptureSave().garage;
-  int mask=completed,depot=home,mode=difficulty,sky=weather;
+  long mask=completed;int depot=home,mode=difficulty,sky=weather;
   completed=offline.mask;home=offline.home;difficulty=offline.difficulty;weather=offline.weather;
   online=false;try{Save();}finally{online=true;completed=mask;home=depot;difficulty=mode;weather=sky;}
  }

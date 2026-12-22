@@ -75,7 +75,7 @@ public partial class Rivals {
 #if RR_BOT
  void CheckCoastalQueue(){
   EmptyStreet();PutCar(Ground(XZ(-1113,-795)),Quaternion.Euler(0,189,0)*V.forward);
-  int oldC=civilLimit,oldF=freeLimit,oldProgress=completed;bool oldTraffic=traffic,oldBots=bots;
+  int oldC=civilLimit,oldF=freeLimit;long oldProgress=completed;bool oldTraffic=traffic,oldBots=bots;
   completed=63;civilLimit=200;freeLimit=100;bots=traffic=true;
   for(int k=0;k<500&&rivals.Count<100;k++)SpawnFree();
   for(int k=0;k<700&&commuters.Count<200;k++)SpawnTraffic();

@@ -4,38 +4,23 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals {
- class Meet{
-  public string name;public int route,need;public float seconds;
-  public V[] path;public float[] distance;public int gates;
-  public int Gate(int k)=>RoundToInt((path.Length-1)*k/(float)gates);
-  public float Length=>distance[distance.Length-1];
-  public Meet(string n,int r,int requirements,float deadline=0){name=n;route=r;need=requirements;seconds=deadline;}
- }
- Meet[] meets={
-  new Meet("Porto Lume",0,0),
-  new Meet("Costa Verde",7,1),
-  new Meet("Valle",5,1,82),
-  new Meet("Marina",3,2),
-  new Meet("Alta Via",9,4,174),
-  new Meet("Tramonto",8,8|16)
- };
  V[] garages=new V[4],doors=new V[4],exits=new V[4];
  string[] depots={"Porto","Centro","Riva","Sierra"};
- int completed,active,home,award,nearMeet=-1,nearGarage=-1,marked=-1;
+ long completed;int active,home,award,nearMeet=-1,nearGarage=-1,marked=-1;
  bool passed,mapOpen;string resultNote="";
  GameObject checkpointArch;
  Meet Current=>meets[active];
  V Goal=>Current.path[Current.Gate(Clamp(checkpoint,1,Current.gates))];
- bool Has(int i)=>(completed&(1<<i))!=0;
+ bool Has(int i)=>(completed&Bit(i))!=0;
  bool Open(int i)=>(completed&meets[i].need)==meets[i].need;
  string Need(int i){
   string s="";
-  for(int j=0;j<meets.Length;j++)if(!Has(j)&&(meets[i].need&(1<<j))!=0)s+=(s==""?"":" + ")+meets[j].name;
+  for(int j=0;j<meets.Length;j++)if(!Has(j)&&(meets[i].need&Bit(j))!=0)s+=(s==""?"":" + ")+meets[j].name;
   return T("Після ","After ")+s;
  }
  string FormatMeet(int i){
   var a=meets[i];
-  return a.seconds>0?T("На час ","Time trial ")+Clock(a.seconds):i==0?T("Кільце","Circuit"):T("Спринт","Sprint");
+  return a.seconds>0?T("На час ","Time trial ")+Clock(a.seconds):a.type==Discipline.Lap?T("Кільце","Circuit")+(a.laps>1?" ×"+a.laps:""):a.type==Discipline.Tour?T("Тур","Tour"):T("Спринт","Sprint");
  }
  bool Reserved(V p){
   if(InBore(p,6)||PortAccess(p,.95f))return true;
@@ -82,11 +67,7 @@ public partial class Rivals {
  }
  void Locations(){
   GarageSite(0,1,.026f,-1);GarageSite(1,10,.42f,1);GarageSite(2,7,.51f,-1);GarageSite(3,8,.57f,1);
-  foreach(var m in meets){
-   m.path=routes[m.route].path;if(m.route==3){m.path=(V[])m.path.Clone();System.Array.Reverse(m.path);}m.distance=new float[m.path.Length];
-   for(int i=1;i<m.path.Length;i++)m.distance[i]=m.distance[i-1]+V.Distance(m.path[i],m.path[i-1]);
-   m.gates=m.route==0?25:Max(7,CeilToInt(m.Length/175));
-  }
+  ConfigureCourses();
   BuildMarkers();
   checkpointArch.SetActive(false);
  }
@@ -95,7 +76,7 @@ public partial class Rivals {
   if(racing){
    int k=Current.Gate(checkpoint);
    poles.SetActive(checkpoint!=Current.gates);finishBand.SetActive(checkpoint==Current.gates);
-   finishBand.transform.localScale=new V(routes[Current.route].width/6,1,1);
+   finishBand.transform.localScale=new V(Current.width[k]/6,1,1);
    checkpointArch.transform.SetPositionAndRotation(Goal,Incline(Goal,Current.path[k]-Current.path[k-1]));
   }
  }
@@ -137,7 +118,7 @@ public partial class Rivals {
   passed=success;finished=true;resultTime=6;racing=false;Cue(success&&(rank==1||Current.seconds>0)?3:4);finishTime=elapsed;
   award=Prize(active,rank,success);unbanked+=award;resultNote="";
   if(success){
-   int prev=completed;completed|=1<<active;
+   long prev=completed;completed|=Bit(active);
    for(int i=0;i<meets.Length;i++)if(Open(i)&&(prev&meets[i].need)!=meets[i].need){
     resultNote+=(resultNote==""?T("Відкрито  ","Unlocked  "):" + ")+meets[i].name;if(marked<0)marked=i;
    }
@@ -148,7 +129,7 @@ public partial class Rivals {
  void CheckEvent(){
   if(!racing)return;
   if(Current.seconds>0&&elapsed>Current.seconds){EndEvent(false);return;}
-  if(Flat(loc-Goal).sqrMagnitude<Pow(routes[Current.route].width+1.35f,2)){
+  if(Flat(loc-Goal).sqrMagnitude<Pow(Current.width[Current.Gate(checkpoint)]+1.35f,2)&&!RRGrade.Different(PlaneId(loc,Q.Euler(0,angle,0)*V.forward),PlaneId(Goal,Goal-Current.path[Current.Gate(checkpoint)-1]))){
    PulseGate();
    Record("checkpoint");if(++checkpoint>Current.gates)EndEvent(true);else NextGate();
   }
