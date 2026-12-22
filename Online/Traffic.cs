@@ -131,9 +131,10 @@ sealed partial class Host {
   // Wait for cars already in it to clear the front corners. Following a
   // lead car at its full speed is unsafe until aligned behind it.
   if(!racing&&!b.passing&&!b.trip.bending&&r.pullOutUntil<=r.now&&c.speed<2.5f&&
-     Abs(b.offset-line)>spec.width+1.1f){
+     Abs(b.offset)>b.road.width&&Abs(b.offset-line)>spec.width+1.1f){
    foreach(var o in traffic){
-    if(o.wreck||Abs(o.side-line)>.1f+o.radius||Abs(o.side-line)+.5f>Abs(b.offset-line))continue;
+    if(o.wreck||Abs(o.side-line)>.1f+o.radius||Abs(o.side-line)+.5f>Abs(b.offset-line)||
+       Abs(b.offset-o.side)>o.radius+4)continue;
     float future=o.ahead+Math.Clamp(o.speed-c.speed,-20,14);
     if(Min(o.ahead,future)>o.reach+1.4f||Max(o.ahead,future)< -o.reach-1)continue;
     if(o.speed<.1f&&o.ahead>o.reach+.4f)continue;
