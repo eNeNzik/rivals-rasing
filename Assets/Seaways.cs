@@ -94,10 +94,44 @@ public partial class Rivals{
   void Post(V a,V b,float diameter,int c=0xAEB9BF)=>f.Tube(alloy,c,a,b,diameter*.5f,diameter*.462f,8);
   void Rod(V a,V b,int c=0x383C3E)=>f.Beam(0,c,a,b,.037f,.037f);
   if(kind==skiff){
-   f.Slab(0,0xE4E4DB,0,.867f,-.83f,2.11f,.422f,1.31f);
-   f.Slab(43,0x396079,0,1.26f,.28f,1.94f,.513f,1.35f);
-   f.Slab(0,0x393F43,0,.46f,-3.33f,.738f,.881f,.61f);
-   f.Slab(0,0xC03A23,0,.847f,-3.33f,.748f,.126f,.641f);
+   f.Slab(0,0xB8B9B1,0,.738f,-1.337f,2.102f,.172f,3.2f);
+   f.Slab(0,0xAF7352,0,.837f,-1.339f,1.912f,.043f,3.113f);
+   f.Slab(alloy,0xEDDFCE,0,.893f,1.619f,1.61f,.332f,1.38f);
+   f.Slab(alloy,white,0,.872f,.431f,1.946f,.431f,1.198f);
+   V nose=new V(0,1.22f,2.793f);
+   f.Quad(alloy,0x804F38,new V(-.822f,1.073f,1.277f),nose,new V(.822f,1.073f,1.277f),nose,1,1,0,true);
+   for(int s=-1;s<=1;s+=2){
+    V low=new V(.964f*s,1.051f,.958f),high=new V(.773f*s,1.821f,.177f);
+    V end=new V(.921f*s,1.062f,-.99f);
+    V toe=new V(0,1.092f,1.168f),aim=new V(0,1.839f,.342f);
+    V a=s>0?high:aim,b=s>0?aim:high,c=s>0?low:toe,g=s>0?toe:low;
+    f.Quad(43,0x2E596F,c,a,g,b,1,1);
+    f.Quad(43,0x2E596F,a,b,c,g,1,1);
+    f.Quad(43,0x385366,low,high,end,end,1,1,0,true);
+    f.Quad(43,0x385366,high,low,end,end,1,1,0,true);
+    Rod(low,high);Rod(high,end);Rod(high,aim);Rod(toe,aim);
+    f.Slab(0,0xDFB289,s*.527f,1.017f,-.684f,.673f,.243f,.684f);
+    f.Box(0,white,new V(s*.536f,1.356f,-1.046f),new V(.685f,.867f,.161f),Q.Euler(-13,0,0));
+    f.Slab(alloy,0x7B8C94,s*.53f,1.079f,-.99f,.723f,.056f,.131f);
+    f.Slab(0,0x176DA4,s,1,.415f,.161f,.181f,1.461f);
+    f.Slab(neon,s>0?0x309856:0xE94236,s*.884f,1.145f,1.175f,.125f,.081f,.094f);
+    f.Slab(0,white,s*1.044f,.924f,-1.436f,.147f,.334f,2.475f);
+    for(int k=0;k<3;k++){
+     V p=new V(s*1.129f,.879f,-.06f-k*1.113f);
+     f.Tube(0,white,p-V.up*.41f,p+V.up*.112f,.106f,.116f,10);
+     f.Tube(0,0x275079,p-V.up*.39f,p-V.up*.306f,.113f,.116f,10);
+    }
+    Rod(new V(s*1.054f,1.124f,.85f),new V(s*.639f,1.48f,2.474f),0x97A6AA);
+    Rod(new V(s*.639f,1.48f,2.474f),new V(0,1.51f,3.159f),0x97A6AA);
+    Rod(new V(s*.645f,1.153f,2.47f),new V(s*.639f,1.48f,2.474f),0x97A6AA);
+   }
+   f.Slab(alloy,0x304653,0,1.176f,-.135f,1.629f,.255f,.559f);
+   f.Slab(0,0xC59C7A,0,.999f,-2.417f,1.929f,.317f,.701f);
+   f.Slab(0,0xF0EBE7,0,1.171f,-2.814f,2.067f,.422f,.201f);
+   f.Slab(0,0x89362D,0,1.261f,-2.828f,2.08f,.083f,.217f);
+   f.Tube(alloy,0x323A40,new V(0,-.34f,-3.34f),new V(0,1.25f,-3.47f),.174f,.415f,12);
+   f.Tube(alloy,0xC03A23,new V(0,1.229f,-3.464f),new V(0,1.382f,-3.479f),.421f,.327f,12);
+   f.Tube(0,0x272630,new V(0,1.366f,-3.479f),new V(0,1.407f,-3.48f),.331f,.221f,12);
    return;
   }
   if(kind==sloop){

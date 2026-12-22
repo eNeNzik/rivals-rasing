@@ -86,6 +86,8 @@ Shader "Valdoria/Breakers" {
      float2 st=(p*float2(.348,.173)+float2(t*.031,-t*.043));
      slope+=(tex2D(_MainTex,st+grain*.017).gr-.5)*(.132+.097*_Rain)*nearWeight;
     }
+    float2 motion=p*float2(.92,.364)-t*float2(1.062,.626);
+    slope+=(rrNoise(motion*float2(1.81,2.83)+eddy.xy).rg-.5)*(.106+.038*_Rain)*nearWeight;
     float3 n=normalize(float3(-slope.x,1,-slope.y));
     float3 r=reflect(-v,n);
     float facing=saturate(dot(n,v));
@@ -115,7 +117,7 @@ Shader "Valdoria/Breakers" {
     float foam=saturate(backwash*1.68+streak*exp2(-abs(d)*.061)*1.34);
     foam*=.51+.47*bubbles;
     if(_RRQuality>.5&&dist<490&&d>15)foam=max(foam,wash(p,grain.r+.67*ripple.g-.24)*(.53+.52*bubbles));
-    float fresnel=saturate(.083+edge*.803+.237*rrSq(1-facing));
+    float fresnel=saturate(.078+edge*.752+.148*rrSq(1-facing));
     color=lerp(color,reflectLight,fresnel);
     float glint=pow(saturate(dot(_SunDir.xyz,r)),512-_Rain*231)*exposure;
     color+=_RRSolar.rgb*glint*1.941;
@@ -123,7 +125,9 @@ Shader "Valdoria/Breakers" {
     color+=sparkle;
     color=lerp(color,float3(.961,.991,.988)*light,saturate(foam));
     float opacity=smoothstep(-1.477,3.044,shore)*.43+smoothstep(1.88,24,d)*.639+foam*.877+glint+edge*.189;
-    return float4(rrFog(rrTone(color),v,dist),saturate(opacity));
+    float horizon=max(smoothstep(.674,.938,dist/_ProjectionParams.z),smoothstep(332,1219,dist)*(1-smoothstep(.0001,.014,abs(v.y))));
+    float3 sea=lerp(rrFog(rrTone(color),v,dist),_RRHorizon.rgb,horizon);
+    return float4(sea,saturate(opacity));
    }
    ENDCG
   }

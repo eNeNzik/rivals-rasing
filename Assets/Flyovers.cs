@@ -6,6 +6,7 @@ using UV=UnityEngine.Vector4;
 using static UnityEngine.Mathf;
 public partial class Rivals {
  static float FloorRise(V p){
+  if(Jetty(p,out float deck))return deck-Height(p.x,p.z);
   int k=RRGrade.Near(p.x,p.z);
   if(k<0)return 0;
   var r=RRGrade.Links[k];float x=p.x-r.x;
@@ -20,7 +21,7 @@ public partial class Rivals {
  }
  static V DrivenPoint(V p,V f,float plus=0,int tier=0){
   int k=RRGrade.Near(p.x,p.z);
-  p.y=Height(p.x,p.z)+plus;
+  p.y=(Jetty(p,out float jetty)?jetty:Height(p.x,p.z))+plus;
   if(k>=0&&RRGrade.Floor(p.x,p.z,f.x,f.z,tier)>0)p.y+=RRGrade.Rise(p.x-RRGrade.Links[k].x);
   return p;
  }

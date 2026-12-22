@@ -68,6 +68,7 @@ public partial class Rivals {
   return entry.height;
  }
  float SurfaceHeight(V point){
+  if(Jetty(point,out float deck))return deck;
   float top=PlaneAt(point);
   float cut=landform.Cut(point.x,point.z,out float margin);
   return (margin>BridgeEdge?top-cut:top)+FloorRise(point);

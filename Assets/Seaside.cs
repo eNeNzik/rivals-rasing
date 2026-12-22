@@ -137,7 +137,7 @@ public partial class Rivals {
   string[] colors={"E64A36","0CAEA5","F19F29","3A80B9"};
   for(int i=-35;i<=35;i++){
    float z=i*274+Sin(i*3.71f)*46+24;
-   if(Abs(z-4490)<98||Abs(z-6540)<98||Abs(z+6820)<98)continue;
+   if(HarbourLimit(XZ(-1200,z),77)||Abs(z-4490)<98||Abs(z-6540)<98||Abs(z+6820)<98)continue;
    string color=colors[Abs(i)%4];
    Cabana(XZ(Shore(z)+34,z),90,color);
    for(int j=-3;j<=3;j++){

@@ -27,6 +27,29 @@ public partial class Rivals{
    }
   }
   Debug.Log($"SAILING tracks={count}");
+  foreach(var dock in wharves){
+   int id=System.Array.IndexOf(wharves,dock);
+   float last=0;
+   for(int j=0;j<87;j++){
+    V p=XZ(Lerp(dock.entry,dock.end+4,j/86f),dock.z);
+    Ensure(!OccupiedPlot(p,1.159f)&&!LooseRoad(p),"deck intrusion "+id+" at "+p);
+    if(j>0)Ensure(Abs(last-SurfaceHeight(p))<.181f,"deck slope "+id);
+    last=SurfaceHeight(p);
+   }
+   var spot=XZ(dock.end+9,dock.z);
+   yield return SetScene(spot,V.left,id%2,13);
+   vel=V.left*4;Sim(.02f,0,0,false,false);
+   Ensure(!drowned&&damage==0,"pier above water "+id);
+   FrameAt(new V(dock.entry+18.4f,11,dock.z+9.3f),AtPaving(spot,2.12f),60);
+   ReviewCapture("jetty"+id);
+   FrameAt(new V(dock.end-22,5.8f,dock.z-14),AtPaving(spot,1.22f),55);
+   ReviewCapture("port"+id);
+   float testZ=dock.z+dock.half+4.871f;
+   PutCar(Ground(XZ(Shore(testZ)-9.451f,testZ)),V.left);
+   vel=V.left*12;Sim(.02f,0,0,false,false);
+   Ensure(drowned,"water beyond rail "+id);
+   Repair();wrecked=false;
+  }
   for(int qualityLevel=0;qualityLevel<3;qualityLevel++){
    quality=range=qualityLevel;ApplyGraphics();
    int start=coastRenders;
