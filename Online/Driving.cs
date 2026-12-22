@@ -29,7 +29,7 @@ sealed partial class Host {
    Log($"jump #{p.id} reason={reason} x={x:F1} z={z:F1}");
    if(reason=="correction")a.lastCorrectionLog=Now;
   }
-  a.Send(new(){op="jump",level=a.car.level,k=reason=="grid"?GridStripe(a.car.race):0,epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
+  a.Send(new(){op="jump",tier=a.car.level,k=reason=="grid"?GridStripe(a.car.race):0,epoch=a.epoch,x=x,z=z,yaw=yaw,hp=p.hp,cool=Cool(a),nos=p.nos,home=p.home,
     amount=p.cash,n=p.car,wear=p.wear,text=reason,level=p.level,v=p.paint,race=a.car.race});
  }
  void ResetRoad(Peer a){

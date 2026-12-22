@@ -275,8 +275,8 @@ public partial class Rivals {
   }
   if(p.text=="grid")ShowNetGrid(p);
   if(p.text=="resume"){validCash=localGarage?Clamp(PriorClaim(),0,p.amount):p.amount;unbanked=validCash;}
-  if(p.text=="correction")Reconcile(DrivenPoint(XZ(p.x,p.z),Q.Euler(0,p.yaw,0)*V.forward,.04f,p.level),p.yaw,true);
-  else {var dir=Q.Euler(0,p.yaw,0)*V.forward;PutCar(DrivenPoint(XZ(p.x,p.z),dir,.04f,p.level),dir);}
+  if(p.text=="correction")Reconcile(DrivenPoint(XZ(p.x,p.z),Q.Euler(0,p.yaw,0)*V.forward,.04f,p.tier),p.yaw,true);
+  else {var dir=Q.Euler(0,p.yaw,0)*V.forward;PutCar(DrivenPoint(XZ(p.x,p.z),dir,.04f,p.tier),dir);}
   if(p.text=="resume"||p.text=="grid"&&p.hp>=1)RestoreDents(car,p.wear,true);
   damage=Clamp01(1-p.hp);nitro=Clamp01(p.nos);
   if(p.text=="reset")Notify(T("ПОВЕРНЕННЯ НА ДОРОГУ","BACK ON ROAD"));

@@ -62,7 +62,7 @@ using System;
  public RRVelocity after;
  public const int Protocol=4,Map=3,Content=2;
  public string op,text,name,key,proof,pin,pass,version,code,wear;
- public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather;
+ public int protocol,map,content,id,n,k,v,seq,epoch,mask,gate,rank,home,race,level,weather,tier;
  public float x,z,yaw,speed,hp,nos,sec,cool,amount,contactX,contactZ,impulse,steering,drift;
  public bool flag,shared,savePosition,friends,admin,listed,boost,braking,reverse;
  public double stamp;
