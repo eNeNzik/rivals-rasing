@@ -107,6 +107,8 @@ sealed partial class Host {
    Deadlock(b,cars);
    b.response.service=b.lane;
    SeekService(b,ref b.response.service,ref b.limit);
+   if(!racing&&!civil&&b.origin!=0&&!b.trip.bending&&!b.passing)
+    MergeFromGrid(b,along,ref b.response.service);
    b.planIn=racing?.055f:.10f;
   }
   float goal=b.response.evade>0?b.response.evadeTarget:b.passing?b.avoid:b.response.service;

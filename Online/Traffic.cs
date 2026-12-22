@@ -116,6 +116,23 @@ sealed partial class Host {
  // over a car next to it, and a second returner follows the first.
  // Include the current lane as well as the common target. Testing
  // only the destination lets two cars accelerate into the same gap.
+ // Keep the second column on a parallel heading until an entire car
+ // fits ahead or behind. Braking while steering toward its neighbour
+ // can strand both cars with their front corners touching.
+ void MergeFromGrid(Bot b,V along,ref float aim){
+  if(Abs(b.offset-b.lane)<1.75f||b.response.evade>0||b.backUp>0)return;
+  foreach(var o in traffic){
+   if(o.wreck||o.car.kind!=2||o.car.id>=0||!botsById.TryGetValue(o.car.id,out var other)||
+      other.road!=b.road||other.sign!=b.sign||V.Dot(o.front,along)<.52f||
+      Abs(o.side-b.lane)>=Abs(b.offset-b.lane)-.55f)continue;
+   float later=o.ahead+Math.Clamp((o.speed-b.car.speed)*.6f,-4,6);
+   if(Min(later,o.ahead)>o.reach+1.8f||Max(later,o.ahead)<-o.reach-1.2f)continue;
+   float limit=Max(.5f,b.Breadth-Specs(b.car).width-.16f);
+   aim=Math.Clamp(b.offset,-limit,limit);
+   if(o.ahead>-1.7f)b.limit=Min(b.limit,Max(0,o.speed-3.5f));
+   return;
+  }
+ }
  void MergeSpacing(Bot b,V along){
   var c=b.car;
   if(c.race!=0||b.passing||b.trip.bending||b.backUp>0||b.response.evade>0)return;
@@ -270,6 +287,8 @@ sealed partial class Host {
    return;
   }
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
+  if(racing&&leader!=null&&leader.hp>0&&leader.race==c.race&&speed>2&&
+     (c.speed<12||c.speed-speed<1.3f&&speed>b.speed*.72f))return;
   // A lead car that just started accelerating is still clearing the lane.
   if(!racing&&speed>.35f&&r.react<.85f&&leader!=null&&V.Dot(Dir(leader.yaw),along)>.55f)return;
   bool blockedFace=facing&&leader.speed<.4f&&cross.backUp<=0&&gap<15&&r.react>.23f&&c.speed<4;
@@ -346,7 +365,9 @@ sealed partial class Host {
    if(blockedFace){Try(Math.Clamp(line+side*3.1f,-edge,edge));Try(side*1.4f);}
    if(racing){Try(Math.Clamp(line+side*2.55f,-edge,edge));Try(side*.2f);}
   }
-  if(best==float.MaxValue&&racing){
+  // Use the shoulder for a genuine obstruction, never to overtake
+  // another accelerating row on an otherwise open course.
+  if(best==float.MaxValue&&racing&&(leader==null||leader.hp<=0||leader.race!=c.race||speed<3&&r.react>.55f)){
    Try(b.Breadth+1.6f);Try(-b.Breadth-1.6f);
    Try(b.Breadth+3.6f);Try(-b.Breadth-3.6f);
   }

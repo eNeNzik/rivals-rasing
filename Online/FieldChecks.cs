@@ -22,6 +22,8 @@ sealed partial class Host{
    }
    var pack=ai.ToArray();
    bool[] crossed=new bool[4];
+   int[] nearest=new int[4];
+   float[] approaching={9999,9999,9999,9999};
    V[] prior=new V[4];
    double endTime=path.deadline>0?path.deadline:Max(190,guide.length/14);
    int upper=(int)Ceiling(endTime*tick),step=0;
@@ -37,7 +39,12 @@ sealed partial class Host{
       int gate=path.gates[next[k]];
       V q=Point(path,gate),d=at-prior[k];
       float diff=V.Distance(q,prior[k]+d*Clamp(V.Dot(q-prior[k],d)/Max(.0001f,d.LengthSquared()),0,1));
-      if(diff<path.Breadth(gate)+1.35f)next[k]++;
+      if(diff<approaching[k])approaching[k]=diff;
+      if(diff<path.Breadth(gate)+1.35f){next[k]++;approaching[k]=9999;}
+      else if(b.index>gate+6&&nearest[k]==0&&b.car.race==i){
+       nearest[k]=gate;
+       Console.WriteLine(FormattableString.Invariant($"RING course={i} leg={k} gate={next[k]} diff={approaching[k]:F2} width={path.Breadth(gate):F2} goal={b.avoid:F2} x={at.X:F2} z={at.Y:F2} side={b.offset:F2} v={b.car.speed:F1} passing={b.passing} hp={b.car.hp:F2}"));
+      }
      }
      if(!crossed[k]&&b.car.hp>0&&b.car.race==0&&b.trip.road?.id>=0&&V.Distance(at,Point(path,path.gates[^1]))<12)crossed[k]=true;
     }
@@ -52,7 +59,7 @@ sealed partial class Host{
     else delayed++;
     Console.WriteLine(FormattableString.Invariant($"FIELD_TRACE course={i} difficulty={level} slot={k} gate={next[k]}/{path.gates.Length-1} hp={c.hp:F2} pos={Pos(c)} index={b.index} wanted={b.limit} speed={c.speed:F1} time={step/(double)tick:F1} crossed={crossed[k]}"));
    }
-   events++;if(made>0)released++;
+   peers.Remove(47);events++;if(made>0)released++;
    Console.WriteLine(FormattableString.Invariant($"FIELD n={i} complete={made}/4 rankCount={game.finished} time={step/(double)tick:F1} name={path.title}"));
   }
   NetChecks.Metric("field",new{seed,level,tick,events,released,complete,wrecks,misses,delayed});
