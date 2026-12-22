@@ -117,7 +117,7 @@ public partial class Rivals {
    sendAt+=1f/30;
    if(sendAt<=now)sendAt=now+1f/30;
    SendNet(new RRPacket{op="move",seq=++serialNet,x=loc.x,z=loc.z,yaw=Mathf.Repeat(angle,360),speed=actual,
-    hp=1-damage,nos=nitro,flag=Clearance(loc)<=.45f,steering=steer*24,boost=boost,braking=brakeLevel>.1f,
+    hp=1-damage,nos=nitro,flag=!LooseRoad(loc),steering=steer*24,boost=boost,braking=brakeLevel>.1f,
     reverse=V.Dot(vel,Q.Euler(0,angle,0)*V.forward)<-.1f,drift=Clamp(slide*1.7f,-32,32)});
   }
   if(invitation!=null&&inviteEnd<now){invitation=null;inviteHold=0;}

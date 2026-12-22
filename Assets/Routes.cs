@@ -55,6 +55,15 @@ public partial class Rivals {
   foreach(int id in list){var e=edges[id];if(e.id!=ignore)best=Min(best,e.Margin(p.x-e.a.x,p.z-e.a.z,out _));}
   return best;
  }
+ bool LooseRoad(V p){
+  if(!ways.TryGetValue(Cell(Tile(p.x),Tile(p.z)),out var list))return true;
+  float margin=.45f;
+  foreach(int k in list){
+   var e=edges[k];
+   if(!routes[e.id].gravel&&e.Margin(p.x-e.a.x,p.z-e.a.z,out _)<=margin)return false;
+  }
+  return true;
+ }
  Edge ClosestRoad(V p,out V point){
   V from=p;p.y=0;float best=float.MaxValue;point=p;Edge chosen=default;
   foreach(var e in edges){

@@ -280,7 +280,7 @@ public partial class Rivals : MonoBehaviour {
   float longitudinal=V.Dot(vel,f),lateral=V.Dot(vel,r);
   float speed=Abs(longitudinal);
   impactDelay=Max(0,impactDelay-dt);shake=MoveTowards(shake,0,dt*.69f);
-  bool dirt=Clearance(loc)>.45f;
+  bool dirt=LooseRoad(loc);
   NitroInput(nos&&(!online||!noBoost),gas,longitudinal,dt);
   ChargeBySkill(dt,gas,turn,brake,dirt,f,lateral,speed);
   Tyres(dt,gas,turn,brake,dirt,V.Dot(Up(loc),f),f,r,ref longitudinal,ref lateral);

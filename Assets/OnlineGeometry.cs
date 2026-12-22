@@ -27,12 +27,13 @@ public partial class Rivals {
    racers=Fleet.Select((_,i)=>SpecOf(i)).ToArray(),traffic=civilianNames.Select((name,i)=>SpecOf(civilTypes[i],name)).ToArray(),
    roads=routes.Select(r=>{
     var road=Road(r.path,r.width);
-    road.approach=r.sharedApproach;
+    road.approach=r.sharedApproach;road.gravel=r.gravel;
     road.options=r.choices.Select(t=>new RRTurn{target=t.route,node=junctions.IndexOf(t.gate),enter=t.enter,exit=t.exit}).ToArray();
     return road;
    }).ToArray(),
    courses=meets.Select(m=>{
     var r=Road(m.path,routes[m.route].width);
+    r.loose=m.path.Select(p=>LooseRoad(p)?1:0).ToArray();
     r.title=m.name;r.need=m.need;r.deadline=m.seconds;
     r.gates=Enumerable.Range(0,m.gates+1).Select(m.Gate).ToArray();return r;
    }).ToArray(),

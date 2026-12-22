@@ -363,7 +363,34 @@ sealed partial class Host {
   ai.Clear();impacts.Clear();
   RequireDrive(errors==0,"clear the shoulder in front of a waiting follower");
  }
+ void TwoLevels(){
+  int count=0;
+  foreach(var site in RRGrade.Links){
+   var p=new V(site.x,site.z);
+   var high=new RRCar{kind=1,id=-301,model=0,yaw=90};
+   var low=new RRCar{kind=2,id=-304,model=0,yaw=0};
+   for(int j=-68;j<68;j++){
+    V a=p+V.UnitX*(j*.5f),b=p+V.UnitY*(j*.5f);
+    Place(high,a);Place(low,b);
+    if(high.level!=1||low.level!=-1||Collision(high,low))
+     throw new Exception($"flyover floor pair {site.major}/{site.minor} at {j}");
+    if(WallContact(a,a+V.UnitX*.5f,V.UnitX,Specs(high),out _,out _,high.level)||
+       WallContact(b,b+V.UnitY*.5f,V.UnitY,Specs(low),out _,out _,low.level))
+     throw new Exception($"blocked passage {site.major}/{site.minor} at {j}");
+    count++;
+   }
+   Place(high,p-V.UnitX*18);high.yaw=4;Place(high,p);
+   if(high.level!=1)throw new Exception("Spin must stay on deck");
+   Place(low,p-V.UnitY*22);low.yaw=99;Place(low,p);
+   if(low.level!=-1||Collision(high,low))throw new Exception("Spun-through collision");
+   var edge=p+V.UnitY*site.width;
+   if(!WallContact(edge-V.UnitY,edge+V.UnitY*.47f,V.UnitX,Specs(high),out _,out _,1))
+    throw new Exception("Missing flyover guard");
+  }
+  RequireDrive(count==272,"separate flyovers and lower roads through "+count+" simultaneous passes");
+ }
  internal void RunDriving(){
+  TwoLevels();
   TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();TestReturnFlow();TestStalledShoulder();
  }
 }

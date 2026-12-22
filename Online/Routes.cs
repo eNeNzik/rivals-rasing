@@ -105,12 +105,14 @@ sealed partial class Host {
   if(Abs(error)>50)wanted=Min(wanted,4.1f);
   c.braking=wanted<c.speed-.6f;
   float yaw;V next;
-  if(racing&&Abs(lateral)>b.road.width+.45f){
+  bool unsealed=b.road.gravel||b.road.loose!=null&&b.index>=0&&b.index<b.road.loose.Length&&b.road.loose[b.index]!=0;
+  if(racing&&(Abs(lateral)>b.road.width+.45f||unsealed)){
    next=DirtStep(b,p,dt,goal,wanted,out yaw);
   }else{
    b.skill.dirt=false;
    if(Abs(lateral)>b.road.width)wanted=Min(wanted,b.speed*.58f);
-   c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt*(wanted>c.speed?1-.18f*wear:1));
+   if(unsealed)wanted=Min(wanted,b.speed*.79f);
+   c.speed=TrafficPhysics.AdvanceSpeed(c.speed,wanted,civil,racing,dt*(unsealed?.78f:1)*(wanted>c.speed?1-.18f*wear:1));
 
    float offset=lateral;
    float forward=TrafficPhysics.Steer(ref offset,ref b.laneAngle,goal,c.speed,dt,civil,b.passing,

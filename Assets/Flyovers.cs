@@ -30,16 +30,26 @@ public partial class Rivals {
   if(Abs(p.x-s.x)>19||Abs(p.z-s.z)>14||p.y==0)return false;
   return p.y>Height(p.x,p.z)+4?route==s.minor:route==s.major;
  }
- static void LowerPaint(float x,float z,ref RoadSample s){
+ readonly float[] underOffset=new float[RRGrade.Links.Length];
+ void LowerPaint(float x,float z,ref RoadSample s){
   int k=RRGrade.Near(x,z);if(k<0)return;
   var v=RRGrade.Links[k];
   if(Abs(x-v.x)>RRGrade.Throat+4||Abs(z-v.z)>36)return;
   float n=x-v.x,half=k==0?6.18f:6.24f;
-  s.d=Min(9,Abs(n)-half);s.across=-n;s.width=half;s.along=v.z-z+250;
+  float sign=k==0?1:-1;
+  s.d=Min(9,Abs(n)-half);s.across=sign*n;s.width=half;s.along=underOffset[k]+sign*(z-v.z);
   s.owner=v.minor;s.other=9;
  }
  void AlignRamps(){
   foreach(var site in RRGrade.Links){
+   var lower=routes[site.minor];
+   int key=RRGrade.Near(site.x,site.z);
+   float best=float.MaxValue;
+   for(int k=0;k<lower.path.Length;k++){
+    float dz=lower.path[k].z-site.z;
+    if(Abs(dz)>=best)continue;
+    best=Abs(dz);underOffset[key]=lower.metres[k]-(key==0?dz:-dz);
+   }
    var p=routes[site.major].path;
    for(int i=0;i<p.Length;i++)if(Abs(p[i].x-site.x)<RRGrade.Run)
     p[i].y=Height(p[i].x,p[i].z)+RRGrade.Rise(p[i].x-site.x);

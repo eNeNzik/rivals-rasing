@@ -5,8 +5,9 @@ public partial class Rivals {
  enum Rut { Rubber,Water,Dirt,Mud,Sand,Snow }
  Rut SurfaceRut(V pt,bool loose){
   if(!loose)return weather==3?Rut.Water:Rut.Rubber;
-  if(pt.y>221)return Rut.Snow;
-  if(pt.x<-1135)return Rut.Sand;
+  float alpine=SmoothStep(0,1,(pt.z-4190)/1810)*SmoothStep(0,1,(pt.x-2300)/2640);
+  if(pt.y>333-alpine*46)return Rut.Snow;
+  if(pt.x<-1135||pt.x>7400&&pt.z< -1580&&pt.z> -4710)return Rut.Sand;
   return weather==3?Rut.Mud:Rut.Dirt;
  }
  static Color SkidColor(Rut rut,float a){
@@ -114,7 +115,7 @@ public partial class Rivals {
   if(speed<.47f)return;
   if((g.surfaceTimer-=dt)<=0){
    g.surfaceTimer=.112f;
-   g.looseGround=b.onDirt||Clearance(b.position)>.45f;
+   g.looseGround=b.onDirt||LooseRoad(b.position);
   }
   V f=b.body.forward;
   float slide=Max(InverseLerp(2,16,Abs(b.driftYaw)),InverseLerp(1,8,b.drift.magnitude));

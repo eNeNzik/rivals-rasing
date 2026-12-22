@@ -16,7 +16,7 @@ public partial class Rivals {
    V travel=Flat(c-a);
    if(travel.sqrMagnitude<.000004f||travel.sqrMagnitude>9)continue;
    V side=V.Cross(V.up,travel).normalized;
-   bool dirt=Clearance((a+c)*.5f)>.45f;
+   bool dirt=LooseRoad((a+c)*.5f);
    Stripe(a,c,side,side,dirt,start,end);
   }
  }

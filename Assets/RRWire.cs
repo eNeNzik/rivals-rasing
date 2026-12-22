@@ -6,7 +6,8 @@ using System;
 }
 [Serializable] public class RRPath {
  public RRTurn[] options;
- public bool approach;
+ public bool approach,gravel;
+ public int[] loose;
  public float width,deadline;
  public float[] x,y,z;
  public int[] gates;

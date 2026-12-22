@@ -140,7 +140,7 @@ public partial class Rivals{
   if(b.escapeTime>0||b.roam>=0&&target>limit)limit=Max(limit,Abs(target));
   if(competing)limit=Max(roadWidth-Fleet[b.type].width-.09f,Abs(target));
   float goal=Clamp(target+b.push,-limit,limit);
-  bool dirt=competing&&Clearance(b.position)>.45f;
+  bool dirt=competing&&LooseRoad(b.position);
   float travel=dirt?DirtDrive(b,goal,ref v,dt):SteerLane(b,goal,v,dt);
   b.onDirt=dirt;
   b.push=MoveTowards(b.push,0,dt*1.65f);
