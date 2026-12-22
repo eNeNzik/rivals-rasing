@@ -273,14 +273,14 @@ sealed partial class Host {
    (272,7,-813.81f,536.93f,10.2f,1),(273,7,-809.11f,532,10.6f,.841f),
    (274,7,-810.93f,539.66f,-62.7f,1),(275,7,-805.69f,531.63f,-65.7f,.841f)];
   int errors=0;
-  foreach(int guide in new[]{0,7})foreach(int hz in new[]{10,30,90}){
+  foreach(int body in new[]{0,1,2,3})foreach(int guide in new[]{0,7})foreach(int hz in new[]{10,30,90}){
    ai.Clear();impacts.Clear();
    foreach(var row in captured.Where(u=>u.guide==guide)){
     var road=world.roads[guide];
     var p=new V(row.x,row.z);
     int k=Enumerable.Range(1,road.x.Length-1).MinBy(i=>V.DistanceSquared(Point(road,i),p));
     var bot=new Bot{index=k,road=road,lane=road.width*.49f,speed=22,
-     car=new(){id=-row.id,model=row.id==1?0:(row.id-1)%4,kind=row.id==1?1:2,x=row.x,z=row.z,yaw=row.yaw,hp=row.hp}};
+     car=new(){id=-row.id,model=row.id==1?0:(row.id-1+body)%4,kind=row.id==1?1:2,x=row.x,z=row.z,yaw=row.yaw,hp=row.hp}};
     ai.Add(bot);
     Navigate(bot,p);
     var j=bot.trip;
@@ -305,7 +305,7 @@ sealed partial class Host {
     if(freed==members.Length)break;
    }
    float loss=before-members.Sum(b=>b.car.hp);
-   Console.WriteLine(FormattableString.Invariant($"PAIRED_EXIT guide={guide} hz={hz} freed={freed}/{members.Length} damage={loss:F3} time={ktime/(double)hz:F2}"));
+   Console.WriteLine(FormattableString.Invariant($"PAIRED_EXIT guide={guide} body={body} hz={hz} freed={freed}/{members.Length} damage={loss:F3} time={ktime/(double)hz:F2}"));
    if(freed!=members.Length||loss>.001f){
     foreach(var b in members)DescribeApproach(b,hz,ktime/(double)hz);
     errors++;
