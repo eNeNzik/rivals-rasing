@@ -164,8 +164,8 @@ public partial class Rivals {
   TryLine(edge,false);
   if(best==999&&first<999){
    int node=Current.Gate(b.nextRing);
-   bool closeGate=Current.distance[node]-b.travel<horizon+Max(15,speed*1.1f);
-   for(float outwards=.32f;outwards<=(closeGate?.36f:5);outwards+=.65f){
+   bool closeGate=Current.distance[node]-b.travel<first+Clamp(speed*.82f,17,31);
+   for(float outwards=closeGate?.32f:.95f;outwards<=(closeGate?.36f:5);outwards+=.65f){
     TryLine(width+outwards,true);
     TryLine(-width-outwards,true);
    }

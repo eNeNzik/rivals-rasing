@@ -143,8 +143,8 @@ public partial class Rivals{
   if(competition){
    int node=Current.Gate(b.nextRing);
    float reach=Current.distance[node]-b.travel;
-   if(reach<Max(13,v*1.18f)){
-    float width=Current.width[node]-.1f;
+   if(reach<Clamp(v*.82f,14,31)){
+    float width=Current.width[node]+(b.passing?.39f:-.1f);
     goal=Clamp(goal,-width,width);
    }
   }

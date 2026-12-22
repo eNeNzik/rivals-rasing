@@ -57,16 +57,13 @@ public partial class Rivals {
   GarageSite(12,190,.2626427f,-1);
   home=HomeChoice(home);
   ConfigureCourses();
-  BuildMarkers();
-  checkpointArch.SetActive(false);
  }
  void NextGate(){
   if(!racing)ClearStart();checkpointArch.SetActive(racing);
   if(racing){
    int k=Current.Gate(checkpoint);
-   poles.SetActive(checkpoint!=Current.gates);finishBand.SetActive(checkpoint==Current.gates);
-   finishBand.transform.localScale=new V(Current.width[k]/6,1,1);
    checkpointArch.transform.SetPositionAndRotation(Goal,Incline(Goal,Current.path[k]-Current.path[k-1]));
+   PostMarker();
   }
  }
  void FindSites(){

@@ -18,7 +18,10 @@ public partial class Rivals {
   startingGrid.SetActive(true);
   var p=EventPoint(lineMetres>0?lineMetres:rivals.Count>0?22:4,0,out Q q);
   startingGrid.transform.SetPositionAndRotation(p,q);
-  startingGrid.transform.localScale=new V(Current.width[0]/6,1,1);
+  if(echo)echo.SetActive(false);pulse=0;gateAmount=0;
+#if !RR_BOT
+  startTile.Fit(this,Current.WidthAt(lineMetres>0?lineMetres:4)-.21f,2.03f);
+#endif
   cameraMode=0;boost=false;resetHold=0;
   if(!cinematic||rivals.Count==0)return;
   arrivalTime=Arrival;countdown=0;PullUp(0);
@@ -88,9 +91,16 @@ public partial class Rivals {
  void MarkerMotion(){
   if(!racing){ClearStart();return;}
   if(startingGrid.activeSelf&&elapsed>5)startingGrid.SetActive(false);
+#if !RR_BOT
+  if(startingGrid.activeSelf)startTile.Set(markStamp,Clamp01(5-elapsed));
+  if(checkpoint==Current.gates)finishTile.Set(markStamp,1);
+#endif
   if(checkpoint>=Current.gates)return;
   gateAmount=SmoothStep(0,1,InverseLerp(89,32,Flat(Goal-loc).magnitude));
   mast.localScale=new V(gateAmount,gateAmount,gateAmount);
+#if !RR_BOT
+  circle.Set(markStamp,gateAmount);
+#endif
  }
  void RaceSignals(){
   if(!racing)return;

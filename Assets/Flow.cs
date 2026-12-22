@@ -94,36 +94,9 @@ public partial class Rivals {
    Label(772,p.y-18,56,36,resetCool>0?CeilToInt(resetCool)+" s":BindName(KeyCode.R),18,White,true,M);
   }
  }
- void BuildMarkers(){
-  checkpointArch=new GameObject("Target");poles=new GameObject("Bollards");finishBand=new GameObject("Finish");
-  poles.transform.SetParent(checkpointArch.transform,false);finishBand.transform.SetParent(checkpointArch.transform,false);
-  echo=new GameObject("Checkpoint pulse");echo.SetActive(false);
-  mast=new GameObject("Approach").transform;mast.SetParent(poles.transform,false);
-  Piece(mast,"50FFE2/light",V.up*.99f,new V(.14f,1.98f,.14f),pipe);
-  Piece(mast,"FAFFFF/light",V.up*2,new V(.26f,.22f,.26f),pipe);
-  Piece(mast,"F5FFFE/light",V.up*.18f,new V(.31f,.36f,.31f),pipe);
-  for(int i=0;i<44;i++){
-   float a=i*PI/22;
-   V p=new V(Sin(a)*2.43f,.118f,Cos(a)*2.43f);
-   Piece(poles.transform,"45EFCE/light",p,new V(.36f,.044f,.18f)).localRotation=Q.Euler(0,a*Rad2Deg,0);
-   Piece(echo.transform,"FFF9AC/light",p,new V(.32f,.13f,.13f)).localRotation=Q.Euler(0,a*Rad2Deg,0);
-  }
-  for(int i=0;i<24;i++)for(int j=0;j<4;j++)
-   Piece(finishBand.transform,(i+j)%2==0?"0C1117":"FFFFFF/light",new V(i*.5f-5.75f,.112f,j*.5f-.75f),new V(.502f,.041f,.502f));
-  startingGrid=Instantiate(finishBand);startingGrid.name="Race start";startingGrid.SetActive(false);
- }
- void PulseGate(){
-  pulse=.62f;echo.SetActive(true);echo.transform.SetPositionAndRotation(Goal,checkpointArch.transform.rotation);
-  if(checkpoint<Current.gates)Cue(5,.28f);
- }
  void WorldMotion(){
   if(!driving||!online&&(paused||mapOpen||settings))return;
-  if(pulse>0){
-   pulse=Max(0,pulse-Time.deltaTime);float u=1-pulse/.62f;
-   echo.transform.localScale=new V(1+u*3,1-u,1+u*3);
-   echo.transform.position+=V.up*Time.deltaTime*3.7f;
-   if(pulse<=0)echo.SetActive(false);
-  }
+  AdvanceMarker(Time.deltaTime);
   Countryside();
  }
 }

@@ -92,6 +92,7 @@ public partial class Rivals{
 #if !RR_BOT
   OpenShops();MountShutters();
 #endif
+  BuildMarkers();checkpointArch.SetActive(false);
   foreach(var rt in routes){if(rt.id<35)Furnish(rt);}
   TrafficLights();
   Capital();
