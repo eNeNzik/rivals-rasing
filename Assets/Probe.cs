@@ -218,7 +218,11 @@ public partial class Rivals{
   ResetAt(5);impactDelay=0;Impact(32,Vector3.forward,Vector3.forward,-CarSpec.axle);
   impactDelay=0;Impact(29,Vector3.forward,Vector3.forward,-CarSpec.axle);tipTime=0;yield return Shot("dented");Repair();
   PutCar(Ground(exits[0]),doors[0]-exits[0]);yield return Shot("depot");CheckMap();CheckJunctions();CheckDamage();
-  holding=true;PutCar(Ground(XZ(Shore(170)-9.43f,170)),Vector3.left);vel=Vector3.left*37;Sim(.02f,0,0,false,false);
+  // The port deck spans the former shoreline test. Check both the deck
+  // and open water a few metres farther down the same coastline.
+  holding=true;var harbour=XZ(Shore(170)-10,170);
+  Ensure(Jetty(harbour,out _)&&!Jetty(XZ(Shore(154)-10,154),out _),"port and open water");
+  PutCar(Ground(XZ(Shore(154)-9.43f,154)),Vector3.left);vel=Vector3.left*37;Sim(.02f,0,0,false,false);
   Ensure(drowned&&wrecked,"sea");yield return Shot("drowned");WreckTimer(5);Drive();holding=false;
   int before=completed;float savings=bank;
   Begin(0);countdown=0;unbanked=735;
