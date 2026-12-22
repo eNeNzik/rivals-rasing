@@ -61,6 +61,12 @@ public partial class Rivals {
    Ensure(b.passing,"late arrival setup");
    other=TestDriver(514,true,17,-1);
    for(int j=0;j<520;j++)TrafficFixtureStep();
+   // The interrupted overtake arrives at a red signal. The vehicle must
+   // return to its own queue and then get through the next green.
+   if(civil){
+    Ensure(b.position.x<497&&b.offset>2.5f&&b.roadSpeed<.26f&&b.hp==1&&other.hp==1,"red queue after late arrival "+b.position);
+    for(int j=0;j<565;j++)TrafficFixtureStep();
+   }
    Ensure(b.hp==1&&other.hp==1&&b.position.x>510&&other.position.x<455&&damage==0,"late arrival "+civil+" "+b.position+" "+other.position);
   }
   Record("passing_pass","civilian and racer: blind curve, full stop, reentry and late arrival");

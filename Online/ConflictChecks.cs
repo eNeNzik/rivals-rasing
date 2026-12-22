@@ -412,7 +412,10 @@ sealed partial class Host {
    }
    RequireDrive(max<508.18f&&max>501.2f&&b.car.speed<.25f,$"red light hz={hz} x={max} speed={b.car.speed}");
    for(int i=0;i<7*hz;i++)Tick(1f/hz,start+7+(i+1d)/hz);
-   RequireDrive(V.Distance(p,Pos(b.car))>62&&b.car.hp==.51f,$"green departure hz={hz} p={Pos(b.car)}");
+   // A turn into either cross street is a departure as well. Require the
+   // rear to clear the entire crossing on the actual outbound heading.
+   var outlet=Pos(b.car)-street.At(gate.enter,1,out _,out _);
+   RequireDrive(V.Dot(outlet,Dir(b.car.yaw))>16&&b.car.hp==.51f,$"green departure hz={hz} p={Pos(b.car)}");
   }
   ai.Clear();
  }
