@@ -15,8 +15,8 @@ Shader "Valdoria/Glazing" {
  #include "UnityCG.cginc"
  #include "../ValdoriaLight.cginc"
  float4 _Condition,_Hit,_Blade;
- struct In { float4 p:SV_POSITION;float3 world:TEXCOORD0;float3 norm:TEXCOORD1;float3 local:TEXCOORD2;};
- In vert(appdata_base v){In i;i.p=UnityObjectToClipPos(v.vertex);i.world=mul(unity_ObjectToWorld,v.vertex).xyz;i.norm=UnityObjectToWorldNormal(v.normal);i.local=v.vertex.xyz;return i;}
+ struct In { float4 p:SV_POSITION;float3 world:TEXCOORD0;float3 norm:TEXCOORD1;float3 local:TEXCOORD2;float clearLens:TEXCOORD3;};
+ In vert(appdata_base v){In i;i.p=UnityObjectToClipPos(v.vertex);i.world=mul(unity_ObjectToWorld,v.vertex).xyz;i.norm=UnityObjectToWorldNormal(v.normal);i.local=v.vertex.xyz;i.clearLens=1-step(.5,v.texcoord.y);return i;}
  float wedge(float2 p,float b){
   float span=length(p);
   float ang=atan2(p.y,p.x);
@@ -51,6 +51,7 @@ Shader "Valdoria/Glazing" {
   float3 shade=lerp(float3(.025,.058,.082)*_RRSkyLight.rgb,env,.267+.695*f);
   float a=inside?.084+.31*f:.484+.474*f;
   if(inside)shade=env*.164;
+  a=lerp(a,.092+.351*f,i.clearLens);
   if(_Condition.z>.046){
    float3 d=p-_Hit.xyz;
    float2 q=lerp(float2(d.x,d.y-d.z*.24),float2(d.z,d.y),side);

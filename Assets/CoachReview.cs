@@ -85,6 +85,8 @@ public partial class Rivals {
    var g=car.rig;
    string name=Fleet[i].asset;
    Debug.Log($"RR_COACH {name} eye={g.fit.eye} shellScale={g.panels.transform.localScale} shellSize={g.panels.bounds.size} rotation={g.panels.transform.localRotation.eulerAngles} radius={g.fit.radius}");
+   Ensure(g.helmet&&g.driver&&g.helmet.parent==g.driver&&!g.helmet.gameObject.activeInHierarchy,"parked driver "+name);
+   Ensure(g.helmet.GetComponent<MeshFilter>().sharedMesh.vertexCount>300,"helmet mesh "+name);
    Ensure(car.wheels.Count==4&&g.left&&g.right&&g.steering,"rig "+name);
    Ensure(Abs(g.fit.eye.x-g.steering.localPosition.x)<.002f,"steering side "+name);
    Ensure(g.fit.eye.y>0&&g.fit.eye.y<car.roofHeight,"headroom "+name);
@@ -97,7 +99,8 @@ public partial class Rivals {
    Drive();EmptyStreet();
    yield return SetScene(road[1],Forward(1),0,3);
    cameraMode=1;yield return null;
-   for(int angle=-24;angle<=24;angle+=8){
+   Ensure(!g.helmet.gameObject.activeInHierarchy,"helmet in cockpit "+name);
+   for(int angle=-32;angle<=32;angle+=2){
     car.Show(car.position,rideRotation,0,angle,.016f);
     foreach(var arm in g.hands)Ensure(arm.Fitted(g.steering),"arm reach "+name);
     if(angle==16&&i==0)ReviewCapture(name+"-turn");
@@ -105,6 +108,12 @@ public partial class Rivals {
    car.Show(car.position,rideRotation,0,0,0);
    ReviewCapture(name+"-seat");
    cameraMode=0;yield return null;Walkaround(car,"sun"+name,true);
+   Ensure(g.helmet.gameObject.activeInHierarchy,"driver outside cockpit "+name);
+   var eye=g.fit.eye;
+   var rot=g.frame.rotation*Q.Inverse(car.correction);
+   V Seat(V local)=>g.frame.position+rot*(eye+local);
+   FrameAt(Seat(new V(.521f,.013f,.33f)),Seat(-V.up*.094f),54);
+   ReviewCapture(name+"-pilot");
    if(i==0||i==11){
     weather=3;LightSetup();cameraMode=1;yield return null;
     g.phase=.25f;g.Wipe(true,0,20);
@@ -119,6 +128,13 @@ public partial class Rivals {
    b.Show(V.zero,Q.identity,0,0,0);b.detail.ForceLOD(0);
    yield return null;
    Walkaround(b,civilianNames[i]);
+   Ensure(b.rig.driver&&b.rig.driver.gameObject.activeInHierarchy&&!b.rig.helmet,"civilian "+i);
+   if(i<4||i==11||i==17){
+    var g=b.rig;var rot=g.frame.rotation*Q.Inverse(b.correction);
+    var eye=g.frame.position+rot*g.fit.eye;
+    FrameAt(eye+rot*new V(.492f,.048f,.327f),eye-V.up*.08f,55);
+    ReviewCapture(civilianNames[i]+"-pilot");
+   }
    if(i==0||i==2||i==11){
     for(int n=1;n<=2;n++){
      b.detail.ForceLOD(n);yield return null;
@@ -142,7 +158,7 @@ public partial class Rivals {
     Ensure(V.Angle(g.brakes[j].right,t.right)<.1f,"caliper "+i);
    }
   }
-  Debug.Log("RR_COACH_PASS chassis=32 seat=12 plates=24");
+  Debug.Log("RR_COACH_PASS chassis=32 seat=12 plates=24 hands=792 helmets=12 commuters=20");
  }
 }
 #endif

@@ -64,7 +64,7 @@ public static class Release {
    }
    foreach(var spec in Rivals.Fleet){string id=spec.asset;
     var importer=(ModelImporter)AssetImporter.GetAtPath("Assets/Resources/"+id+".fbx"); if(!importer.isReadable){importer.isReadable=true; importer.SaveAndReimport();} var m=Resources.Load<GameObject>(id);
-    if(!m || !CheckParts(m))throw new System.Exception("Missing model "+id);
+    if(!m || !CheckParts(m)||!m.transform.Find("Helmet")||!m.transform.Find("GripR")||!m.transform.Find("GripL"))throw new System.Exception("Missing model "+id);
     foreach(var t in m.GetComponentsInChildren<MeshRenderer>()) Debug.Log("MODEL "+id+" "+t.name+" "+t.bounds.size+" "+t.transform.localPosition);
    }
    var path="Assets/Valdoria.unity";

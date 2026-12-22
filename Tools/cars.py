@@ -685,7 +685,7 @@ class Coach:
                     else:m.sweep(TINT,[self.S(k,pos+t,z+.16*t,.006) for t in [-.078,.076]],.009,5,cap=True)
                 y2=end-.037 if self.twoDoor else self.ax-self.R-.093
                 m.sweep(LINE,[self.S(k,y,self.base+.095,.003) for y in lin(foot+.132,y2,23)],.0031,4)
-                for sy in sides:
+                for sy in (() if self.name=='Huracan' else sides):
                     y=(self.ax+.11)*sy
                     m.sweep(LINE,[self.wing(k,y,t)+Z*.0027 for t in unit(7)]+[self.D(y+t*sy*.08,k*(1-.12*t))+Z*.0027 for t in unit(4)[1:]],.0027,4)
                 if k==1:
@@ -708,7 +708,7 @@ class Coach:
             if not self.far:
                 anchor=self.pane(k,self.start+.293,.159)
                 pos=anchor+V((.198*k,.045,.042 if self.tall else .056))
-                if self.name=='Huracan':pos=V((.999*k,anchor.y+.177,anchor.z+.051))
+                if self.name=='Huracan':pos=V((1.003*k,anchor.y+.177,anchor.z+.051))
                 mirror=self.part('MirrorL' if k>0 else 'MirrorR',anchor)
                 size=V((.238,.155,.128)) if not self.tall else V((.253,.163,.218))
                 if self.name=='Huracan':size=V((.23,.153,.099))
@@ -887,7 +887,7 @@ class Coach:
                         line(LENS,mirrored([(.661,.359),(.883,.385)],s),.012,.022)
                         if self.fine:
                             for x in [.18,.323,.461]:
-                                m.box(AERO,F(s*x,.066,.019),(.019,.221,.118),.004,Q(X,.132))
+                                m.box(AERO,F(s*x,.066,.019)-Y*(.0717 if self.name=='Huracan' else 0),(.019,.221,.118),.004,Q(X,.132))
                             for x in [.541,.802]:
                                 m.spindle(EDGE,F(s*x,.434,.005),Y,[(0,.012),(.004,.012)],12,close=True)
                     if self.name!='Electric' and (s<0 or not self.civil):
@@ -1255,14 +1255,26 @@ class Coach:
                             if branch:span*=.677-.181*smooth((u-.182)/.313)
                             d=(.596+.416*smooth((u-.122)/.84))*h
                             if self.name in ('Huracan','M4','GR86'):d+=.009*sin(pi*u)
+                            if self.name=='Huracan':
+                                span*=.774
+                                t=a+.066*(u-.28)*k+angle*smooth((u-.403)/.67)
+                                d-=.011*sin(pi*u)
                             ring=[pt(t+p*span,u*rm,d-z) for p,z in [(-1,.024),(-1,.004),(-.804,0),(.804,0),(1,.005),(1,.024)]]
                             rings.append(ring)
                         w.grid(RIM,rings,loop=True,flat=True,flip=k>0)
                         if self.fine:
                             w.sweep(BRIGHT,[r[2]+axis*.001 for r in rings[1:]],.0011,3)
-                            if self.name in ('Golf','M4','R8'):w.sweep(EDGE,[lerp(r[2],r[3],.5)+axis*.001 for r in rings[1:]],.0031,4)
+                            if self.name in ('Golf','M4','R8','Huracan'):w.sweep(EDGE,[lerp(r[2],r[3],.5)+axis*.001 for r in rings[1:]],.0031,4)
                 lathe(RIM,[(h*.54,.061),(h*.646,.055),(h*.676,.051)],n(28,8,6),True)
                 lathe(TINT,[(h*.676,.031),(h*.693,.031)],n(25,8,5),True)
+                if self.hi and self.name=='Huracan':
+                    lathe(SATIN,[(h*.69,.032),(h*.708,.03),(h*.708,.028)],24)
+                    for q in [0,2*pi/3,4*pi/3]:
+                        w.sweep(BRIGHT,[pt(q,.001,h*.701),pt(q,.019,h*.706)],.0026,5)
+                    for j in range(5):
+                        q=j*tau/5
+                        at=pt(q,.043,h*.682)
+                        w.spindle(STEEL,at,axis,[(.001,.007),(.006,.007)],6,close=True)
                 if self.hi:
                     for j in range(5):
                         p=pt(j*tau/5,.043,h*.68)
@@ -1333,13 +1345,13 @@ class Coach:
             for mat,lo,hi in ((PULSE,0,.013),(GRAPHITE,.016,.023)):
                 m.grid(mat,[[shell(k*t,-.088+u+.116*smooth((t-.6)/2.303),.0052)
                           for t in lin(.58,pi,26)] for u in [lo,hi]],k*X)
-            for mat,a,b in [(GRAPHITE,.335,.637),(PULSE,.626,.789)]:
-                m.grid(mat,[[shell(k*lerp(a,b,t),z,.0021) for t in unit(4)]
-                             for z in lin(.082,.16,12)],Z-Y)
+            for mat,a,b in [(GRAPHITE,.335,.637),(PULSE,.65,.824)]:
+                m.grid(mat,[[shell(k*lerp(a,b,t),z,.004) for t in unit(4)]
+                             for z in [.082,.093,.1,.112,.126,.136,.145,.152,.156]],Z-Y)
             m.grid(GRAPHITE,[[shell(k*(t+u),z,d) for u in (-.117,.117)] for t,z,d in [
                     (.48,.089,.005),(.482,.093,.012),(.555,.111,.01),(.688,.13,.003)]],Z-Y)
             m.sweep(LINE,[shell(k*t,.091,.011) for t in lin(.386,.589,7)],.003,5)
-            band(PULSE,k*1.515,k*3.141,lambda t:.064-.044*cos(t),lambda t:.072-.047*cos(t),.004,17)
+            band(PULSE,min(k*1.515,k*pi),max(k*1.515,k*pi),lambda t:.064-.044*cos(t),lambda t:.072-.047*cos(t),.004,17)
         m.grid(GRAPHITE,[[shell(t,z,d) for t in lin(-.092,.092,6)] for z,d in [(-.1,.002),(-.076,.004),(-.065,.003)]],-Y)
         m.grid(PULSE,[[shell(t,z,.005) for t in lin(-.223,.223,6)] for z in [.102,.109]],-Y)
 
@@ -1398,8 +1410,8 @@ class Coach:
                 actor.box(GRAPHITE,loc+V((dz*k*.205,-.012,dz)),(.069,.013,.007),.002,Q(Y,k*.205))
             for j in range(3):
                 actor.box(IVORY,strap[5]+V((.003*k*j,-.008,.009*j)),(.031,.002,.004),0,Q(Y,k*.225))
-            actor.sweep(PULSE,[c+V((k*x,y,z)) for x,y,z in [(.068,-.097,.168),(.153,-.093,.157),
-                                    (.193,-.057,.143),(.205,-.02,.129)]],.0052,5)
+            actor.sweep(EDGE,[c+V((k*x,y,z)) for x,y,z in [(.14,-.078,.164),(.171,-.065,.158),
+                                    (.184,-.046,.139),(.196,-.025,.123)]],.0052,5)
             actor.ellipse(SUEDE,knee-Y*.013+Z*.05,(.125,.151,.065),10,6)
             actor.sweep(SADDLE,[leg+X*k*.081,knee+X*k*.074,ankle+X*k*.051],.0034,5)
             actor.ellipse(GRAPHITE,ankle-Y*.039,(.12,.197,.107),10,6,Q(X,-.34))
@@ -1481,6 +1493,69 @@ class Coach:
         actor.sweep(GRAPHITE,[c+V((x,y,z)) for x,y,z in [(.248,.108,.243),(.137,-.087,.18),(.071,-.141,.118),
                              (-.041,-.144,-.054),(-.152,-.128,-.187)]],(.007,.026),6,axis=X)
 
+    def interiorTrim(self,steering,sw,tilt,circle,m,p,dash,cushion,seat):
+        # Raised switch bezels, seam at ten/two and a stitched horn pad.
+        def W(x,y,z):return sw+tilt@V((x,y,z))
+        material=CARBON if self.super else SUEDE
+        for k in sides:
+            for t in [.156,.163]:
+                steering.sweep(SADDLE,[circle(k*a,t)+tilt@Y*.011 for a in lin(.112,2.899,35)],.001,4)
+            press=W(.095*k,.031,.004)
+            steering.box(material,press,(.059,.019,.04),.008,tilt)
+            for j in range(3):
+                x=(.079+j*.016)*k
+                steering.box(GRAPHITE,W(x,.041,.005),(.014,.009,.03),.002,tilt)
+                for r in range(1 if j!=1 else 3):
+                    steering.box(DIAL,W(x,.046,.001+.004*r),(.008,.001,.0014),0,tilt)
+            steering.sweep(SATIN,[W(x*k,y,z) for x,y,z in [(.049,.03,-.012),(.059,.026,-.042),
+                                 (.027,.022,-.112),(.018,.02,-.124)]],.0037,5)
+            steering.sweep(EDGE,[W(x*k,.045,z) for x,z in [(0,.053),(.039,.044),(.054,.023),(.05,-.02),(.023,-.044),(0,-.047)]],.0022,5)
+            # Indicator and washer stalks fixed to the column behind the rim.
+            m.sweep(GRAPHITE,[sw+V((x*k,y,z)) for x,y,z in [(.021,-.071,.002),(.113,-.085,.019),
+                      (.148,-.086,.031),(.195,-.092,.044)]],[.011,.009,.014,.013],8,cap=True)
+            for x in (.154,.181):m.spindle(EDGE,sw+V((x*k,-.089,.036)),X*k,[(0,.015),(.004,.015)],8)
+            # Surrounds and aluminium thumb wheels on the climate vents.
+            hub=p(k*self.w*.675,.636,dash-.122)
+            points=bevel([(-.092,0),(-.073,.036),(.073,.036),(.092,0),(.074,-.036),(-.074,-.036)],.19,1)
+            m.sweep(BRIGHT,[hub+V((q.x,0,q.y)) for q in points],.0021,5,True)
+            m.box(STEEL,hub,(.049,.009,.011),.002)
+            m.box(SATIN,hub+Y*.006,(.036,.004,.004))
+            m.sweep(SADDLE,[p(k*x,.553,dash+.027*cos(x*4)-.04) for x in lin(.159,self.w*.801,17)],.0018,4)
+            m.sweep(EDGE,[p(k*x,.56,dash+.027*cos(x*4)-.044) for x in lin(.159,self.w*.801,19)],.003,4)
+            for x in [.159,.188]:
+                m.sweep(CARBON,[p(k*x,.61,dash-.116),p(k*x,.667,dash-.172),p(k*x*.694,.785,dash-.285)],.012,6)
+            # One-piece bucket different from the standard head restraints.
+            at=V((k*self.w*.386,seat+(.316 if self.super or self.name in ("GR86","Z370","Mustang") else .26),min(self.roof-.164,cushion+.603)))
+            if self.super or self.name in ('GR86','Z370','Mustang'):
+                m.grid(material,[[at+V((u*w,y+.057*u*u,z)) for u in lin(-1,1,14)]
+                        for w,y,z in [(.239,-.093,-.336),(.198,-.11,-.133),(.143,-.083,-.066),
+                                     (.126,-.061,.087),(.104,-.019,.115),(.104,.047,.094),
+                                     (.14,.076,.022),(.213,.062,-.171),(.253,.044,-.32)]],-Y)
+                m.ellipse(LEATHER,at+V((0,-.056,.008)),(.22,.089,.178),19,11,Q(X,-.172))
+                for s in sides:
+                    m.sweep(PULSE,[at+V((x*s,y,z)) for x,y,z in [(.186,-.078,-.23),(.171,-.063,-.124),
+                              (.144,-.038,-.053),(.115,-.029,.084),(.088,-.029,.109),(.0,-.025,.115)]],.0032,5)
+                    m.box(GRAPHITE,at+V((.139*s,-.079,-.138)),(.059,.067,.049),.01)
+            else:
+                m.sweep(SADDLE,[at+V((t*.103,-.043,.071-.009*t*t)) for t in lin(-1,1,11)],.0016,4)
+            # Flush door pulls and window rockers.
+            for i in range(2):
+                hub=V((k*self.w*.734,seat-.184+i*.061,self.h-.289))
+                m.box(GRAPHITE,hub,(.046,.049,.017),.003)
+                m.box(SATIN,hub+Z*.009,(.029,.027,.004))
+        steering.spindle(GRAPHITE,sw,tilt@Y,[(.045,.02),(.046,.019)],18,close=True)
+        steering.sweep(BRIGHT,[W(-.011,.049,.005),W(0,.049,-.008),W(.011,.049,.005)],.0017,5)
+        for j in range(-3,4):
+            at=p(j*.034,.67,dash-.172)
+            m.box(GRAPHITE,at,(.032,.091,.041),.005,Q(X,-.27))
+            m.box(PULSE if not j else BRIGHT,at+V((0,.047,-.002)),(.019,.013,.005))
+            m.box(DIAL,at+V((0,.046,.01)),(.011,.003,.002))
+        if self.super:
+            at=p(0,.867,dash-.261)
+            m.box(CARBON,at,(.232,.321,.076),.016,Q(X,-.277))
+            m.box(BELT,at+Z*.062,(.063,.095,.024),.009,Q(X,-.277))
+            m.sweep(SATIN,[at+V((x,-.055,.073)) for x in [-.034,.034]],.005,7,cap=True)
+
     def inside(self):
         m=self.shell;cw=self.w
         high=self.roof;h=self.h;y0=self.start
@@ -1557,7 +1632,7 @@ class Coach:
                 m.sweep(STEEL,[back+X*(j*.068),V((x+j*.068,seat+.273,neck))],.0087,6)
                 if self.fine:
                     m.sweep(SEAT,[back+lean@V((j*.149,-.099,z)) for z in lin(-.177,.168,8)],.003,5)
-            m.box(LEATHER,(x,seat+.283,neck),(.27,.158,.194),.041,lean)
+            if not (self.fine and (self.super or self.name in ('GR86','Z370','Mustang'))):m.box(LEATHER,(x,seat+.283,neck),(.27,.158,.194),.041,lean)
             m.sweep(CAB,[V((k*cw*.81,seat+.251,h)),back+V((k*.165,-.123,.137)),back+V((k*.189,-.141,-.211))],.021,4)
             m.box(CAB,(k*cw*(.812 if self.name=='Huracan' else .841),seat-.094,h-.276),(.088,1.183,.456),.028)
             m.box(SUEDE,(k*cw*.789,seat-.094,h-.235),(.052,.78,.186),.024)
@@ -1569,8 +1644,9 @@ class Coach:
                 m.box(LEATHER,(x,seat+.837,cushion),(.664,.413,.18),.06)
                 m.box(LEATHER,(x,seat+.992,cushion+.256),(.613,.139,.494),.038,lean)
                 m.box(LEATHER,(x,seat+1.049,min(h,cushion+.546)),(.227,.122,.136),.031,lean)
-        m.spindle(CHROME,V((0,seat-.414,cushion)),Z,[(0,.023),(.173,.018)],12,close=True)
-        m.ellipse(CAB,(0,seat-.414,cushion+.155),(.063,.066,.082),12,5)
+        if self.fine:self.interiorTrim(steering,sw,tilt,circle,m,p,dash,cushion,seat)
+        if not self.super:m.spindle(CHROME,V((0,seat-.414,cushion)),Z,[(0,.023),(.173,.018)],12,close=True)
+        if not self.super:m.ellipse(CAB,(0,seat-.414,cushion+.155),(.063,.066,.082),12,5)
         p=self.D(lerp(self.start,self.peak,.882),0)
         m.sweep(CAB,[p,p+V((0,.064,-.064))],.009,6)
         m.box(CAB,p+V((0,.088,-.064)),(.237,.041,.069),.009)
@@ -1629,6 +1705,7 @@ class Evo(Coach):
         fade=smooth((-y-1.724)/(self.a-1.724))
         u=min(1.035,abs(x)/self.width(y))
         tip=.048*(sqrt(u*u+.001)-.03162)+.089*u*u+.096*u**6
+        tip+=.058*u**5*smooth((.367-z)/.245)
         tip+=.049*smooth((z-.336)/.155)+.004*smooth((.225-z)/.097)
         return V((x*(1-.027*fade*u**8),y+tip*fade,z))
     def D(self,y,u):
@@ -1762,7 +1839,7 @@ class Evo(Coach):
                 m.sweep(mat,path,r,n(7,4,3),cap=True)
             def lens(material,depth,start,stop):
                 m.grid(material,[[H(t,u,depth+.003*sin(pi*t)*sin(pi*u)) for u in lin(start,stop,n(10,5,2))]
-                                for t in lin(.016,.987,n(15,7,3))],Z-Y)
+                                for t in lin(.016,.987,n(15,7,3))],Z-Y,shade=(lambda i,j:.25) if material==GLASS else None)
             lens(TINT,.006,0,1)
             loop=[H(t,0,.008) for t in unit(n(14,6,2))[:-1]]+[H(1,v,.008) for v in unit(n(8,3,2))[:-1]]+[
                 H(1-t,1,.008) for t in unit(n(14,6,2))[:-1]]+[H(0,1-v,.008) for v in unit(n(8,3,2))[:-1]]
