@@ -170,9 +170,10 @@ sealed partial class Host {
  }
  void TestPinnedLamp(){
   var road=TestStreet();
-  foreach(int kind in new[]{1,2}){
+  foreach(bool passing in new[]{false,true})foreach(int kind in new[]{1,2}){
    ai.Clear();
-   var b=TestDriver(road,kind,20,2.55f,0,0);
+   var b=TestDriver(road,kind,20,passing?-2.55f:2.55f,0,0);
+   if(passing){b.passing=true;b.avoid=-2.55f;b.clear=12;}
    var others=Collect();
    var part=new RRPoint{id=int.MaxValue,kind="lamp",x=14995,z=15023.5f};
    Topple(part,V.UnitX,8,new RRCar{id=-15},-2);
@@ -183,7 +184,7 @@ sealed partial class Host {
     if(i==120)RequireDrive(b.car.z<15020.3f,"no instant pole push class "+kind);
    }
    float disp=V.Distance(initial,shaft.centre);
-   RequireDrive(kind==1?disp<.01f:disp>.2f&&b.car.z>15030,$"boxed pole class {kind} shift={disp:F2} z={b.car.z}");
+   RequireDrive(kind==1?disp<.01f:disp>.2f&&b.car.z>15030,$"boxed pole class {kind} passing={passing} shift={disp:F2} z={b.car.z}");
    broken.Remove(part.id);movingParts.Remove(shaft);debrisCells[shaft.cell].Remove(shaft);changes.Remove(shaft);
   }
   ai.Clear();

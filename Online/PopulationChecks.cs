@@ -85,6 +85,50 @@ sealed partial class Host {
   if(failed!=0)throw new Exception("Cars stuck after withdrawal "+failed);
   Console.WriteLine("RELEASE_PASS");
  }
+ // A queue can fill the default grid after multiple withdrawals on Costa
+ // Verde. Find two real free slots before the first gate or decline safely.
+ public void TestObstructedStart(){
+  var path=world.courses[1];var street=streets[path];
+  using var first=new Link();using var second=new Link();
+  Peer Player(int id,Link link){
+   var a=peers[id]=new Peer{p=new(){id=id,mask=7},link=link,driving=true,car=new(){id=id}};
+   Place(a.car,Point(path,0));return a;
+  }
+  var a=Player(91,first);var b=Player(92,second);
+  try{
+   foreach(bool all in new[]{true,false}){
+    ai.Clear();games.Clear();available.Clear();
+    a.car.race=b.car.race=0;
+    float end=all?street.distance[path.gates[1]]:GridMetres(path,0);
+    for(float s=0;s<=end+.01f;s+=RowSpacing){
+     var centre=street.At(s,1,out var f,out _);
+     foreach(int side in new[]{-1,1}){
+      V p=centre+Right(f)*(side*2.2f);
+      ai.Add(new Bot{car=new(){kind=3,id=--serial,hp=0,x=p.X,z=p.Y,yaw=Yaw(f)}});
+     }
+    }
+    var previous=ai.Select(q=>Pos(q.car)).ToArray();
+    Create(a,2);
+    if(all){
+     RequireDrive(!games.ContainsKey(2)&&a.car.race==0&&!b.invited.Contains(2),"no space before first gate");
+     continue;
+    }
+    RequireDrive(a.car.race==2&&b.invited.Contains(2),"new start beyond occupied rows");
+    int stripe=GridStripe(2);
+    Join(b,2);
+    bool ok=stripe==GridStripe(2)&&stripe*.1f>GridMetres(path,0)+4&&
+     stripe*.1f<street.distance[path.gates[1]]-8&&b.car.race==2;
+    foreach(var u in new[]{a,b}){
+     var c=u.car;
+     ok&=Vacant(c,Pos(c),Dir(c.yaw),.71f)&&u.gate==1&&
+      V.Distance(Pos(c),street.At(stripe*.1f-3.5f,1,out _,out _))<2.5f;
+    }
+    RequireDrive(ok&&previous.SequenceEqual(ai.Select(q=>Pos(q.car))),"both cars at same stripe, no moved wrecks");
+   }
+  }finally{
+   ai.Clear();games.Clear();available.Clear();peers.Remove(91);peers.Remove(92);
+  }
+ }
  public void PopulationCheck(int seed){
   int overlaps=0,inside=0,bad=0,vehicles=0;
   for(int i=0;i<48;i++){
@@ -139,6 +183,7 @@ static partial class NetChecks{
   Sandbox("Population");
   using var h=new Host(new Options{bind="127.0.0.1",port=0,civilians=200,racers=100});
   h.PopulationCheck(Argument(args,"--seed",93615,0,int.MaxValue-50));
+  h.TestObstructedStart();
   h.TurnoverCheck();
   h.ReleaseGrid(Argument(args,"--tick",30,10,90));
   Console.WriteLine("POPULATION_PASS");
