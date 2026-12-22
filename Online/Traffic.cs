@@ -138,7 +138,9 @@ sealed partial class Host {
   // the nose, too close even to steer away. After trying to pass,
   // a free-roaming racer can gently displace it. Continue checking
   // the full lane for walls, vehicles and wrecks during that crawl.
-  if(!civil&&!racing&&r.leader==int.MinValue&&r.stopped>2.6f+r.cautious&&!b.passing)
+  // A pole may fall across a lane that was clear when we committed.
+  // Keep the reservation and wait longer before moving it in a pass.
+  if(!civil&&!racing&&r.leader==int.MinValue&&r.stopped>(b.passing?3.45f:2.6f)+r.cautious)
    r.looseUntil=r.now+3.7;
   bool crawl=!civil&&!racing&&r.looseUntil>r.now;
   for(float s=2;s<Min(gap,Min(75,range));s+=2.2f){

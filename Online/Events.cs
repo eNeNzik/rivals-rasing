@@ -3,6 +3,7 @@ using static System.Math;
 sealed partial class Host {
  sealed class Race {
   public int id,finished;
+  public float gridShift;
   public RaceRules rules;
   public double close,start;
   public bool sealedGrid;
@@ -17,8 +18,10 @@ sealed partial class Host {
   if(!opts.enabled||games.ContainsKey(id)||available.GetValueOrDefault(id)>Now){a.Tell("EVENT BUSY");return;}
   if(Vdist(a,Point(path,0))>27||a.car.speed>2||(Mask(a)&path.need)!=path.need){a.Tell("EVENT LOCKED / STOP AT START");return;}
   var game=games[id]=new(){id=id,close=Now+opts.invitationTime,start=Now+opts.invitationTime+opts.startCountdown,rules=opts};
+  game.gridShift=ReserveStart(path,a,opts);
+  if(game.gridShift>0)Log($"grid shift route={id} metres={game.gridShift:F1}");
   Join(a,id,true);
-  if(games[id].players.Count==0){games.Remove(id);return;}
+  if(games[id].players.Count==0){Log($"race unavailable route={id} player=#{a.p.id}");games.Remove(id);return;}
   Log($"race create route={id} player=#{a.p.id}");
   foreach(var u in peers.Values.Where(x=>x.driving&&x.car.race==0&&!x.invited.Contains(id))){
    u.invited.Add(id);
@@ -35,11 +38,41 @@ sealed partial class Host {
   return (int)Min(roadRows,((long)rules[path.title].maxParticipants+1)/2+2);
  }
  float GridMetres(RRPath path,int slot)=>(GridRows(path)-1-slot/2)*RowSpacing;
- (Vector2 pos,float yaw) Grid(RRPath path,int slot){
-  Vector2 mid=streets[path].At(GridMetres(path,slot),1,out var f,out _);
+ (Vector2 pos,float yaw) Grid(RRPath path,int slot,float shift=0){
+  Vector2 mid=streets[path].At(GridMetres(path,slot)+shift,1,out var f,out _);
   return (mid+Right(f)*(slot%2==0?2.2f:-2.2f),Yaw(f));
  }
- int GridStripe(int race)=>(int)Round((GridMetres(world.courses[race-1],0)+3.5f)*10);
+ int GridStripe(int race)=>(int)Round((GridMetres(world.courses[race-1],0)+games[race].gridShift+3.5f)*10);
+ // Keep the original stripe whenever the regular rows have enough
+ // room. Choose one shared offset BEFORE sending invitations. No one
+ // already waiting is moved, even if another car arrives later.
+ float ReserveStart(RRPath path,Peer owner,RaceRules rule){
+  int eligible=peers.Values.Count(p=>p.driving&&p.car.race==0);
+  int seats=Min(Min(rule.maxPlayers,rule.maxParticipants),Min(4,Max(1,eligible)));
+  int seen=0,slots=GridRows(path)*2;
+  for(int i=0;i<slots;i++){
+   var cell=Grid(path,i);
+   if(Vacant(owner.car,cell.pos,Dir(cell.yaw),.72f)&&++seen>=seats)return 0;
+  }
+  float best=0;
+  float room=Min(96,streets[path].distance[path.gates[1]]-12-GridMetres(path,0));
+  for(float shift=RowSpacing;shift<=room;shift+=RowSpacing){
+   int free=0;
+   // Look for adjacent free rows. Check both leading slots and
+   // their paths up to the stripe, before accepting the new site.
+   for(int i=0;i<Min(4,slots);i++){
+    var cell=Grid(path,i,shift);
+    var f=Dir(cell.yaw);
+    if(!Allowed(owner,cell.pos)||!Vacant(owner.car,cell.pos,f,.72f)||
+       i<2&&!Vacant(owner.car,cell.pos+3.5f*f,f,.72f))break;
+    if(++free>seen){
+     best=shift;seen=free;
+     if(seen>=seats)return best;
+    }
+   }
+  }
+  return best;
+ }
  // Back-pressure is per event, never a cap on human connections. Allow
  // several packs to leave normally. Don't keep feeding a blocked start.
  int GridFill(Race g,RRPath path){
@@ -47,7 +80,7 @@ sealed partial class Host {
   if(!g.rules.fillWithBots||requested<=0)return 0;
   int pack=Min(GridRows(path)*2,Min(g.rules.maxBots,g.rules.maxParticipants-g.rules.minPlayers));
   int outside=0,nearby=0;
-  float area=GridMetres(path,0)+35;
+  float area=GridMetres(path,0)+g.gridShift+35;
   foreach(var b in ai){
    if(b.origin!=g.id||b.retireAfter<=0||b.car.hp<=0)continue;
    outside++;
@@ -55,10 +88,10 @@ sealed partial class Host {
   }
   return Max(0,Min(requested,Min(6*pack-outside,2*pack-nearby)));
  }
- bool NextSpace(RRPath path,RRCar car,ref int cursor,out (Vector2 pos,float yaw) space){
+ bool NextSpace(RRPath path,RRCar car,ref int cursor,out (Vector2 pos,float yaw) space,float shift=0){
   int last=GridRows(path)*2;
   while(cursor<last){
-   space=Grid(path,cursor++);
+   space=Grid(path,cursor++,shift);
    if(Vacant(car,space.pos,Dir(space.yaw),.72f))return true;
   }
   space=default;return false;
@@ -66,7 +99,7 @@ sealed partial class Host {
  void Join(Peer a,int n,bool owner=false){
   if(!games.TryGetValue(n,out var g)||a.car.race!=0||Now>=g.close||g.players.Count>=Min(g.rules.maxPlayers,g.rules.maxParticipants)||!owner&&!perms.Has(a.p.id,"race.join")){a.Tell("INVITATION CLOSED");return;}
   var path=world.courses[n-1];int slot=0;
-  if(!NextSpace(path,a.car,ref slot,out var open)){a.Tell("GRID BLOCKED");return;}
+  if(!NextSpace(path,a.car,ref slot,out var open,g.gridShift)){Log($"grid blocked route={n} player=#{a.p.id}");a.Tell("GRID BLOCKED");return;}
   var (pt,yaw)=open;
   if(!Allowed(a,pt))return;
   a.car.race=n;a.inviteHold=-1;a.invited.Clear();a.gate=1;g.players.Add(a.p.id);
@@ -136,9 +169,9 @@ sealed partial class Host {
     float top=g.players.Select(id=>peers[id].p).Average(p=>world.speed[p.car]*(1+.035f*p.level));
     for(int j=0;j<count;j++){
      var entrant=new RRCar{race=g.id,id=--serial,kind=2,model=j%world.racers.Length,name="Apex"+(-serial)};
-     if(!NextSpace(route,entrant,ref slot,out var free))break;
+     if(!NextSpace(route,entrant,ref slot,out var free,g.gridShift))break;
      entrant.x=free.pos.X;entrant.z=free.pos.Y;entrant.yaw=free.yaw;
-     ai.Add(new(){road=route,course=g.id,origin=g.id,index=streets[route].Segment(GridMetres(route,slot-1),1),start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
+     ai.Add(new(){road=route,course=g.id,origin=g.id,index=streets[route].Segment(GridMetres(route,slot-1)+g.gridShift,1),start=g.start,offset=slot%2==1?2.2f:-2.2f,lane=slot%2==1?2.2f:-2.2f,speed=TrafficPhysics.RacePace(r.botDifficulty,j,top),
       car=entrant});
     }
    }
