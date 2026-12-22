@@ -24,6 +24,7 @@ public partial class Rivals {
    if(d<min){min=d;best=i;}
   }
   if(best>=0)return names[best];
+  for(int i=0;i<villages.Count;i++)if(Flat(villages[i].at-p).sqrMagnitude<860*860)return villages[i].label;
   if(p.x-Shore(p.z)<1300)return p.z>0?"Costa Verde":"Costa del Sole";
   if(p.z>5600)return "Alpi del Nord";
   if(p.x>6800)return p.z>0?"Monte Argento":"Pietra Rossa";
@@ -161,7 +162,7 @@ public partial class Rivals {
   if(race){
    var m=meets[id];
    Label(1337,672,194,42,"+"+m.purse+" CR",22,Gold,true,Rt);
-   Label(1010,712,524,33,FormatMeet(id)+"    /    "+Distance(m.Length)+"    /    "+m.gates+T(" точок"," gates"),18,color,true);
+   Label(1010,712,524,33,FormatMeet(id)+"    /    "+Distance(m.Length)+"    /    "+m.gates+T(m.gates%100>=11&&m.gates%100<=14?" точок":m.gates%10==1?" точка":m.gates%10>=2&&m.gates%10<=4?" точки":" точок"," gates"),18,color,true);
    Profile(m,1010,751,433,43,color);
   }else{
    Label(1009,727,510,28,RegionOf(Destination(id)),19,White,true);

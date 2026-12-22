@@ -128,16 +128,27 @@ public partial class Rivals{
   U ClampAt(U q)=>new U(Clamp(q.x,x+33,x+w-33),Clamp(q.y,y+33,y+h-33));
   U player=ClampAt(At(loc));
   foreach(var bot in rivals){
-   if(!bot.body.gameObject.activeSelf)continue;
+   if(!bot.body.gameObject.activeSelf||online&&bot.netRole==0&&netMap)continue;
    U q=At(bot.body.position);if(q!=ClampAt(q))continue;
    Icon(Ball,q.x,q.y,10,Deep);Icon(Ball,q.x,q.y,7,bot.hp>0?Fire:Muted);
   }
   foreach(var bot in commuters){
    U q=At(bot.body.position);if(q==ClampAt(q))Icon(Ball,q.x,q.y,5,bot.hp>0?White:Muted);
   }
+  if(online&&netMap)foreach(var c in netCars){
+   if(c.kind!=0||c.id==userId||c.parked)continue;
+   U pt=At(MapPosition(c));if(pt!=ClampAt(pt))continue;
+   Icon(Ball,pt.x,pt.y,14,Deep);Icon(Ball,pt.x,pt.y,10,NetTint(c));
+  }
   int count=0;
   bool Clear(U q){
-   if((player-q).sqrMagnitude<38*38||q.x>x+w-50&&q.y<y+48)return false;
+   if((player-q).sqrMagnitude<38*38)return false;
+   for(int j=0;j<4;j++){
+    float t=(j*90-angle)*Deg2Rad;
+    U a=new U(Sin(t),-Cos(t));
+    U marker=center+a/Max(Abs(a.x)/(w/2-13),Abs(a.y)/(h/2-13));
+    if((q-marker).sqrMagnitude<29*29)return false;
+   }
    for(int j=0;j<count;j++)if((radarPoints[j]-q).sqrMagnitude<40*40)return false;
    return true;
   }
@@ -155,7 +166,7 @@ public partial class Rivals{
   if(racing){
    for(int i=FuelStart;i<Sites;i++){
     U raw=At(Destination(i));
-    if(raw==ClampAt(raw)&&Clear(raw))SiteIcon(i,raw,22,false,true);
+    if(raw==ClampAt(raw)&&Clear(raw)){radarPoints[count++]=raw;SiteIcon(i,raw,22,false,true);}
    }
    U q=Place(ClampAt(At(Goal)),false,Ice);Icon(Ball,q.x,q.y,34,Deep);Icon(Ball,q.x,q.y,30,Ice);Icon(Gate,q.x,q.y,21,Deep);
   }else{

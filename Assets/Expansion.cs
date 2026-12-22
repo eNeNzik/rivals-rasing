@@ -19,11 +19,10 @@ public partial class Rivals{
  }
  void TownLabels(){
   for(int i=0;i<suburbs.Length;i++){
-   U p=WorldMap(suburbs[i]);bool free=Accessible(Zone(suburbs[i]));
-   float dx=i==0?12:0;
-   Slab(p.x-53+dx,p.y-13,106,26,Ink,4);
-   Icon(free?Tiles:LockIcon,p.x-40+dx,p.y,16,free?Ice:Gold);
-   Label(p.x-31+dx,p.y-14,81,28,names[i],14,free?White:Gold,true,M);
+   U p=TownSpot(i);bool free=Accessible(Zone(suburbs[i]));
+   Slab(p.x-53,p.y-13,106,26,Ink,4);
+   Icon(free?Tiles:LockIcon,p.x-40,p.y,16,free?Ice:Gold);
+   Label(p.x-31,p.y-14,81,28,names[i],14,free?White:Gold,true,M);
   }
   string m=!Has(0)?T("Регіони  /  Заверши Porto Lume","Regions  /  Finish Porto Lume"):!Accessible(2)?T("Схід  /  Заверши Costa Verde і Valle","East  /  Finish Costa Verde and Valle"):T("Усі райони відкриті","All districts unlocked");
   Slab(64,781,454,43,Ink);Label(77,780,423,44,m,17,Mint,true);

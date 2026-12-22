@@ -46,7 +46,7 @@ public partial class Rivals {
   PressAt(new U(1222,182));Ensure(atlasFilter==2&&shelf.Count==8,"filter won");
   PressAt(new U(1007,182));
   MoveCursor(-1);Ensure(mapFocus==meets.Length-1&&atlasPage==PageCount-1,"atlas wrap");
-  ScrollAtlas(1);Ensure(atlasPage==PageCount-1,"page last");
+  ScrollAtlas(1);Ensure(atlasPage==PageCount-1,"page last");MoveCursor(-1);
   PressAt(new U(811,57));Capture("tours");
   PressAt(new U(1295,136));Capture("depots");
   PressAt(new U(1443,136));Capture("services");
@@ -57,9 +57,10 @@ public partial class Rivals {
   yield return SetScene(suburbs[4],V.left,1);
   OpenMap();ScrollAtlas(3);Capture("hills");mapOpen=false;
   yield return SetScene(meets[37].path[0],V.forward,3);
-  ChooseSite(36);Capture("farRadar");
+  ChooseSite(36);ChaseCamera(.02f);Capture("farRadar");
   OpenMap();Capture("far");mapOpen=false;
-  Begin(41);countdown=0;arrivalTime=0;Capture("radar");
+  Begin(41);countdown=0;arrivalTime=0;
+  ChaseCamera(.02f);Capture("radar");
   mapAll=true;OpenMap();Capture("ongoing");
   PressAt(BadgeAt(4));Ensure(mapOpen&&marked<0,"active race navigation lock");
   racing=false;mapFocus=-1;marked=-1;english=true;completed=0;ShowPage(0,0);

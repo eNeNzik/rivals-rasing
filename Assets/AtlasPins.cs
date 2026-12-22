@@ -37,7 +37,12 @@ public partial class Rivals {
   }
   return true;
  }
- U TownSpot(int i)=>WorldMap(suburbs[i])+new U(i==0?12:0,0);
+ U TownSpot(int i){
+  U spot=WorldMap(suburbs[i])+new U(i==0?12:0,0);
+  U delta=spot-WorldMap(loc);
+  if(Abs(delta.x)<76&&Abs(delta.y)<35)spot.y+=spot.y<448?43: -43;
+  return spot;
+ }
  bool CaptionRoom(Rect r){
   if(!PinArea(r.min,4)||!PinArea(r.max,4)||r.Overlaps(new Rect(472,445,62,64))||
      r.Overlaps(new Rect(797,118,153,140))||r.Overlaps(new Rect(55,117,228,80)))return false;
@@ -107,17 +112,49 @@ public partial class Rivals {
  int FindPin(U p){
   for(int i=0;i<Sites;i++){
    if(!pinVisible[i])continue;
+   if(!PrimaryPin(i,mapFocus)){if((pinAt[i]-p).sqrMagnitude<12*12)return i;continue;}
    float d=pinRadius[i];
    if((pinAt[i]-p).sqrMagnitude<d*d||pinCaption[i].Contains(p))return i;
   }
   return -1;
+ }
+ bool PrimaryPin(int id,int preview){
+  if(id==marked||id==preview)return true;
+  if(racing)return id==active||id>=FuelStart;
+  if(mapTab!=0)return SiteKind(id)==mapTab;
+  return atlasMode==0&&atlasFilter==0||shelf.Contains(id);
+ }
+ // Local place names occupy unclaimed space around settlements.
+ readonly Rect[] townText=new Rect[64];
+ void Neighbourhoods(){
+  if(wide||!draw)return;
+  int namesDrawn=0;
+  void PlaceName(V place,string name,bool major){
+   var q=WorldMap(place);
+   if(!atlasFrame.Contains(q))return;
+   float w=name.Length*(major?11:9)+20;
+   for(int j=0;j<3;j++){
+    var r=new Rect(q.x-w*.5f,q.y-(j==0?50:j==1?-36:77),w,25);
+    if(!CaptionRoom(r))continue;
+    bool clear=true;
+    for(int k=0;k<namesDrawn;k++)if(townText[k].Overlaps(r)){clear=false;break;}
+    if(!clear)continue;
+    townText[namesDrawn++]=r;
+    Slab(r.x,r.y,w,r.height,Alpha(Deep,.74f),5);
+    Label(r.x+4,r.y-1,w-8,r.height,name,major?17:15,major?White:Muted,true,M);break;
+   }
+  }
+  for(int i=0;i<suburbs.Length;i++)PlaceName(suburbs[i],names[i],true);
+  foreach(var v in villages)PlaceName(v.at,v.label,false);
+  PlaceName(XZ(980,0),"Porto Lume",true);
+  PlaceName(XZ(4750,980),"San Carlo",true);
  }
  void PaintSites(int chosen){
   if(!draw)return;
   for(int i=0;i<Sites;i++){
    if(!pinVisible[i])continue;
    U at=pinAt[i],origin=WorldMap(Destination(i));
-   if(at==origin)continue;
+   if(at==origin||!PrimaryPin(i,chosen))continue;
    Color c=i==marked?RouteTint:i==chosen?White:Alpha(Status(i),.68f);
    Stroke(origin,at,i==marked||chosen==i?2.5f:1.4f,c);
    Icon(Ball,origin.x,origin.y,5,c);
@@ -126,6 +163,9 @@ public partial class Rivals {
    if(!pinVisible[i])continue;
    U p=pinAt[i];Rect r=pinCaption[i];
    bool on=i==chosen||i==marked;
+   if(!PrimaryPin(i,chosen)){
+    Icon(Ball,p.x,p.y,11,Ink);Icon(Ball,p.x,p.y,6,Alpha(Status(i),.68f));continue;
+   }
    if(r.width>0){
     Slab(r.x-4,r.y,r.width+8,r.height,on?Status(i):Ink,5);
     Label(r.x+2,r.y,r.width-4,r.height,SiteName(i),16,on?Deep:White,true,M);
@@ -136,6 +176,14 @@ public partial class Rivals {
    U at=pinAt[chosen];
    float d=PinSize(chosen);
    Icon(Hoop,at.x,at.y,d+14+3*Sin(Time.unscaledTime*4),Alpha(Status(chosen),.73f));
+  }else if(!wide&&chosen>=0){
+   U v=WorldMap(Destination(chosen))-WorldMap(loc);
+   U dest=WorldMap(loc)+v/Max(Abs(v.x)/392,Abs(v.y)/284);
+   if(PinArea(dest,16)){
+    U n=v.normalized;
+    Icon(Ball,dest.x,dest.y,42,Deep);Icon(Glyph(chosen),dest.x,dest.y,24,Status(chosen));
+    Icon(Arrow,dest.x+n.x*29,dest.y+n.y*29,17,Status(chosen),Atan2(n.x,-n.y)*Rad2Deg);
+   }
   }
  }
  void MapKey(){
@@ -201,7 +249,7 @@ public partial class Rivals {
    if(preview!=marked&&(focus>=0||marked<0))Preview(preview,view);
    DrawGuide(atlasFrame,false);
   }else Preview(active,view);
-  if(wide)TownLabels();
+  if(wide)TownLabels();else Neighbourhoods();
   MapKey();MapScale();
   Slab(65,130,201,42,Ink,6);
   Icon(Heading,89,151,19,White);Label(111,130,143,41,T("ВАШЕ АВТО","YOUR CAR"),15,White,true);
