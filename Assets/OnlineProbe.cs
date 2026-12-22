@@ -136,6 +136,7 @@ public partial class Rivals {
    yield return null;
   }while(online&&Time.realtimeSinceStartup<start+9&&(!driving||exitTimer>0||Time.realtimeSinceStartup<start+4));
   Ensure(online&&driving&&exitTimer==0,"drive "+netStatus);
+  if(ReviewOption("-rrarrival")){yield return VerifyLiveArrival();yield break;}
   CheckContactMotion();CheckPlayback();CheckGridStripe();CheckMenuCamera();CheckReplicas();
   // A collision also changes epoch. Only a reset grants the five-second
   // cooldown. Keep the key held until both conditions are met.
