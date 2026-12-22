@@ -62,7 +62,7 @@ public partial class Rivals {
    }
    clientLayers=RRTouch.All;DropRemote(c.id,b);yield return null;
   }
-  LocalTrialTraffic();clientLayers=0;online=false;ResetAt(0);CheckPlayback();CheckMenuCamera();
+  LocalTrialTraffic();clientLayers=0;ResetAt(0);CheckPlayback();CheckMenuCamera();online=false;
   Debug.Log("PREDICTION_PASS runs="+n+" max_overlap="+worst+" bypasses=12");
  }
  void HoldTrial(RRCar c){
