@@ -58,6 +58,21 @@ sealed partial class Host {
  }
  static float ClearanceMargin(RRCar car)=>car.race!=0?.09f:.27f;
  bool OpenLine(Bot b,float lane,float length,float seconds,float gap){
+  if(b.car.race==0&&b.offset>.3f&&lane<0){
+   // Empty beyond a blind curve is unknown, not an overtaking gap.
+   // Cover the exit as well as the return, even with no visible cars.
+   int count=Math.Min(preview.Length-1,(int)Ceiling((length+Math.Clamp(9*seconds,24,82))/4));
+   while(projected<count){
+    projected++;
+    preview[projected]=Ahead(b,projected*4,out _,out heights[projected]);
+   }
+   V eye=Pos(b.car);
+   var tangent=Unit(preview[1]-preview[0]);
+   for(int i=6;i<=count;i+=3){
+    V course=Unit(preview[i]-preview[i-1]);
+    if(V.Dot(course,tangent)<.46f||OutsideView(eye,preview[i]+Right(course)*lane-eye,i*4))return false;
+   }
+  }
   // A leader already committed to this same merge slot takes priority.
   // The guard remains until it is aligned even if its predicted ETA slipped.
   foreach(var other in nearbyClaims){
@@ -164,6 +179,8 @@ sealed partial class Host {
   float room=Max(0,gap-spacing),leadSpeed=Max(0,speed);
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
+  // A lead car that just started accelerating is still clearing the lane.
+  if(!racing&&speed>.35f&&r.react<.85f&&leader!=null&&V.Dot(Dir(leader.yaw),along)>.55f)return;
   bool blockedFace=facing&&leader.speed<.4f&&cross.backUp<=0&&gap<15&&r.react>.23f&&c.speed<4;
   if(blockedFace){
    var other=cross.approach;
