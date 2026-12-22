@@ -126,8 +126,8 @@ public partial class Rivals{
 #endif
   }
   for(int s=-1;s<=1;s+=2){
-   PlaceProp("bench",At(s*5.753f,14.778f,.103f),face,1.067f,.445f);
-   PlaceProp("bin",At(s*7.741f,14.765f,.103f),face,.312f);
+   PlaceProp("bench",At(s*5.753f,15.725f,.103f),face,1.067f,.445f);
+   PlaceProp("bin",At(s*7.741f,15.78f,.103f),face,.312f);
    PlaceProp("marker",At(s*16.181f,4.534f,-.052f),side*s,.139f);
    PlaceProp("citylamp",At(s*12.958f,15.224f,.093f),-face,.19f);
    if((seed+s*4)%5<2)continue;
@@ -140,7 +140,7 @@ public partial class Rivals{
   }
   V scope=At(0,16,.101f);
   Block(scope,"telescope",.32f);
-  V notice=At(10.56f,14.768f,.096f);
+  V notice=At(10.56f,15.47f,.096f);
   RegisterSolid(notice,"board",1.46f,.231f,yaw,0);
 #if !RR_BOT
   d.Tube(0,0x444C4E,scope,scope+V.up*.11f,.312f,.261f,16);

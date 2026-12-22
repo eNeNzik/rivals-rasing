@@ -31,7 +31,7 @@ public partial class Rivals{
    FrameAt(car-b.along*19.486f+b.inland*20.17f+V.up*13,car,53);
    ReviewCapture("entry"+id);
    if(id%4==0){
-    V label=AtPaving(b.Plan(10.56f,14.768f),1.847f);
+    V label=AtPaving(b.Plan(10.56f,15.47f),1.847f);
     FrameAt(label-b.inland*4.836f+V.up*.297f+b.along*.836f,label,40);
     ReviewCapture("altitude"+id);
    }
