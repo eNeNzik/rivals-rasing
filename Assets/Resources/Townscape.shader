@@ -1,6 +1,7 @@
 Shader "Valdoria/Townscape"{
  Properties{
   _Shopfront("Signboard",2D)="white"{}
+  _Interiors("Display cases",2D)="white"{}
   _ClayBrick("Brick",2D)="white"{}
   _Rooftile("Pan tiles",2D)="white"{}
   _Limewall("Plaster",2D)="white"{}
@@ -16,7 +17,7 @@ Shader "Valdoria/Townscape"{
   CGINCLUDE
   #include "UnityCG.cginc"
   #include "../ValdoriaLight.cginc"
-  sampler2D _Shopfront,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
+  sampler2D _Shopfront,_Interiors,_ClayBrick,_Rooftile,_Limewall,_QuayStone,_DeckConcrete,_PineBark,_CrackedYard;
   float4 _RRTownRange;
   float _Cut;
   struct corner{
@@ -178,12 +179,32 @@ Shader "Valdoria/Townscape"{
      gloss=.081+.14*_Rain;
     }else if(k==5||k==21){
      gloss=.87;
-     float2 pane=g*float2(.918,1);
-     float shade=.32+.494*rrHash(floor(pane));
      if(k==21){
-      float shade2=rrHash(floor(pane*float2(3,2)));
-      float band=smoothstep(.82,.94,frac(pane.y*1.68));
-      glow+=shade*dusk*hot*(.276+.37*shade2+.08*band);
+      // Traverse the rear aisle and the dressing at the front as separate
+      // depths. Keep cabinet positions stable across all window frames.
+      float2 direction=float2(dot(v,cross(n,float3(0,1,0)))*.5,v.y)/max(.127,dot(v,n));
+      float2 back=uv-direction*1.234,nearby=uv-direction*.364;
+      float2 cell=float2(floor(id*11),floor(i.uv.w*.25+.5));
+      float2 wa=float2(floor(back.x)+cell.x,7-cell.y);
+      float2 sa=float2(floor(nearby.x)+cell.x,3-cell.y);
+      wa.x=frac(wa.x*.25)*4;sa.x=frac(sa.x*.25)*4;
+      float2 span=float2(.25,.125);
+      float2 aCoord=(wa+.008+.984*float2(frac(back.x),saturate(back.y)))*span;
+      float2 bCoord=(sa+.008+.984*float2(frac(nearby.x),saturate(nearby.y)))*span;
+      float3 rear=tex2Dgrad(_Interiors,aCoord,ddx(back)*span,ddy(back)*span).rgb;
+      float4 front=tex2Dgrad(_Interiors,bCoord,ddx(nearby)*span,ddy(nearby)*span);
+      float floorMask=smoothstep(.483,.533,abs(back.y-.5));
+      float2 floorUV=uv-direction*saturate(abs((uv.y-step(0,-direction.y))/max(abs(direction.y),.025)))*1.234;
+      float tiles=.63+.28*step(.5,frac(floorUV.x*5+floor(back.y*8)*.499));
+      rear=lerp(rear,lerp(float3(.521,.437,.31)*tiles,float3(.562,.538,.489),step(.5,back.y)),floorMask);
+      float extra=step(.5,back.y)*step(.912,frac(back.y*3))*step(.3,frac(floorUV.x*2))*floorMask;
+      float3 interior=lerp(rear+extra*.66,front.rgb,front.a*(1-smoothstep(.492,.511,abs(nearby.y-.5))));
+      float blind=1-smoothstep(.617,1.05,abs(dot(n,v)-1));
+      float cutoff=blind*(1-smoothstep(65,155,dist));
+      color=lerp(float3(.114,.163,.185),interior*.729,cutoff);
+      glow+=rrSquare(interior)*float3(1,.9,.773)*(.149+dusk*.668)*cutoff;
+      glow+=hot*dusk*.031;
+      gloss=lerp(.93,.545,cutoff);
      }
     }else if(k==6){
      gloss=.32; color*=.84+.21*variation.z;

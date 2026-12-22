@@ -58,7 +58,19 @@ public partial class Rivals {
     int panels=shops||d.Office?RoundToInt(store/1.17f):2;
     float pw=store/panels;
     Box(shell,lime,0xDFD3BB,0,1.53f,.159f,store+.428f,2.897f,.36f);
-    Box(shell,portalGlass,0x344A50,0,1.491f,.372f,store,2.45f,.134f);
+    if(shops||d.Office){
+     int room=d.Office||d.style==Form.Inn?8:d.style==Form.Market?0:d.style==Form.LoftGarden?12:alt==0?4:alt==1?12:0;
+     shell.Plane(portalGlass,0xffffff,n*(z+.446f)+V.up*1.491f,-right*store,V.up*2.45f,store/4.928f,1,room);
+     for(int s=-1;s<=1;s+=2)
+      Box(trim,alloy,metal,.973f*s,1.336f,.49f,.087f,2.149f,.099f);
+    }else{
+     Box(shell,alloy,alt==1?0x364E51:0x75533F,0,1.491f,.379f,store,2.45f,.14f);
+     for(int side=-1;side<=1;side+=2){
+      Box(shell,shopGlass,0x253F4E,side*.48f,1.797f,.451f,.693f,1.262f,.055f);
+      Box(bits,alloy,metal,side*.48f,.763f,.45f,.671f,.362f,.055f);
+      Box(bits,alloy,frame,side*.48f,.763f,.487f,.615f,.319f,.044f);
+     }
+    }
     Box(trim,alloy,metal,0,2.31f,.471f,store,.078f,.092f);
     for(int j=0;j<=panels;j++)Box(trim,alloy,metal,j*pw-store*.5f,1.51f,.467f,.075f,2.505f,.131f);
     for(int s=-1;s<=1;s+=2){
@@ -108,6 +120,7 @@ public partial class Rivals {
     Box(shell,alloy,alt==0?0xA44538:0xD08D34,0,h-.33f,.147f,wide+.34f,.515f,.384f);
    }else{
     for(int floor=start;floor<d.floors;floor++)for(int col=0;col<cols;col++){
+     if(shops&&(floor==1||floor==d.floors-1&&d.style==Form.Inn))continue;
      float x=(col+.5f)*dx-r,y=(floor+.522f)*bay;
      float a=dx*(m==11?.45f:.54f),b=bay*(m==11?.656f:.57f);
      if(front&&floor==0&&Abs(x)<1.68f)continue;

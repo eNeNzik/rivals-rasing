@@ -82,7 +82,7 @@ public partial class Rivals {
   if(zone!=0)for(int i=0;i<8;i++)R.Range(.8f,1.19f);
  }
  void StreetFurniture(V pos,V forward,int serial){
-  if(Clearance(pos)<2.1f||Reserved(pos))return;
+  if(Clearance(pos)<2.1f||Reserved(pos)||OccupiedPlot(pos,1.98f))return;
   V p=Ground(pos,PavementLift(pos)+.014f);Q q=Q.LookRotation(forward);float yaw=q.eulerAngles.y;
   void B(string mat,float x,float y,float z,float w,float h,float depth){
    Part(mat,p+q*new V(x,y,z),new V(w,h,depth),yaw);

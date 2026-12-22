@@ -52,11 +52,16 @@ public partial class Rivals {
   estates.Add(new Development{p=at,width=width,depth=depth,face=f,id=id,kind=style,sign=brand,top=design.Height});
 #if !RR_BOT
   PlaceHouse(at,face,width,depth,design);
+  if(design.Commerce||design.Office){
+   V portico=at+f*(depth*.5f+1.343f);
+   float rise=design.Office?2.88f:2.68f;
+   RegisterLight(-1,portico+V.up*rise,portico+f*1.91f,!design.Office,true);
+  }
   if(brand>=0&&brand<64){
    float sw=Min(7.51f,width*.46f),sh=sw*.219f;
    bool works=design.Works;
    float level=works?5.717f:design.Office&&floors>4?design.Height-2.62f:
-    design.style==Form.Market?design.Height-.815f:design.Bay+.368f;
+    design.style==Form.Market?design.Height-.815f:design.Bay+.771f;
    if(design.style==Form.Inn&&floors>4)level=design.Height-1.598f;
    if(design.Office)sw=Min(width*.746f,14.62f);
    if(works)sw=Min(width*.495f,9f);

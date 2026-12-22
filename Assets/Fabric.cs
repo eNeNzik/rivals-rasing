@@ -96,7 +96,13 @@ public partial class Rivals {
  }
  readonly Dictionary<int,FacadeGroup> catalogue=new Dictionary<int,FacadeGroup>();
  readonly Dictionary<int,Fabric> townLots=new Dictionary<int,Fabric>();
+ readonly Dictionary<int,Fabric> finishLots=new Dictionary<int,Fabric>();
  Material facadePaint;
+ Fabric Trimwork(V p){
+  int tag=Cell(FloorToInt(p.x/104),FloorToInt(p.z/104));
+  if(!finishLots.TryGetValue(tag,out var book))finishLots[tag]=book=new Fabric();
+  return book;
+ }
  Fabric Blocks(V p){
   int tag=Cell(FloorToInt(p.x/154),FloorToInt(p.z/154));
   if(!townLots.TryGetValue(tag,out var book))townLots[tag]=book=new Fabric();
@@ -107,9 +113,11 @@ public partial class Rivals {
  }
  void OpenShops(){
   var material=new Material(Resources.Load<Shader>("Townscape")){enableInstancing=true};
-  string[] source={"Shopfront","ClayBrick","Rooftile","Limewall","QuayStone","DeckConcrete","PineBark","CrackedYard"};
+  string[] source={"Shopfront","Interiors","ClayBrick","Rooftile","Limewall","QuayStone","DeckConcrete","PineBark","CrackedYard"};
   foreach(string map in source)material.SetTexture("_"+map,Resources.Load<Texture2D>(map));
   mats["Townscape"]=facadePaint=material;
+  var detail=mats["Town trim"]=new Material(material);
+  detail.SetFloat("_Cut",1);
   FlushStreets();
  }
  void FlushStreets(){
@@ -118,6 +126,11 @@ public partial class Rivals {
    if(mesh)Surface("Townscape",mesh,true);
   }
   townLots.Clear();
+  foreach(var kv in finishLots){
+   Mesh mesh=kv.Value.Finish("Front garden "+kv.Key);
+   if(mesh)Surface("Town trim",mesh,true);
+  }
+  finishLots.Clear();
  }
  void PlaceHouse(V at,Q rotation,float width,float depth,BlockFace design){
   if(!catalogue.TryGetValue(design.Id,out var group)){
