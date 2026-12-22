@@ -226,8 +226,42 @@ sealed partial class Host {
   ai.Clear();impacts.Clear();
   RequireDrive(failures==0,"recover space in front of a disabled car");
  }
+ // Aim the first two substeps at the near and far edges of a bumper.
+ // A minimum-penetration normal alone selects the side after a deep
+ // frontal overlap at 60 Hz. A low outer tick must not mask that error.
+ void TestSpeedPairs(){
+  var street=TestStreet();
+  var models=world.racers.Select((s,i)=>(spec:s,model:i,kind:2))
+    .Concat(world.traffic.Select((s,i)=>(spec:s,model:i,kind:1))).ToArray();
+  int failures=0,attempt=0;
+  foreach(int hz in new[]{10,30,90}){
+   int cases=0,through=0,missed=0,light=0;float step=1f/hz;
+   foreach(var a in models)foreach(var b in models)foreach(int yaw in new[]{0,90,180}){
+    ai.Clear();impacts.Clear();cases++;attempt++;
+    float reach=a.spec.half+(yaw==90?b.spec.width:b.spec.half);
+    var first=TestDriver(street,a.kind,20,0,0,a.spec.speed);
+    var second=TestDriver(street,b.kind,20+reach+2.25f,0,yaw,yaw==180?b.spec.speed:0);
+    var u=first.car;var v=second.car;
+    u.model=a.model;v.model=b.model;
+    if(yaw!=180)second.start=double.MaxValue;
+    float left=u.hp,right=v.hp;
+    for(int stepNo=1;stepNo<=Ceiling(hz*.14f);stepNo++){
+     Tick(step,attempt+stepNo/(double)hz);
+     if(u.hp<left||v.hp<right)break;
+    }
+    if(u.z>=v.z)through++;
+    if(u.hp>=left||v.hp>=right||u.wear==null||v.wear==null||
+      (u.hp==0&&u.burnUntil<=0)||(v.hp==0&&v.burnUntil<=0))missed++;
+    if(yaw==180&&a.spec.speed+b.spec.speed>80&&(u.hp>0||v.hp>0))light++;
+   }
+   Console.WriteLine($"SPEED_PAIRS hz={hz} pairs={cases} crossed={through} missed={missed} glancing={light}");
+   failures+=through+missed+light;
+  }
+  ai.Clear();impacts.Clear();
+  RequireDrive(failures==0&&attempt>0,"classify fast frontal, rear and side contacts for every body");
+ }
  internal void RunDriving(){
-  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();
+  TestSwitches();TestContacts();TestPinned();TestEscape();TestShoulder();TestService();TestFork();TestAlternate();TestPinnedLamp();TestBlockedWreck();TestSpeedPairs();
  }
 }
 static partial class NetChecks {
