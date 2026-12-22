@@ -81,7 +81,7 @@ Shader "Valdoria/Paint" {
      float pat=rrHash(floor(leaf));
      c*=.69+pat*.38+smoothstep(-.4,.6,n.y)*.24;
     }else if(_Foliage>2.5)c*=1.07;
-    float3 light=rrIrradiance(n,l,s)+rrPavementLight(i.world,n);
+    float3 light=rrIrradiance(n,l,s)+rrPavementLight(i.world,n)+rrNearLight(i.world,n);
     float3 head=rrHeadlights(i.world,n);
     light+=rrSquare(head)*1.34;
     float3 color=rrSquare(c)*light;

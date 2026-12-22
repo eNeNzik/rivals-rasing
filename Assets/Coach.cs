@@ -63,6 +63,9 @@ public partial class Rivals {
   public Transform frame;
   public readonly V[] rest=new V[4];
   public SpringRig dynamics;
+  public float thrust;
+  public bool networkBoost;
+  public readonly V[] shift=new V[4];
   public bool raised;
   public Fit fit;
   public bool local;
@@ -207,6 +210,6 @@ public partial class Rivals {
   if(v.rig==null)return;
   var g=v.rig;g.soil=g.wear=g.burn=0;g.hit=g.hit1=g.hit2=Vector4.zero;
   foreach(var joint in g.mounts)joint?.Reset();
-  g.distorted=null;g.Sync();
+  System.Array.Clear(g.shift,0,g.shift.Length);g.distorted=null;g.Sync();
  }
 }

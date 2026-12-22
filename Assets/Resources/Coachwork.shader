@@ -117,7 +117,7 @@ Shader "Valdoria/Coachwork" {
     float rough=1-gloss;
     float nv=saturate(dot(n,v));
     float fres=rr5(1-nv);
-    float3 localLight=rrPavementLight(i.world,n)+rrSquare(rrHeadlights(i.world,n));
+    float3 localLight=rrPavementLight(i.world,n)+rrNearLight(i.world,n)+rrSquare(rrHeadlights(i.world,n));
     float3 light=sky+localLight;
     float2 st=abs(n.y)>.7?p.xz:(abs(p.x)<abs(p.z)*.535?p.xy:p.zy);
     float cabin=(id==6||id==17||id==33||id==32);

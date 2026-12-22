@@ -195,7 +195,7 @@ Shader "Valdoria/Regional terrain" {
     albedo=natural(p,n,macro,broad,dist);
     #endif
     float3 h=rrHeadlights(p,n);
-    float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9+rrPavementLight(p,n);
+    float3 illum=rrIrradiance(n,l,s)+rrSquare(h)*1.9+rrPavementLight(p,n)+rrNearLight(p,n);
     float3 color=rrSquare(albedo)*illum;
     if(reflectivity>.001){
      float3 spec=rrSpec(n,v,l,rough,.038);
@@ -215,11 +215,11 @@ Shader "Valdoria/Regional terrain" {
      }
     }
     float3 result=rrGamma(color);
-    if(_RRCar.z+_RRCar.w>0){
+    if(_RRCar.w>0){
      float2 to=p.xz-_RRHead.xy;
      float2 trail=float2(abs(dot(to,float2(_RRHead.w,-_RRHead.z)))-.67,dot(to,_RRHead.zw)+2.61);
      float shine=exp2(-dot(trail*float2(4,1.34),trail))*saturate(1-abs(p.y-_RRCar.x)*.39);
-     result+=shine*(float3(.14,.43,1)*_RRCar.z+float3(1,.052,.009)*_RRCar.w)*(.41+.59*_Rain);
+     result+=shine*(float3(1,.052,.009)*_RRCar.w)*(.41+.59*_Rain);
     }
     return float4(rrFog(rrTone(result),v,dist),1);
    }

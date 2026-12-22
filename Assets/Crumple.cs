@@ -121,7 +121,7 @@ public partial class Rivals {
   g.hit2=g.hit1;g.hit1=g.hit;
   g.hit=new Vector4(stamp.at.x,stamp.at.y,stamp.at.z,force);
   g.wear=damage;g.Sync();
-  MountPieces(subject,stamp,force,effects);
+  MountPieces(subject,stamp,force,effects);ShiftExhaust(g,stamp);
   if(effects)CollisionFX(subject,stamp,force,damage);
  }
 }

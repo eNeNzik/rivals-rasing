@@ -60,8 +60,32 @@ Shader "Hidden/Valdoria/Lens" {
   }
   float4 blurX(v2f_img i):SV_Target{return blur(i.uv,float2(_MainTex_TexelSize.x*1.47,0));}
   float4 blurY(v2f_img i):SV_Target{return blur(i.uv,float2(0,_MainTex_TexelSize.y*1.23));}
+  int _HotCount;
+  float4 _Source[4];
+  float _Power[4];
+  sampler2D _RRNoise;
+  float2 heatOffset(float2 uv){
+   float2 screen=depthUV(uv);
+   float2 span=0;
+   [loop]for(int k=0;k<_HotCount;k++){
+    float4 anchor=_Source[k];
+    float2 pos=(screen-anchor.xy)*anchor.w;
+    pos.x*=_ScreenParams.x/_ScreenParams.y;
+    float r2=dot(pos,pos);
+    if(r2>1)continue;
+    float eye=depthEye(screen);
+    float visible=smoothstep(-.121,.196,eye-anchor.z+.033);
+    float fall=1-smoothstep(.053,1,r2);
+    float2 wave=pos*float2(.033,.077)-float2(.051,.154)*_Time.y;
+    float2 jitter=tex2Dlod(_RRNoise,float4(wave,0,0)).rg-.5;
+    jitter+=.243*sin(pos.yx*float2(14,21)-_Time.y*float2(23,13));
+    span+=jitter*abs(_Power[k])*fall*visible*(.6+.4*_Full);
+   }
+   return span*abs(_MainTex_TexelSize.xy)*5.14;
+  }
   float4 grade(v2f_img i):SV_Target{
    float2 uv=i.uv;
+   UNITY_BRANCH if(_HotCount>0)uv+=heatOffset(uv);
    float4 frame=tex2D(_MainTex,uv);
    float3 c=frame.rgb;
    float2 sampleAO=tex2D(_Contact,uv).rg;

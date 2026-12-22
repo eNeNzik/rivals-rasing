@@ -72,6 +72,25 @@ float3 rrPavementLight(float3 p,float3 n){
  float reach=smoothstep(-2.5,1.67,h)*(1-smoothstep(12,25,h));
  return fade*lamp*edge*reach*saturate(.51+.49*n.y);
 }
+int _RRHotCount;
+float4 _RRHot[4];
+float3 rrNearLight(float3 p,float3 n){
+ float3 outLight=0;
+ UNITY_BRANCH if(_RRHotCount>0&&_Studio<.1){
+  [loop]for(int k=0;k<_RRHotCount;k++){
+   float4 spot=_RRHot[k];
+   float3 gap=spot.xyz-p;
+   float d=dot(gap,gap);
+   bool fire=spot.w<0;
+   if(d>(fire?34:7))continue;
+   float power=abs(spot.w)*saturate(.56+.58*dot(gap,n)*rsqrt(.07+d));
+   float fall=exp2(-d*(fire?.194:1.61));
+   float3 hue=fire?float3(1.53,.514,.089):float3(.05,.39,1.73);
+   outLight+=hue*(fall*power)*(.79+.31*_Rain+.23*_RRClimate.x);
+  }
+ }
+ return outLight;
+}
 float3 rrHeadlights(float3 world,float3 normal){
  if(_Studio>.1||(_RRCar.y+_Rain+_RRClimate.w)<.02)return 0;
  float2 delta=world.xz-_RRHead.xy;
@@ -83,7 +102,8 @@ float3 rrHeadlights(float3 world,float3 normal){
   (1-smoothstep(22,67,range));
  fall*=1-smoothstep(.15,2.9+range*.12,abs(dh+.026*range));
  float facing=saturate(dot(-normal.xz,_RRHead.zw)+normal.y*.54);
- float beams=.49+.51*(1-smoothstep(.08,1.75+range*.163,abs(side-.76)));
+ float beams=.31+.69*(1-smoothstep(.06,1.54+range*.151,abs(side-.76-range*.099)));
+ beams*=1.24+.28*_RRClimate.x;
  return float3(.87,.943,1)*fall*beams*(.44+facing*.85)*saturate(_RRCar.y+_Rain*.33+_RRClimate.w*.52);
 }
 float3 rrTone(float3 c){

@@ -5,6 +5,26 @@ using static UnityEngine.Mathf;
 [DisallowMultipleComponent,RequireComponent(typeof(Camera))]
 public sealed class FilmPass:MonoBehaviour {
  public System.Action<Camera> DrawHUD;
+ public Vector4[] heat;
+ public int spots;
+ readonly Vector4[] glow=new Vector4[4];
+ readonly float[] intensity=new float[4];
+ void ProjectHeat(){
+  int count=0;
+  if(heat!=null)for(int k=0;k<spots;k++){
+   var s=heat[k];
+   bool fire=s.w<0;
+   Vector3 p=outputCamera.WorldToViewportPoint(new Vector3(s.x,s.y+(fire?.93f:.106f),s.z));
+   if(p.z<.67f||p.z>65)continue;
+   float d=(fire?1.365f:.416f)*outputCamera.projectionMatrix.m11*.5f/p.z;
+   if(p.x<-d||p.x>1+d||p.y<-d||p.y>1+d)continue;
+   glow[count]=new Vector4(p.x,p.y,p.z,1/d);
+   intensity[count++]=s.w;
+  }
+  filter.SetInt("_HotCount",count);
+  filter.SetVectorArray("_Source",glow);
+  filter.SetFloatArray("_Power",intensity);
+ }
  Camera outputCamera;
  Material filter;
  int quality=-1;
@@ -44,6 +64,7 @@ public sealed class FilmPass:MonoBehaviour {
    Graphics.Blit(blur,glint,filter,3);
    filter.SetTexture(Occlusion,occ);
    filter.SetTexture(Halation,glint);
+   ProjectHeat();
    Graphics.Blit(src,dst,filter,4);
    // Drawing over the completed scene prevents geometry depth from
    // imprinting contact shadows on the map, lettering and buttons.

@@ -29,7 +29,7 @@ public partial class Rivals {
   var cache=frame;
   try{
    frame=withHud?screenTest:null;
-   cam.targetTexture=screenTest;DrawGrounding();cam.Render();
+   cam.targetTexture=screenTest;FlameLights();DrawGrounding();cam.Render();
    RenderTexture.active=screenTest;
    int w=screenTest.width,h=screenTest.height;
    reviewImage.ReadPixels(new Rect(0,0,w,h),0,0);

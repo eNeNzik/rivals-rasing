@@ -346,8 +346,7 @@ public partial class Rivals {
    b.driftYaw=pose.drift;
    b.Show(pt,q,ruined?0:pose.reverse?-pose.speed:pose.speed,b.wheelSteer,dt);
    if(ruined)DrawBurn(b,c.burnUntil,playback.cursor,dt);
-   if(c.boost&&!ruined&&exhaustGlow&&Flat(pt-loc).sqrMagnitude<160*160)
-    for(int side=-1;side<=1;side+=2)Dust(exhaustGlow,pt+q*new V(.64f*side,.27f,-Fleet[b.type].half),q*V.back*3,.32f,C(0x61D4FF,.83f));
+   b.rig.networkBoost=c.boost&&!ruined;
   }
   expiredIds.Clear();foreach(var pair in remote)if(!visibleIds.Contains(pair.Key))expiredIds.Add(pair.Key);
   foreach(int id in expiredIds){

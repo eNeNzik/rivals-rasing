@@ -3,7 +3,7 @@ using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 using static UnityEngine.Mathf;
 public partial class Rivals{
- ParticleSystem flame,ash,exhaustGlow;
+ ParticleSystem flame,ash;
  void CreateFire(){
   flame=Emitter("Flame",Color.white,.56f,.64f,0,630);
   var size=flame.sizeOverLifetime;size.enabled=true;size.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,1,1,.15f));
@@ -13,7 +13,6 @@ public partial class Rivals{
   fade.color=fiery;
   ash=Emitter("Soot",C(0x262120),2.31f,.84f,-.05f,330);
   var grow=ash.sizeOverLifetime;grow.enabled=true;grow.size=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,.46f,1,3.1f));
-  exhaustGlow=Emitter("Nitrous",Color.white,.145f,.29f,0,250);
  }
  void Burn(Vehicle b,float dt){
   if(b.burn<=0)return;
@@ -59,13 +58,6 @@ public partial class Rivals{
     for(int s=-1;s<=1;s+=2)Dust(smoke,b.body.position+tail*new V(.8f*s,.18f,-1.26f),V.up*.46f,.56f,C(0xAEB4BD,.39f));
    }
   }else b.sliding=false;
-  if(b.burst>0){
-   if(exhaustGlow&&(loc-b.body.position).sqrMagnitude<160*160)
-    for(int s=-1;s<=1;s+=2){
-     Q q=b.body.rotation*Q.Inverse(b.correction);
-     Dust(exhaustGlow,b.body.position+q*new V(.64f*s,.27f,-Fleet[b.type].half),q*V.back*3,.32f,C(0x61D4FF,.83f));
-    }
-  }
   return speed+b.extraSpeed;
  }
  void NitroInput(bool held,float gas,float forward,float dt){
