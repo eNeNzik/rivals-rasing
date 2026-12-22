@@ -12,37 +12,63 @@ sealed partial class Host {
   }
  }
  sealed class Crossing {
-  public Bot first;
+  public Bot first,departing;
+  public V centre;
+  public float release;
+  public bool Leaving(){
+   if(departing==null)return false;
+   var c=departing.car;
+   if(c.hp>0&&departing.response.stopped<1.4f&&V.DistanceSquared(centre,Pos(c))<release*release)return true;
+   departing=null;
+   return false;
+  }
   public float score;
   public void Clear(){first=null;score=float.MaxValue;}
  }
  Crossing[] junctions;
  readonly Dictionary<(RRTurn,int),float> stopLines=new();
+ readonly Dictionary<(int node,Street road,int sign),float> clearance=new();
  void IndexSignals(){
-  int count=world.roads.SelectMany(r=>r.options).Max(t=>t.node)+1;
-  junctions=Enumerable.Range(0,count).Select(_=>new Crossing()).ToArray();
+  var arms=world.roads.SelectMany(r=>r.options.Select(t=>(road:streets[r],t.node,t.enter))).Distinct().ToLookup(p=>p.node);
+  junctions=Enumerable.Range(0,arms.Max(n=>n.Key)+1).Select(_=>new Crossing()).ToArray();
   foreach(var r in world.roads)foreach(var item in r.options)foreach(int sign in (ReadOnlySpan<int>)[-1,1]){
-   // Shallow forks need a stop line farther from the centre. Otherwise
-   // the front bumper of a waiting vehicle blocks the exit being reserved.
+   // A shared node may contain arms without a direct turn between them.
+   // Project every crossing exit onto the incoming lane. Both the waiting
+   // distance and the distance to clear on departure depend on that pair.
    Street incoming=streets[r];float stop=14;
    var center=incoming.At(item.enter,sign,out var f,out _);
-   foreach(var t in r.options){
-    if(t.node!=item.node)continue;
-    Street next=streets[world.roads[t.target]];
+   foreach(var arm in arms[item.node]){
+    if(arm.road==incoming)continue;
+    Street next=arm.road;
     foreach(int side in (ReadOnlySpan<int>)[-1,1]){
-     var span=Room(next,t.exit,side);
-     next.At(t.exit,side,out var exit,out _);
-     if(V.Dot(f,exit)>-.52f||span<10)continue;
-     for(float x=stop-5;x<=38;x+=2){
+     var span=Room(next,arm.enter,side);
+     var origin=next.At(arm.enter,side,out var exit,out _);
+     if(V.Dot(f,exit)>-.4f||span<6)continue;
+     var key=(item.node,next,side);
+     float clear=clearance.GetValueOrDefault(key,8);
+     for(float x=5;x<=Min(56,Room(incoming,item.enter,-sign));x+=1.5f){
       V lane=incoming.At(item.enter-sign*x,sign,out var u,out _)+Right(u)*r.width*.49f;
-      float s=Math.Clamp(V.Dot(lane-center,exit),0,span);
-      V across=next.At(t.exit+side*s,side,out var g,out _)+Right(g)*next.path.width*.49f;
-      if(V.DistanceSquared(lane,across)<20.25f)stop=Max(stop,x+6);
+      float s=Math.Clamp(V.Dot(lane-origin,exit),0,span);
+      var onRoad=next.At(arm.enter+side*s,side,out var g,out _);
+      s=Math.Clamp(s+V.Dot(lane-onRoad,g),0,span);
+      V across=next.At(arm.enter+side*s,side,out g,out _)+Right(g)*next.path.width*.49f;
+      if(V.DistanceSquared(lane,across)>15.21f)continue;
+      stop=Max(stop,x+5.5f);clear=Max(clear,s+4.5f);
      }
+     clearance[key]=clear;
     }
    }
    stopLines[(item,sign)]=stop;
   }
+ }
+ void RetainExit(Crossing gate,Bot b){
+  var j=b.trip;
+  var output=j.bending?j.next:j.road;
+  int side=j.bending?j.direction:b.sign;
+  var clear=clearance.GetValueOrDefault((b.approach.node,output,side),8);
+  if(clear<10)return;
+  gate.departing=b;gate.release=clear;
+  gate.centre=j.bending?output.At(j.exit-side*11,side,out _,out _):j.road.At(j.metres+b.approach.toGate*side,side,out _,out _);
  }
  bool ClearExit(Bot b,RRCar[] cars,float distance,float end){
   var spec=Specs(b.car);
@@ -91,18 +117,20 @@ sealed partial class Host {
    }
    if(a.node<0)continue;
    a.inside=j.bending||a.toGate<a.line-2;
-   if(j.bending?j.metres>j.arc.length*(a.line>14?.91f:.57f):a.toGate< -1)continue;
+   if(j.bending?j.metres>j.arc.length*.72f:a.toGate< -1){
+    RetainExit(junctions[a.node],b);continue;
+   }
    if(!a.inside){
     a.retry=Max(0,a.retry-dt);a.scan-=dt;
     if(a.toGate>a.line+45)continue;
     if(b.car.speed<3&&a.toGate<a.line+10)a.wait+=dt;
     if(a.scan<=0){
-     float from=a.turning?j.remaining:a.toGate-10;
+     float from=a.toGate-a.line+2;
      float end=a.turning?j.remaining+j.arc.length+6:a.toGate+12;
      a.open=ClearExit(b,cars,from,end);
      a.scan=a.open?.16f:.29f;
     }
-    if(!a.open||a.retry>0)continue;
+    if(!a.open||a.retry>0||junctions[a.node].Leaving())continue;
    }
    var gate=junctions[a.node];
    float score=a.inside?-500:a.admitted?-400:a.toGate-a.line-Min(340,a.wait*3);
@@ -114,7 +142,7 @@ sealed partial class Host {
    if(a.node<0||a.inside||a.toGate>a.line+45)continue;
    var first=junctions[a.node].first;
    bool compatible=first!=null&&!first.approach.turning&&!a.turning&&first.road==b.road;
-   bool ready=a.open&&a.retry<=0&&(first==b||compatible);
+   bool ready=a.open&&a.retry<=0&&(first==b||compatible)&&!junctions[a.node].Leaving();
    a.held=ready&&b.car.speed<.25f?a.held+dt:0;
    if(a.held>1.15f){a.retry=.7f;a.wait=0;ready=false;}
    a.admitted=ready;

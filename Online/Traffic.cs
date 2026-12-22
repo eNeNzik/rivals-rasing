@@ -136,7 +136,9 @@ sealed partial class Host {
   b.limit=Min(b.speed,Min(leadSpeed+room*1.24f,Sqrt(leadSpeed*leadSpeed+2*braking*room)));
   if(speed< -1||speed>(racing?b.speed*.89f:2.8f))return;
   if(b.trip.bending&&r.frustration<3)return;
-  if(!racing&&(waiting&&r.stopped<5||b.approach.node>=0&&!b.approach.inside&&b.approach.speedLimit<4))return;
+  if(!racing&&b.approach.node>=0&&!b.approach.inside&&
+    (b.approach.speedLimit<4||waiting||b.approach.toGate<b.approach.line+gap+5&&leader?.hp>0&&leader.id<0))return;
+  if(!racing&&waiting&&r.stopped<5)return;
   if(b.passing&&gap>12&&b.clear+6<gap)return;
   if(r.react<((racing?.10f:civil?.27f:.18f)+r.cautious*.14f)&&gap>reach+1.35f)return;
   if(r.checking>r.now)return;
