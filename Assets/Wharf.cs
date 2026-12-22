@@ -7,6 +7,12 @@ public partial class Rivals {
   public readonly int z;
   public readonly float edge,entry,end,half;
   public readonly bool resort;
+  // The perpendicular projection on the local shoreline drive. Independent
+  // of the streamed tiles so lane queries also work during world setup.
+  public float street=>z switch{
+   -5211=>-1117.76f,-3701=>-1112.2f,-1299=>-1132.1f,-450=>-1112.93f,
+   179=>-1116.69f,1210=>-1101.59f,5484=>-1110.21f,_=>-1099.51f};
+  public float drive=>resort?6.14f:7.131f;
   public Wharf(int z,bool resort,int size=46){
    this.z=z;this.resort=resort;
    edge=Shore(z);
@@ -16,6 +22,14 @@ public partial class Rivals {
  }
  static readonly Wharf[] wharves={new Wharf(-5211,true),new Wharf(-3701,false,56),new Wharf(-1299,true),
   new Wharf(-450,true),new Wharf(179,false,58),new Wharf(1210,true,44),new Wharf(5484,true,50),new Wharf(8726,false,57)};
+ static bool PortAccess(V p,float margin=0){
+  if(p.x> -1080+margin||p.x< -1216-margin)return false;
+  foreach(var q in wharves){
+   if(Abs(p.z-q.z)>q.drive+margin)continue;
+   if(p.x>=q.entry-margin&&p.x<=q.street+margin)return true;
+  }
+  return false;
+ }
  static bool Jetty(V p,out float height){
   height=0;
   if(p.x> -1147||p.x< -1256.42f)return false;

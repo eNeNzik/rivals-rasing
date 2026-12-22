@@ -275,6 +275,12 @@ Shader "Valdoria/Townscape"{
      color*=tex2D(_CityPosters,(cell+.006+uv*.988)*.25).rgb;
      glow+=rrSquare(color)*i.uv.w*(.047+dusk*.719);
      gloss=.081;
+    }else if(k==48){
+     float a=_RRFoamTime*.6283185+floor(p.z*.038);
+     float cone=dot(v.xz,float2(sin(a),cos(a)));
+     float flash=pow(saturate(abs(cone)),32);
+     glow=float3(1.269,.86,.321)*(.122+3.64*flash)*(.062+dusk);
+     gloss=.21;
     }else if(k==44||k==46){
      float fiber=rrNoise(p.xz*183+p.y*64).z-.5;
      float weave=sin(g.x*544)*sin(g.y*412);

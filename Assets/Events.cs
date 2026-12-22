@@ -38,7 +38,7 @@ public partial class Rivals {
   return a.seconds>0?T("На час ","Time trial ")+Clock(a.seconds):i==0?T("Кільце","Circuit"):T("Спринт","Sprint");
  }
  bool Reserved(V p){
-  if(InBore(p,6))return true;
+  if(InBore(p,6)||PortAccess(p,.95f))return true;
   foreach(var a in stations)if(Flat(p-a.point).sqrMagnitude<15*15)return true;
   foreach(V g in garages)if(g!=V.zero&&Flat(g-p).sqrMagnitude<24*24)return true;
   return false;

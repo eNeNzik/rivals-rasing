@@ -7,7 +7,8 @@ public partial class Rivals{
  IEnumerator ReviewShore(){
   BeginFrameSet("Maritime",1600,900,2);
   SelectCar(1);Drive();EmptyStreet();
-  int count=0;
+  CheckLevels();
+  int count=0,approaches=0;
   var track=new Keel[48];
   for(int m=0;m<180;m++){
    for(int i=0;i<track.Length;i++){
@@ -36,12 +37,25 @@ public partial class Rivals{
     if(j>0)Ensure(Abs(last-SurfaceHeight(p))<.181f,"deck slope "+id);
     last=SurfaceHeight(p);
    }
+   for(int lane=-1;lane<=1;lane++){
+    for(int k=0;k<=54;k++){
+     V p=XZ(Lerp(dock.street,dock.entry-1,k/54f),dock.z+lane*2.74f);
+     Ensure(!OccupiedPlot(p,1.238f)&&!LooseRoad(p),"driveway "+id+" "+p);
+     if(k==0)Ensure(Clearance(p)<0,"driveway misses road "+id);
+     if(k>0)Ensure(Abs(last-SurfaceHeight(p))<.219f,"abrupt jetty approach "+id+" "+p);
+     last=SurfaceHeight(p);approaches++;
+    }
+   }
    var spot=XZ(dock.end+9,dock.z);
    yield return SetScene(spot,V.left,id%2,13);
    vel=V.left*4;Sim(.02f,0,0,false,false);
    Ensure(!drowned&&damage==0,"pier above water "+id);
    FrameAt(new V(dock.entry+18.4f,11,dock.z+9.3f),AtPaving(spot,2.12f),60);
    ReviewCapture("jetty"+id);
+   FrameAt(new V(dock.end-27,43,dock.z+91),AtPaving(XZ(dock.street-6,dock.z),5.417f),51);
+   ReviewCapture("inlet"+id);
+   FrameAt(AtPaving(XZ(dock.street,dock.z-49),2.537f),AtPaving(XZ(dock.street-5,dock.z),4.28f),63);
+   ReviewCapture("street"+id);
    FrameAt(new V(dock.end-22,5.8f,dock.z-14),AtPaving(spot,1.22f),55);
    ReviewCapture("port"+id);
    float testZ=dock.z+dock.half+4.871f;
@@ -95,6 +109,14 @@ public partial class Rivals{
   yield return SetScene(XZ(Shore(1864)+3,1864),V.left,0,15);
   FrameAt(new V(Shore(1868)-7.79f,2.77f,1897),AtPaving(XZ(Shore(1868)+5,1868),.71f),48);
   ReviewCapture("tidepools");
+  for(int k=0;k<quayside.Count;k++){
+   var p=quayside[k];
+   yield return SetScene(p+V.right*12,V.left,k%2==0?3:0,24);
+   FrameAt(p+new V(27.4f,10.54f,-26.538f),p+V.up*13.761f,54);
+   ReviewCapture("beacon"+k);
+  }
+  Ensure(quayside.Count>=3&&slewingCranes>=4&&containers>=58&&hotels>=14,"seaport detail");
+  Debug.Log($"PORT_PASS entries={approaches} beacons={beacons} cranes={slewingCranes} warehouses={containers} hotels={hotels}");
   Debug.Log($"SEA_PASS fleet={floating} reflected={coastRenders}");
  }
 }

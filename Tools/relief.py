@@ -114,6 +114,7 @@ def stamp(p,w,gap,owner,id):
 def envelopes(f,bounds,clip=False):
  # Two clipped cones bound complementary cut and fill at every terrace.
  # Their average conserves broad valley levels and removes implausible road steps.
+ if f.shape!=(H,W) or bounds.shape!=(H,W):raise ValueError('Unexpected relief dimensions')
  lo=f.copy();hi=f.copy()
  for rep in range(2):
   for d in (1,-1):
@@ -332,7 +333,25 @@ def shape_grid(paths,widths,tags):
   lo,hi=envelopes(top,bounds);top=(lo+hi)*.5
  _,base=envelopes(lower,bounds)
  top=mean(np.maximum(top,base),1.24)
- top=mix(np.float32(2.2),top,ramp(-1135,-1095,X))
+ # The beach has a prescribed profile, including a flat landing. Applying a
+ # final height lerp at the landing reintroduced slopes at a diagonal crossing.
+ # Instead propagate a maximum permissible fill from the landing, respecting
+ # tighter driving grades and the actual distance to the nearest shoulder.
+ coast=np.full((H,W),1800,np.float32)
+ coast[:,cols<=-1120]=2.2
+ # A long winding route can revisit a slope in more than four sweep
+ # directions. Converge the envelope before using it as a strict ceiling.
+ ceiling=coast
+ for k in range(17):
+  updated,_=envelopes(ceiling,bounds)
+  residual=float(np.max(ceiling-updated))
+  ceiling=updated
+  if residual<=.001:break
+ print("Coastal sweeps",k+1,"residual",residual,flush=True)
+ shore=np.minimum(top,ceiling)
+ shore=np.where(X<=-1098,np.maximum(shore,np.float32(2.2)),shore)
+ top=mix(mean(shore,.86),shore,ramp(-1080,-970,X))
+ top=np.where(X<=-1135,2.2,top).astype(np.float32)
  # Incise channels into the graded floor. The road skin is kept as a second
  # layer at crossings. No painted water or invisible bridge extends past road edges.
  waterDepth=np.minimum(4.7,np.maximum(0,-margin)*.315)

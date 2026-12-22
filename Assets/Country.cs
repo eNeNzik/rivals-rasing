@@ -9,7 +9,7 @@ public partial class Rivals{
 #if !RR_BOT
   FleetAtSea();
 #endif
-  Docks();Resort();
+  Docks();Seafront();Resort();
   Flush();
  }
  void Countryside(){
