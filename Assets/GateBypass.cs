@@ -1,0 +1,61 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using V=UnityEngine.Vector3;
+public partial class Rivals {
+ // A wreck before the stop line is different from a queue. The standard
+ // passing manoeuvre must be over before a junction, so it cannot handle
+ // this case. Request the same exclusive slot as a turn, including lights.
+ bool ApproachBlocked(Vehicle b,out float distance){
+  distance=999;
+  if(b.stoppedFor<.32f||b.roadSpeed>1.35f||b.passing||b.escapeTime>0||
+     b.rejoining||b.offset<1.1f||b.inEvent||Abs(b.laneAngle)>.12f)return false;
+  V dir=b.trackDir,side=V.Cross(V.up,dir),p=Flat(b.position);
+  var mine=Fleet[b.type];
+  foreach(int i in localStops){
+   ref Seen o=ref seen[i];V delta=o.p-p;
+   float d=V.Dot(delta,dir);
+   if(d<1||d>16||d>=distance)continue;
+   if(Abs(V.Dot(delta,side))>mine.width+o.width+.29f+Abs(V.Dot(side,o.heading))*o.half)continue;
+   if(o.who.hp>0&&(o.who!=car||o.v.sqrMagnitude>.08f))return false;
+   distance=d;
+  }
+  return distance<18;
+ }
+ // Evaluate from the stopped pose rather than the usual bend entry,
+ // which can be underneath the obstacle. A fourth-order lateral bow
+ // joins the incoming and outgoing tangents with no jump in lane speed.
+ bool ApproachBypass(Vehicle b,float distance){
+  var road=routes[b.roam];
+  float length=Clamp(distance*2.12f,15.7f,30);
+  float end=b.roadS+b.sign*length;
+  float left=b.sign>0?Extent(road)-end:end;
+  if(left<13)return false;
+  V p=Flat(b.position),f=b.trackDir;
+  V finish=StreetAt(road,end,b.sign,out V leave,out _)+V.Cross(V.up,leave)*road.width*.49f;
+  if(V.Dot(f,leave)<.91f)return false;
+  float reach=length*.39f;
+  var path=new Bend{a=p,b=p+f*reach,c=finish-leave*reach,d=finish};
+  for(float k=length+1;k<=Max(length+6,b.toGate+11);k+=1.4f){
+   var mid=StreetAt(road,b.roadS+b.sign*k,b.sign,out var forward,out _);
+   if(Occupied(b,mid+V.Cross(V.up,forward)*road.width*.49f,forward))return false;
+  }
+  // Prefer the centre of our own side, then try the outer edge. Any
+  // available room must accommodate the full rotated body and margin.
+  foreach(float shift in approachOffsets){
+   if(Abs(b.offset+shift)>road.width-Fleet[b.type].width-.1f)continue;
+   path.Bow(shift);
+   if(!ArcOpen(b,path,0))continue;
+   b.bypassPath=path;b.bypassExit=end;
+   return true;
+  }
+  return false;
+ }
+ static readonly float[] approachOffsets={-2.6f,2.6f,-2.86f,2.86f,-3.2f,3.2f,-3.5f,3.5f,-3.92f,3.92f,-4.32f};
+ void TakeBypass(Vehicle b){
+  b.junction=new TurnOption{route=b.roam,sign=b.sign,exit=b.bypassExit,gate=b.gate};
+  b.bend=b.bypassPath;b.turnDistance=0;
+  b.turnU=b.laneAngle=b.arcCheck=0;b.cornering=true;b.laneGoal=b.offset;
+  b.passing=b.rejoining=false;b.passId=0;
+  b.escapeTime=b.mergeTime=b.planTimer=0;b.speedLimit=999;
+ }
+}

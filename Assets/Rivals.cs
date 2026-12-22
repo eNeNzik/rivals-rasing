@@ -26,7 +26,9 @@ public partial class Rivals : MonoBehaviour {
   public int itinerary,turnCount,stops;
   public bool queuePass;
   public TurnOption junction;
-  public Bend bend;
+  public Bend bend,bypassPath;
+  public float bypassExit;
+  public bool bypass;
   public Junction gate;
   public float stopLine=14,stoppedFor,toGate,waiting,scanExit,gateWait,heldFor,arcShift,arcCheck;
   public bool exitBlocked,admitted;

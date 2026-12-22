@@ -65,7 +65,7 @@ public partial class Rivals {
   return stop;
  }
  static void ResetGate(Vehicle b,Junction gate){
-  b.gate=gate;b.waiting=b.scanExit=b.gateWait=b.heldFor=b.arcShift=0;b.exitBlocked=b.admitted=false;
+  b.gate=gate;b.waiting=b.scanExit=b.gateWait=b.heldFor=b.arcShift=0;b.bypass=b.exitBlocked=b.admitted=false;
  }
  void AssignPriority(){
   foreach(var g in junctions){g.first=null;g.score=float.MaxValue;}
@@ -82,7 +82,7 @@ public partial class Rivals {
    // the slot to a car behind another car on the same approach.
    // At the apex the next approach may start rolling from its stop line.
    // The departing car still occupies its measured footprint during the handoff.
-   if(b.cornering?b.turnU>(b.stopLine>14?.91f:.55f):b.toGate< -1)continue;
+   if(b.cornering?b.turnU>(b.bypass?1:b.stopLine>14?.91f:.55f):b.toGate< -1)continue;
    bool inside=b.cornering||b.toGate<b.stopLine-2;
    if(!inside&&RedLight(b)){b.admitted=false;continue;}
    if(!inside&&(b.exitBlocked||b.gateWait>0||b.toGate>b.stopLine+24))continue;
@@ -110,7 +110,7 @@ public partial class Rivals {
   V center=b.gate!=null?b.gate.center:Flat(b.position);
   for(int i=0;i<seenCount;i++){
    ref Seen o=ref seen[i];
-   if(o.who!=b&&(o.who.hp<=0||o.v.sqrMagnitude<=4)&&(o.p-center).sqrMagnitude<32*32)localStops.Add(i);
+   if(o.who!=b&&(o.who.hp<=0||o.v.sqrMagnitude<=4)&&(o.p-center).sqrMagnitude<48*48)localStops.Add(i);
   }
  }
  bool Occupied(Vehicle b,V p,V f){
@@ -163,6 +163,10 @@ public partial class Rivals {
  // still space to brake. Race paths never get redirected.
  bool SelectExit(Vehicle b){
   var road=routes[b.roam];float enter=b.roadS+b.sign*b.toGate;
+  b.bypass=false;
+  if(ApproachBlocked(b,out float obstacle)&&ApproachBypass(b,obstacle)){
+   b.bypass=true;return true;
+  }
   var straight=new TurnOption{route=b.roam,sign=b.sign,enter=enter,exit=enter};
   bool turning=TurnsHere(b);
   if(ClearExit(b,turning?b.junction:straight,turning,out float shift)){
@@ -202,7 +206,7 @@ public partial class Rivals {
    GatherStops(b);b.exitBlocked=!SelectExit(b);
   }
   bool ready=g.first==b&&!b.exitBlocked;
-  if(!ready&&!b.exitBlocked&&b.gateWait<=0&&g.first!=null&&!TurnsHere(b)&&!TurnsHere(g.first)&&!g.first.cornering&&
+  if(!ready&&!b.exitBlocked&&b.gateWait<=0&&g.first!=null&&!b.bypass&&!g.first.bypass&&!TurnsHere(b)&&!TurnsHere(g.first)&&!g.first.cornering&&
      g.first.roam==b.roam&&Abs(V.Dot(b.trackDir,g.first.trackDir))>.94f)ready=true;
   if(ready&&RedLight(b))ready=false;
   b.heldFor=ready&&b.roadSpeed<.25f?b.heldFor+dt:0;
@@ -210,6 +214,11 @@ public partial class Rivals {
    b.gateWait=.7f;b.waiting=0;ready=false;
   }
   b.admitted=ready;
+  if(ready&&b.bypass){
+   GatherStops(b);
+   if(!ArcOpen(b,b.bypassPath,0)){b.bypass=b.admitted=false;b.scanExit=0;return 0;}
+   TakeBypass(b);return 4;
+  }
   if(ready)return 999;
   float free=Max(0,b.toGate-b.stopLine);
   return free<.09f?0:Min(free*2,Sqrt(14*free));
@@ -221,7 +230,7 @@ public partial class Rivals {
   if(b.arcCheck<=0){
    GatherStops(b);b.arcCheck=.14f;
    b.exitBlocked=!ArcOpen(b,b.bend,b.turnU);
-   if(b.exitBlocked&&b.turnU<.6f){
+   if(!b.bypass&&b.exitBlocked&&b.turnU<.6f){
     var rest=b.bend;rest.a=b.bend.Point(b.turnU);
     rest.b=rest.a+b.bend.Tangent(b.turnU)*((1-b.turnU)/3);
     rest.c=V.Lerp(rest.c,rest.d,b.turnU);
