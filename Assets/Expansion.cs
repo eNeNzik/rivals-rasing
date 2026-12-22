@@ -61,8 +61,23 @@ public partial class Rivals{
  // Their ids remain stable, including the two garage access roads.
  void BypassDistrict(V p,float d,bool east){
   V outwards=east?V.right:V.back,along=east?V.forward:V.right;
-  V At(float u,float v)=>p+outwards*(u*d)+along*(v*d);
-  Street(5.8f,At(2,-1),At(2.65f,-1),At(2.9f,-.76f),At(2.9f,.76f),At(2.65f,1),At(2,1));
+  var line=new List<V>();
+  void Point(float u,float v)=>line.Add(Ground(p+outwards*(u*d)+along*(v*d)));
+  // Quarter arcs feed a straight tangent in both directions. A tight
+  // Catmull corner here could demand an abrupt nine-metre radius.
+  int split=CeilToInt(.45f*d/3.8f),bend=CeilToInt(.45f*d*PI/7.6f),run=CeilToInt(1.1f*d/3.8f);
+  for(int i=0;i<split;i++)Point(2+.45f*i/split,-1);
+  for(int i=0;i<bend;i++){
+   float a=i*.5f*PI/bend;
+   Point(2.45f+.45f*Sin(a),-.55f-.45f*Cos(a));
+  }
+  for(int i=0;i<run;i++)Point(2.9f,-.55f+1.1f*i/run);
+  for(int i=0;i<bend;i++){
+   float a=i*.5f*PI/bend;
+   Point(2.45f+.45f*Cos(a),.55f+.45f*Sin(a));
+  }
+  for(int i=0;i<=split;i++)Point(2.45f-.45f*i/split,1);
+  AddWay(5.8f,line);
  }
  void ConnectTowns(){
   oldRoads=routes.Count;
