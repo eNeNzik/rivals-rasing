@@ -43,7 +43,7 @@ sealed partial class Host {
      case "players":return string.Join(", ",peers.Values.Select(p=>$"#{p.p.id} {p.p.name}"));
      case "status":return $"online {peers.Count} / bots {ai.Count} / events {games.Count} / {PopulationStatus()}";
      case "clear":Broadcast(new(){op="text",k=1});break;
-     case "weather":cfg.weather=Arg(1) switch{"rain"=>3,"fog"=>2,"sunset"=>1,"day"=>0,_=>Math.Clamp(id,0,3)};break;
+     case "weather":cfg.weather=Arg(1) switch{"rain"=>3,"fog"=>2,"sunset"=>1,"day"=>0,"night"=>4,"cycle"=>5,_=>Math.Clamp(id,0,5)};break;
      case "traffic":case "racers":
       if(id<0||parts.Length!=2)return "Use "+cmd+" <non-negative integer>";
       if(cmd=="traffic")cfg.civilians=id;else cfg.racers=id;

@@ -83,7 +83,7 @@ public partial class Rivals {
    float fadeIn=Hover(r);
    Slab(x,y+(hot&&down?2:0),step-6,52,chosen?C(0x254454):hot?Line:Slate,8);
    if(chosen||hot)Slab(x,y+48,(step-12)*(chosen?1:fadeIn),4,chosen?Ice:White,3);
-   Label(x+8,y,step-21,52,text[j],18,hot?White:c,chosen,M);
+   Label(x+8,y,step-17,52,text[j],text.Length>=6?15:18,hot?White:c,chosen,M);
    if(Hit(r))return j;
   }
   return value;
@@ -107,7 +107,8 @@ public partial class Rivals {
     if(ActionButton(966,y,222,52,Gear,T("Керування","Controls")))bindings=true;
    }
    if(i==2){
-    int skyChoice=Choice(y,new[]{T("День","Day"),T("Захід","Sunset"),T("Туман","Fog"),T("Дощ","Rain")},weather);
+    int[] modes={0,1,NightWeather,CycleWeather,2,3};
+    int skyChoice=modes[Choice(y,new[]{T("День","Day"),T("Захід","Dusk"),T("Ніч","Night"),T("Цикл","Cycle"),T("Туман","Fog"),T("Дощ","Rain")},System.Array.IndexOf(modes,weather))];
     if(!online&&skyChoice!=weather){weather=skyChoice;LightSetup();}
    }
    if(i==3){

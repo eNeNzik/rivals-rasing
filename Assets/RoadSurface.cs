@@ -159,13 +159,22 @@ public partial class Rivals {
 #if RR_BOT
   MarkSurfaceDetail(null);
 #else
-  var surface=new Material(Mat("75894F/Grass")){name="Paved ground"};
+  var countryside=new Material(Resources.Load<Shader>("Regional")){name="Meadows and escarpments"};
+  void Channel(Material target,string prop,string resource){
+   var map=Resources.Load<Texture2D>(resource);
+   if(!map)throw new System.InvalidOperationException(resource);
+   map.anisoLevel=8;target.SetTexture("_"+prop,map);
+  }
+  Channel(countryside,"Meadow","WildSod");Channel(countryside,"Heather","RidgeMoss");
+  Channel(countryside,"Rock","Strata");Channel(countryside,"RockRelief","StrataNormal");
+  Channel(countryside,"Sand","CoastSand");Channel(countryside,"Snow","AlpineSnow");
+  mats["OpenGround"]=countryside;
+  var surface=new Material(countryside){name="Paved ground"};
   mats["PavedGround"]=surface;
   surface.EnableKeyword("RR_PAVEMENT");
-  foreach(string texture in new[]{"Road","Stone","Concrete"}){
-   var tex=Resources.Load<Texture2D>(texture);
-   tex.anisoLevel=8;surface.SetTexture("_"+texture+"Tex",tex);
-  }
+  Channel(surface,"RoadTex","AsphaltWorn");Channel(surface,"RoadRelief","AsphaltNormal");
+  Channel(surface,"RoadMicro","AsphaltORM");Channel(surface,"Second","OldTar");
+  Channel(surface,"Walk","DeckConcrete");Channel(surface,"Gravel","TrailDirt");
   var coverage=new List<int>[AcrossTiles*DownTiles];
   MarkSurfaceDetail(coverage);
   var arc=new float[edges.Count];
@@ -239,7 +248,7 @@ public partial class Rivals {
    mesh.SetVertices(positions);
    if(paved){mesh.SetUVs(0,roadInfo);mesh.SetUVs(1,paintInfo);}
    mesh.SetTriangles(tri,0);mesh.RecalculateNormals();mesh.UploadMeshData(true);
-   Surface(paved?"PavedGround":"75894F/Grass",mesh);
+   Surface(paved?"PavedGround":"OpenGround",mesh);
   }
 #endif
   Swell();

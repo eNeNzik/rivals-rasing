@@ -64,8 +64,8 @@ public partial class Rivals : MonoBehaviour {
      ms[k]=m;continue;
     }
     string style=label switch{
-     "Leather"=>"29252A","Mesh"=>"373D41/car","Carbon"=>"151821","Steel"=>"747C84/car","Metal"=>"242730/car","Body"=>(color<0||networkPaint>=0?Coat(0,Fleet[type].color):v.civil?fleetColors[color]:paints[color])+"/paint","Lens"=>"9B101A/car","Lamp"=>(color<0||networkPaint>=0?Coat(3,"EEFFFF"):"EEFFFF")+"/light", "Aero"=>(color<0||networkPaint>=0?Coat(4,"212630"):"212630")+"/car","Chrome"=>"C4D0DD/car","Tail"=>"FF1835/light",
-     "Glass"=>"091727/glass","Brake"=>"FF380E","Rubber"=>"1B1D21/Tread","Tire"=>(color<0||networkPaint>=0?Coat(2,"1B1D21"):"1B1D21")+"/Tread","Rim"=>(color<0||networkPaint>=0?Coat(1,"8793A3"):"8793A3")+"/car","Plate"=>"FBEDDB",_=>"20252B"};
+     "Leather"=>"29252A","Mesh"=>"373D41/car","Carbon"=>"151821","Steel"=>"747C84/car","Metal"=>"242730/car","Body"=>(color<0||networkPaint>=0?Coat(0,Fleet[type].color):v.civil?fleetColors[color]:paints[color])+"/paint","Lens"=>"9B101A/car","Lamp"=>(color<0||networkPaint>=0?Coat(3,"EEFFFF"):"EEFFFF")+"/light", "Aero"=>(color<0||networkPaint>=0?Coat(4,"212630"):"212630")+"/car","Chrome"=>"CCD0D4/chrome","Tail"=>"FF1325/rear",
+     "Glass"=>"091727/glass","Brake"=>"FF380E","Rubber"=>"1B1D21/Tread","Tire"=>(color<0||networkPaint>=0?Coat(2,"1B1D21"):"1B1D21")+"/Tread","Rim"=>(color<0||networkPaint>=0?Coat(1,"A1A5A8"):"A1A5A8")+"/chrome","Plate"=>"FBEDDB",_=>"20252B"};
     ms[k]=Mat(style);
    }
    mr.sharedMaterials=ms;
@@ -116,7 +116,7 @@ public partial class Rivals : MonoBehaviour {
   civilLimit=Clamp(Read("civilians08",50),0,200);
   freeLimit=Clamp(Read("freeRivals08",20),0,100);
   bots=true;
-  completed=Read("completed02",0);home=Clamp(Read("depot02",0),0,3);capacity=10;bank=Read("credits",0);weather=Read("weather",0);
+  completed=Read("completed02",0);home=Clamp(Read("depot02",0),0,3);capacity=10;bank=Read("credits",0);weather=Clamp(Read("weather",0),0,CycleWeather);
   difficulty=Clamp(Read("difficulty",1),0,2);quality=Clamp(Read("quality",1),0,2);range=Clamp(Read("range",1),0,3);
   for(int i=0;i<Fleet.Length;i++){tuning[i]=Read("tuning"+i,0);livery[i]=Read("livery"+i,0);extras[i]=Read("extras"+i,0);}
   if(testing)AudioListener.volume=0; QualitySettings.vSyncCount=0;Application.targetFrameRate=testing?60:100;
@@ -154,18 +154,6 @@ public partial class Rivals : MonoBehaviour {
  void SelectCar(int n){
   if(panel){Destroy(panel);panel=null;} if(car!=null){Destroy(car.body.gameObject);}
   selected=n;SetMotor(n);confirm=-1;if(Owned(n))lastOwned=n;car=Make(n,-1);MeasureChassis();car.Show(V.zero,Q.identity,0,0);Save();
- }
- void LightSetup(){
-  bool dusk=driving&&weather==1;
-  bool wet=driving&&weather==3;
-  Shader.SetGlobalFloat("_Rain",wet?1:0);Shader.SetGlobalFloat("_Studio",driving?0:1);
-  RenderSettings.fog=driving;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogDensity=weather==2?.0035f:wet?.00172f:.94f/sight[range];
-  RenderSettings.fogColor=wet?C(0x869BAA):dusk?new Color(.95f,.53f,.35f):new Color(.78f,.85f,.88f);
-  sky.SetColor("_Tint",wet?C(0x97A8B3):dusk?new Color(1,.56f,.43f):Color.white);
-  sun.transform.rotation=driving?Q.Euler(dusk?14:36,dusk?46:226,0):Q.Euler(46,-53,0);
-  sky.SetVector("_SunDir",-sun.transform.forward);Shader.SetGlobalVector("_SunDir",-sun.transform.forward);
-  sun.color=dusk?new Color(1,.58f,.32f):new Color(1,.94f,.86f);
-  sun.intensity=wet?.72f:driving?1.13f:1.24f;
  }
  void ToGarage(){pickingGarage=false;ClearStart();chaseReady=false;ClearTraffic();CloseDoor();garageDrag=false;orbitSpeed=0;idleView=0;car.wheelAngle=0;RestSuspension();resetVisible=0;workshop=video=false;siteHold=resetHold=0; wrecked=false;Repair();RestoreProps();countdown=0;mapOpen=false;marked=-1;checkpointArch.SetActive(false);
   driving=racing=paused=settings=finished=false;
@@ -344,7 +332,7 @@ public partial class Rivals : MonoBehaviour {
   ShowOnWheels(longitudinal+(dirt&&gas>0?Max(0,12-speed*.49f)+slip*7:0),steer*24,dt);
  }
  void LateUpdate(){
-  MarkerMotion();Effects();WorldMotion();Reflections();
+  AtmosphereTick();MarkerMotion();Effects();WorldMotion();Reflections();
 #if !RR_BOT
   TagDepth();
 #endif

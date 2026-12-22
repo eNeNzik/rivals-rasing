@@ -1,0 +1,115 @@
+Shader "Hidden/Valdoria/Lens" {
+ Properties { _MainTex("Frame",2D)="black"{} }
+ SubShader {
+  ZTest Always ZWrite Off Cull Off
+  CGINCLUDE
+  #pragma target 3.0
+  #include "UnityCG.cginc"
+  UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
+  sampler2D _MainTex,_Contact,_Halation;
+  float4 _MainTex_TexelSize,_Contact_TexelSize,_RRClimate;
+  float _Full,_Studio;
+  float depthEye(float2 uv) {
+   return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv));
+  }
+  float2 depthUV(float2 uv){
+  #if UNITY_UV_STARTS_AT_TOP
+   if(_MainTex_TexelSize.y<0)uv.y=1-uv.y;
+  #endif
+   return uv;
+  }
+  float obscurance(float2 uv,float2 delta,float center,float reach){
+   float left=center-depthEye(uv-delta);
+   float right=center-depthEye(uv+delta);
+   float bias=reach*.022;
+   // Opposite samples cancel on ramps and sloping hoods.
+   float2 closeSample=max(0,float2(left,right)-bias);
+   float2 gain=closeSample/(closeSample+reach*.24);
+   float2 cutoff=saturate(1-closeSample/reach);
+   return dot(gain*cutoff,saturate((float2(left,right)+min(float2(right,left),0)) / max(.001,reach*.09)));
+  }
+  float4 contact(v2f_img i):SV_Target{
+   float2 uv=depthUV(i.uv);
+   float eye=depthEye(uv);
+   if(eye>108)return float4(1,1,0,1);
+   float2 pixel=abs(_MainTex_TexelSize.xy);
+   float radius=clamp(.14/(.12+eye),1.35*pixel.y,11*pixel.y);
+   float2 d=radius*float2(pixel.x/pixel.y,1);
+   float reach=min(2.7,.46+.038*eye);
+   float hits=obscurance(uv,d*float2(1,0),eye,reach)+obscurance(uv,d*float2(0,1),eye,reach);
+   hits+=obscurance(uv,d*float2(.43,-.43),eye,reach*.62)+obscurance(uv,d*float2(.43,.43),eye,reach*.62);
+   if(_Full>.5){
+    hits+=obscurance(uv,d*float2(1.38,.81),eye,reach*1.48)+obscurance(uv,d*float2(-.81,1.38),eye,reach*1.48);
+    hits*=.7;
+   }
+   return float4(1-saturate(hits*.185)*(1-smoothstep(46,108,eye)),saturate(log2(eye+1)*.145),0,1);
+  }
+  float4 bright(v2f_img i):SV_Target{
+   float2 stepUV=abs(_MainTex_TexelSize.xy);
+   float3 c=(tex2D(_MainTex,i.uv+stepUV).rgb+tex2D(_MainTex,i.uv-stepUV).rgb+
+    tex2D(_MainTex,i.uv+float2(-stepUV.x,stepUV.y)).rgb+tex2D(_MainTex,i.uv+float2(stepUV.x,-stepUV.y)).rgb)*.25;
+   float peak=max(max(c.r,c.g),c.b);
+   float glow=smoothstep(lerp(.74,.56,_RRClimate.x),1,peak);
+   return float4(c*glow,1);
+  }
+  float4 blur(float2 uv,float2 delta) {
+   float4 c=tex2D(_MainTex,uv)*.227027;
+   c+=.316216*(tex2D(_MainTex,uv+delta*1.384615)+tex2D(_MainTex,uv-delta*1.384615));
+   c+=.070270*(tex2D(_MainTex,uv+delta*3.230769)+tex2D(_MainTex,uv-delta*3.230769));
+   return c;
+  }
+  float4 blurX(v2f_img i):SV_Target{return blur(i.uv,float2(_MainTex_TexelSize.x*1.47,0));}
+  float4 blurY(v2f_img i):SV_Target{return blur(i.uv,float2(0,_MainTex_TexelSize.y*1.23));}
+  float4 grade(v2f_img i):SV_Target{
+   float2 uv=i.uv;
+   float4 frame=tex2D(_MainTex,uv);
+   float3 c=frame.rgb;
+   float2 sampleAO=tex2D(_Contact,uv).rg;
+   float depth=saturate(log2(depthEye(depthUV(uv))+1)*.145);
+   float confidence=1-smoothstep(.004,.03,abs(sampleAO.g-depth));
+   float ao=(1-sampleAO.x)*confidence;
+   float3 light=tex2D(_Halation,uv).rgb;
+   float val=dot(c,float3(.229,.685,.086));
+   c*=1.0-.68*ao;
+   float saturation=lerp(.961,.925,_RRClimate.z);
+   c=lerp(dot(c,float3(.26,.68,.06)),c,saturation+.074*_Studio);
+   c=c*c*(.139-.12*c)+.956*c;
+   c+=float3(.007,.012,.019)*(1-val)*(1-val);
+   c+=light*(.156+.28*_RRClimate.x+.049*_RRClimate.z)*(1-c*.74);
+   float2 ndc=uv*2-1;
+   c*=1.0-min(.155,.047*dot(ndc,ndc)*dot(ndc,ndc));
+   return float4(saturate(c),frame.a);
+  }
+  ENDCG
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert_img
+   #pragma fragment contact
+   ENDCG
+  }
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert_img
+   #pragma fragment bright
+   ENDCG
+  }
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert_img
+   #pragma fragment blurX
+   ENDCG
+  }
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert_img
+   #pragma fragment blurY
+   ENDCG
+  }
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert_img
+   #pragma fragment grade
+   ENDCG
+  }
+ }
+}

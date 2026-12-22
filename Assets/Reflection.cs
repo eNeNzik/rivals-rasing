@@ -9,7 +9,7 @@ public partial class Rivals {
    lens.cullingMask=(1<<8)|1;lens.farClipPlane=235;lens.nearClipPlane=.18f;lens.allowMSAA=false;lens.allowHDR=false;
    lens.clearFlags=CameraClearFlags.Skybox;
   }
-  int size=quality==2?256:128;
+  int size=quality==2?512:quality==1?256:128;
   bool refresh=outside!=driving||skyId!=weather;
   if(!reflected||reflected.width!=size){
    if(reflected){reflected.Release();Destroy(reflected);}

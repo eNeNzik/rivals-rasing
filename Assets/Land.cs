@@ -16,6 +16,9 @@ public partial class Rivals : MonoBehaviour {
   if(p.Length>1){
    if(p[1]=="light")m.SetFloat("_Glow",1);
    else if(p[1]=="car")m.SetFloat("_Gloss",.52f);
+   else if(p[1]=="chrome"){m.SetFloat("_Gloss",.91f);m.SetFloat("_Finish",3);}
+   else if(p[1]=="window"){m.SetFloat("_Glow",2);m.SetFloat("_Gloss",.58f);m.SetFloat("_Finish",2);}
+   else if(p[1]=="rear"){m.SetFloat("_Glow",3);m.SetFloat("_Gloss",.63f);}
    else if(p[1]=="paint"||p[1]=="glass"){m.SetFloat("_Gloss",p[1]=="glass"?1.2f:.91f);m.SetFloat("_Finish",p[1]=="glass"?2:1);}
    else if(p[1]=="leaf"||p[1]=="birch"||p[1]=="blade"){m.SetFloat("_Foliage",p[1]=="leaf"?1:p[1]=="birch"?2:3);}
 
@@ -23,6 +26,7 @@ public partial class Rivals : MonoBehaviour {
     m.mainTexture=Resources.Load<Texture2D>(p[1]);m.mainTexture.anisoLevel=8;
     m.SetFloat("_Scale",p[1] switch {"Road"=>-1,"Grass"=>.055f,"Stone"=>.037f,"Concrete"=>.26f,"Water"=>.02f,_=>2});
     if(p[1]=="Water") m.SetFloat("_Gloss",.48f);
+    if(p[1]=="Tread"){m.SetFloat("_Gloss",.16f);m.SetFloat("_Finish",4);}
    }
   }
 #endif
